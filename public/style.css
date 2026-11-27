@@ -204,6 +204,8 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .field-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .field-row { display: flex; align-items: center; gap: 10px; }
 .field-row select { width: auto; min-width: 72px; }
+.field-row[hidden] { display: none; }
+.seat-row .level-pick { width: auto; min-width: 0; padding: 4px 8px; font-size: 13px; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 13px; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .join-row { display: flex; gap: 8px; }
@@ -364,7 +366,7 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 /* value board */
 .values { grid-area: values; transition: box-shadow .3s, border-color .3s; }
 .vrows { display: grid; gap: 4px; }
-.vrow { display: grid; grid-template-columns: 74px 1fr 46px; align-items: center; gap: 8px; padding: 4px 0 13px; }
+.vrow { position: relative; display: grid; grid-template-columns: 74px 1fr 46px; align-items: center; gap: 8px; padding: 4px 0 13px; }
 .vgem { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .vgem > .gem { width: 24px; height: 24px; }
 .vname { display: grid; font-size: 13px; font-weight: 600; text-transform: capitalize; line-height: 1.15; }
@@ -372,7 +374,7 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .vcells { display: flex; gap: 3px; }
 .vslot, .vzero { position: relative; width: 26px; height: 32px; border-radius: 6px; flex-shrink: 0; }
 .vslot { border: 1.5px dashed rgba(255,255,255,.14); }
-.vzero { width: 12px; border: 0; }
+.vzero { border: 0; } /* as wide as a step: the chart's columns line up below */
 .pcard.vslot { --w: 26px; height: 32px; border: 1px solid rgba(60,40,10,.35); border-radius: 6px; box-shadow: inset 0 0 0 2px var(--ivory), inset 0 0 0 2.8px rgba(150,115,50,.25), 0 1px 3px rgba(0,0,0,.35); }
 .pcard.vslot .gem { width: 17px; height: 17px; }
 .vslot::after, .vzero::after { content: attr(data-v); position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); font-size: 10.5px; font-weight: 600; color: #67768d; font-variant-numeric: tabular-nums; }
@@ -481,13 +483,6 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .modal-card.wide { width: min(820px, 100%); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .modal-head h2 { font: 700 24px/1.15 var(--serif); }
-.bigchart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 220px; align-items: end; padding: 0 4px; }
-.bc-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
-.bc-col b { font-size: 15px; }
-.bc-bar { width: 100%; max-width: 46px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, var(--gold-2), var(--gold)); }
-.bc-i { font-size: 12px; font-weight: 700; color: var(--text-3); padding-top: 4px; border-top: 1px solid var(--line-2); width: 100%; text-align: center; }
-.bc-gems { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-height: 22px; }
-.bc-gems .gem { width: 18px; height: 18px; }
 .rules-card .howsteps { grid-template-columns: repeat(2, 1fr); }
 .rules-more { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
 .rules-more h3 { font-size: 14px; margin-bottom: 4px; color: var(--gold-2); }
@@ -644,7 +639,6 @@ main { min-height: calc(100vh - var(--topbar-h)); }
   .vname { font-size: 12px; }
   .vslot, .vzero, .pcard.vslot { width: 29px; height: 30px; }
   .pcard.vslot { --w: 29px; }
-  .vzero { width: 10px; }
   .vval b { font-size: 20px; }
 
   .missions-zone { padding-bottom: 14px; }
@@ -740,4 +734,175 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 
 @media (prefers-reduced-motion: reduce) {
   .your-move, .fan.pick .pcard, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
+}
+
+/* ---------- value chart on the board ----------
+   Under the tracks: one column per number revealed (0 to 5), in line with the
+   steps above, as tall as the coins per gem. Each colour's gem stands on the
+   column it is at now; the occupied columns are gold. */
+.chart-tag { font-size: 12px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.vrow.vplot { --bar-max: 40px; align-items: end; padding: 8px 0 0; margin-top: 2px; border-top: 1px solid rgba(255,255,255,.06); }
+.vp-axis { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px; line-height: 1.15; color: var(--text-3); padding: 2px 0 1px; }
+.vp-cols { display: flex; gap: 3px; align-items: flex-end; }
+.vp-col { width: 26px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: calc(var(--bar-max) + 62px); }
+.vp-marks { display: flex; flex-wrap: wrap-reverse; justify-content: center; align-content: flex-start; gap: 1px 2px; width: 100%; margin-bottom: 1px; }
+.vp-mark { display: inline-flex; }
+.vp-mark .gem { width: 11px; height: 11px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
+.vp-v { font-size: 10.5px; font-weight: 700; line-height: 1.25; color: #7d8ca2; font-variant-numeric: tabular-nums; }
+.vp-bar { display: block; width: 100%; height: calc(var(--h) * var(--bar-max)); min-height: 2px; border-radius: 4px 4px 0 0; background: #2c3b51; }
+.vp-n { width: calc(100% + 3px); text-align: center; font-size: 10px; font-weight: 600; line-height: 1.5; color: var(--text-3); border-top: 1px solid var(--line-2); font-variant-numeric: tabular-nums; }
+.vp-col.occ .vp-bar { background: linear-gradient(180deg, var(--gold-2), var(--gold)); }
+.vp-col.occ .vp-v { color: var(--gold-2); }
+.vp-col.aim .vp-bar, .vp-col.rp-next .vp-bar { outline: 2px dashed var(--gold); outline-offset: 1px; }
+.vp-col.aim .vp-v, .vp-col.rp-next .vp-v { margin-bottom: 3px; }
+.vp-col.aim .vp-v, .vp-col.rp-next .vp-v { color: var(--gold-2); }
+.vp-note { font-size: 12px; color: var(--text-2); margin-top: 6px; }
+/* all six of a colour revealed: the sixth gem stands where the value would be */
+.vslot.sixth { position: absolute; right: 10px; top: 4px; }
+.vslot.sixth::after { color: var(--text-2); font-weight: 700; white-space: nowrap; }
+.vrow.all-out .vname { color: var(--text-3); }
+/* replay: gems still in hands, faint, fill the rest of the track by the end */
+.vslot.ghost { display: flex; align-items: center; justify-content: center; border: 1.5px dashed currentColor; opacity: .75; }
+.vslot.ghost .gem { width: 15px; height: 15px; opacity: .4; }
+.vslot.ghost.c-blue { color: var(--blue); } .vslot.ghost.c-green { color: var(--green); } .vslot.ghost.c-pink { color: var(--pink); }
+.vslot.ghost.c-purple { color: var(--purple); } .vslot.ghost.c-yellow { color: var(--yellow); }
+.vslot.ghost.fin::after { color: var(--text-2); font-weight: 800; }
+.vslot.ghost.rp-next { opacity: 1; border: 2px solid var(--gold); box-shadow: 0 0 10px rgba(242,184,75,.45); }
+.vslot.ghost.rp-next .gem { opacity: .85; }
+.vval .vfin { font-size: 11px; font-weight: 600; color: var(--text-3); margin-top: 3px; white-space: nowrap; }
+
+/* ---------- results: insights ---------- */
+.results-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: -8px; }
+.fv span { text-align: center; line-height: 1.25; }
+.fv.out b { color: var(--text-3); }
+.gain { color: var(--good); } .loss { color: var(--bad); }
+.insights { display: grid; gap: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ins-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 22px; }
+.ins-block { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.ins-block h3 { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-2); }
+.ins-block h3:not(:first-child) { margin-top: 6px; }
+.ins-cap { font-size: 12.5px; color: var(--text-3); line-height: 1.45; }
+.ins-hands { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ins-hands li { display: flex; align-items: center; gap: 10px; }
+.ins-name { width: 76px; flex-shrink: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-hand { display: flex; gap: 6px; flex-wrap: wrap; }
+.ins-gem { display: grid; justify-items: center; gap: 2px; }
+.ins-gem small { font-size: 10px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; line-height: 1; }
+.ins-buys { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.ins-buy { width: 100%; justify-content: flex-start; gap: 10px; padding: 5px 10px; min-height: 36px; border-radius: 9px; background: var(--ink-1); border-color: var(--line); font-weight: 500; font-size: 13.5px; }
+.ins-r { width: 26px; text-align: left; font-size: 11px; font-weight: 700; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ins-who { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-gems { display: inline-flex; gap: 2px; align-items: center; }
+.ins-plus { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #d9a43a; }
+.ins-plus .ic { width: 12px; height: 12px; }
+.ins-calc { color: var(--text-3); font-size: 12.5px; white-space: nowrap; }
+.ins-net { min-width: 34px; text-align: right; }
+.ins-table { overflow-x: auto; }
+.ins-points { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.ins-points th, .ins-points td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ins-points tbody th { text-align: left; font-weight: 600; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.ins-points thead th { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.ins-points thead th[title] { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+
+/* ---------- replay ----------
+   Same pieces as the table; one step per round, every hand face up. */
+.replay {
+  display: grid; gap: 14px; padding: 12px 16px 0; align-items: start; align-content: start;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(340px, 380px);
+  grid-template-areas: "time time time" "seats seats seats" "missions stage values" "nav nav nav";
+  min-height: calc(100vh - var(--topbar-h));
+}
+.rp-time { grid-area: time; min-width: 0; }
+.rp-strip { position: relative; display: flex; gap: 4px; overflow-x: auto; padding: 3px 3px 6px; scrollbar-width: thin; }
+.rp-chip { flex: 0 0 auto; width: 46px; min-height: 0; padding: 4px 2px 3px; flex-direction: column; gap: 1px; border-radius: 9px; background: var(--ink-2); border-color: var(--line); font-weight: 600; line-height: 1.2; }
+.rp-cr { font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.rp-cw { height: 16px; display: inline-flex; align-items: center; gap: 1px; font-size: 11px; font-weight: 800; }
+.rp-cw .gem { width: 13px; height: 13px; }
+.rp-ci { height: 13px; font-size: 10.5px; color: var(--text-2); max-width: 100%; overflow: hidden; white-space: nowrap; }
+.rp-chip.k-loan .rp-cw { color: #f39aa8; }
+.rp-chip.k-invest .rp-cw { color: #6fd6c6; }
+.rp-chip.k-end .rp-cw { color: var(--gold); }
+.rp-chip.k-end .ic { width: 15px; height: 15px; }
+.rp-chip.on { border-color: var(--gold); background: var(--gold-soft); box-shadow: 0 0 0 1px var(--gold); }
+.rp-chip.on .rp-cr { color: var(--gold-2); }
+.rp-seats { grid-area: seats; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; }
+.rp-seat.won { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px rgba(242,184,75,.2); }
+.rp-seat .bidslot { width: auto; min-width: 28px; }
+.rp-seat .seat-status { flex-wrap: wrap; row-gap: 6px; }
+.rp-seat .bidlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rp-seat.won .bidlabel { color: var(--gold-2); }
+.rp-seat .seat-coll .empty-zone, .rp-hand .empty-zone { font-size: 12px; }
+.rp-hand { align-items: center; gap: 0; padding: 3px 6px 3px 5px; border: 1px dashed var(--line-2); border-radius: 7px; }
+.rp-cap { font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); margin-right: 6px; white-space: nowrap; }
+.rp-hand .pcard.xs { --w: 18px; }
+.rp-hand .pcard.xs .gem { width: 12px; height: 12px; }
+.rp-hand .pcard + .pcard { margin-left: 3px; }
+.pcard.rp-out { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(242,184,75,.6); transform: translateY(-3px); }
+.pcard.rp-faded { opacity: .6; }
+.rp-total { font: 700 20px/1 var(--serif); color: var(--gold-2); font-variant-numeric: tabular-nums; }
+.rp-stage { align-self: stretch; }
+.rp-story { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.06); display: grid; gap: 10px; }
+.rp-head { font-size: 17px; font-weight: 650; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rp-lines { margin: 0; display: grid; gap: 6px; }
+.rp-line { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
+.rp-line dt { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); padding-top: 3px; }
+.rp-line dd { margin: 0; min-width: 0; }
+.rp-line.hind { padding: 7px 9px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px dashed var(--line-2); }
+.rp-line.hind dt { color: var(--gold-2); }
+.rp-bid { display: inline-flex; gap: 5px; margin-right: 14px; white-space: nowrap; }
+.rp-bid .num { font-weight: 700; color: var(--text); }
+.rp-bid.won .num { color: var(--gold-2); }
+.rp-throws { display: grid; gap: 2px; margin-top: 4px; }
+.rp-mission { position: relative; display: grid; }
+.rp-mission.claimed .pcard.mission { box-shadow: inset 0 0 0 3px var(--ivory), 0 0 0 3px var(--gold), 0 0 18px rgba(242,184,75,.4); }
+.rp-claim { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); z-index: 2; padding: 1px 7px; border-radius: 99px; background: var(--gold); color: var(--gold-ink); font-size: 11px; font-weight: 800; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.rp-legend { font-size: 12px; color: var(--text-3); margin-top: 10px; line-height: 1.45; }
+.rp-nav {
+  grid-area: nav; position: sticky; bottom: 0; z-index: 12; margin: 0 -16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #172233, #121b28); border-top: 1px solid var(--line-2); box-shadow: 0 -6px 24px rgba(0,0,0,.3);
+}
+.rp-nav button { min-width: 120px; }
+.rp-pos { text-align: center; font-size: 15px; }
+.rp-keys { display: block; font-size: 11.5px; color: var(--text-3); }
+
+@media (max-width: 1100px) {
+  .replay { grid-template-columns: minmax(0, 1fr) minmax(320px, 360px); grid-template-areas: "time time" "seats seats" "stage values" "missions values" "nav nav"; }
+  .replay.n4 .rp-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .replay.n5 .rp-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ins-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* tablets: the auction row (decks, lot, two offer cards) needs the full width */
+@media (min-width: 721px) and (max-width: 1000px) {
+  .table { grid-template-areas: "opps opps" "stage stage" "missions values" "dock dock"; grid-template-rows: auto auto 1fr auto; }
+  .replay { grid-template-areas: "time time" "seats seats" "stage stage" "missions values" "nav nav"; }
+  .mission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .vzero, .vp-col { width: 29px; }
+  .vrow.vplot { --bar-max: 34px; }
+  .vp-axis { font-size: 10px; }
+  .vslot.sixth { right: 4px; top: 2px; }
+  .chart-tag { font-size: 11.5px; }
+  .results-top { margin-bottom: -10px; }
+  .ins-name { width: 64px; font-size: 13px; }
+  .ins-points { font-size: 12.5px; }
+  .ins-points th, .ins-points td { padding: 5px 4px; }
+  .ins-points thead th { font-size: 9.5px; letter-spacing: .02em; }
+  .ins-points tbody th { max-width: 64px; }
+  .ins-points .ins-paid { display: block; font-size: 11px; line-height: 1.2; }
+  .replay { grid-template-columns: minmax(0, 1fr); grid-template-areas: "time" "stage" "seats" "values" "missions" "nav"; gap: 10px; padding: 8px 8px 0; }
+  .replay .rp-seats, .replay.n4 .rp-seats, .replay.n5 .rp-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .replay.n3 .rp-seats { grid-template-columns: minmax(0, 1fr); }
+  .rp-seat { grid-template-areas: "head head" "slot label" "hand hand" "coll coll"; }
+  .rp-seat .bidslot { justify-content: flex-start; }
+  .rp-seat .seat-hand { justify-self: start; }
+  .rp-hand .pcard:nth-child(n+2) { display: flex; }
+  .rp-seat .seat-name .tag.you { display: inline-block; }
+  .rp-line { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 13px; }
+  .rp-head { font-size: 15.5px; }
+  .rp-chip { width: 42px; }
+  .rp-nav { margin: 0 -8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); gap: 8px; }
+  .rp-nav button { min-width: 0; padding: 9px 14px; }
+  .rp-keys { display: none; }
+  .rp-pos { font-size: 14px; }
 }

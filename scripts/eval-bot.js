@@ -1,26 +1,47 @@
+'use strict';
+// How often simple strategies beat the bots: one exploiter at a table of bots
+// of one level (default expert), at 3, 4 and 5 players.
+//
+//   node scripts/eval-bot.js [level]        GAMES=200 by default
+//
+// Printed: the exploiter's wins / its fair share. Below 1 means the bots beat it.
+
 const E = require('../src/engine');
 const bot = require('../src/bot');
-const P = JSON.parse(process.argv[2] || 'null') || { ...bot.DEFAULTS };
-P.samples = 100;
+const { makeAgent, playGame, winShare } = require('../selfplay/agents');
+
+const level = bot.validLevel(process.argv[2] || 'expert');
 const GAMES = +process.env.GAMES || 200;
-const OLD = { ...bot.DEFAULTS, samples: 100 };
-function play(n, seat, xStrat, seed) {
-  const s = E.createGame(Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: '' })), { seed, chart: 'ABCDE'[seed % 5] });
-  const rng = E.makeRng(seed * 13 + 1);
-  while (s.phase !== 'over') { const id = E.waitingOn(s)[0];
-    E.applyAction(s, id, id === 'p' + seat ? xStrat(s, id, rng) : bot.decide(s, id, rng, P)); }
-  return s.result.winners.includes('p' + seat) ? 1 / s.result.winners.length : 0;
-}
-const bidWith = (f) => (s, id, rng) => { const v = E.viewFor(s, id); const me = v.players.find(p => p.id === id);
-  if (v.phase === 'bidding') return { type: 'bid', amount: Math.max(0, Math.min(Math.round(f(v, me, rng)), me.bidCap)) }; return bot.decide(s, id, rng, OLD); };
+const botAgent = makeAgent({ kind: 'genes', genes: bot.LEVELS[level].genes });
+
+// Fixed bids, as in the old tuning script, with the bots' own reveal choices.
+const fixedBid = (bidFn) => (s, id, rng) => {
+  const v = E.viewFor(s, id);
+  const me = v.players.find((p) => p.id === id);
+  if (v.phase === 'bidding') return { type: 'bid', amount: Math.max(0, Math.min(me.bidCap, Math.round(bidFn(v, me, rng)))) };
+  return botAgent(s, id, rng);
+};
 const X = {};
-for (const k of [1, 2, 3, 4, 5, 6, 7, 8, 10]) X['fix' + k] = bidWith(() => k);
-X.random = bidWith((v, me, r) => r() * Math.min(15, me.coins));
-X.greedy = bidWith((v, me) => v.lot.kind === 'treasure' ? v.lot.effectiveGems * v.chart.values[3] * 0.9 : v.lot.kind === 'invest' ? me.coins : 0);
-X.treas6 = bidWith((v) => v.lot.kind === 'treasure' ? 6 * v.lot.effectiveGems : 0);
-X.oldbot = (s, id, rng) => bot.decide(s, id, rng, OLD);
-let worst = 0; const out = [];
-for (const [name, f] of Object.entries(X)) { const row = [];
-  for (const n of [3, 4, 5]) { let w = 0; for (let g = 0; g < GAMES; g++) w += play(n, g % n, f, 5000 + g); const r = w / GAMES * n; row.push(r.toFixed(2)); worst = Math.max(worst, r); }
-  out.push(`${name.padEnd(7)} ${row.join('  ')}`); }
-console.log('exploiter  3p    4p    5p   (win rate / fair share; <1 means the bots beat it)'); console.log(out.join('\n')); console.log('WORST', worst.toFixed(2));
+for (const k of [1, 2, 3, 4, 5, 6, 8, 10]) X[`fixed ${k}`] = fixedBid(() => k);
+X['treasure 6'] = fixedBid((v) => (v.lot.kind === 'treasure' ? 6 * v.lot.effectiveGems : 0));
+for (const kind of ['passive', 'random', 'greedy', 'classic']) X[kind] = makeAgent({ kind });
+for (const k of bot.LEVEL_KEYS) if (k !== level) X[bot.LEVELS[k].name.toLowerCase()] = makeAgent({ kind: 'genes', genes: bot.LEVELS[k].genes });
+
+console.log(`one exploiter vs ${bot.LEVELS[level].name} bots; wins / fair share (<1: the bots beat it)`);
+console.log('exploiter      3p    4p    5p');
+let worst = 0;
+for (const [name, agent] of Object.entries(X)) {
+  const row = [3, 4, 5].map((n) => {
+    let w = 0;
+    for (let g = 0; g < GAMES; g++) {
+      const seat = g % n;
+      const agents = Array(n).fill(botAgent);
+      agents[seat] = agent;
+      w += winShare(playGame(agents, 5000 + g, 'ABCDE'[g % 5]))[seat] * n;
+    }
+    return w / GAMES;
+  });
+  worst = Math.max(worst, ...row);
+  console.log(`${name.padEnd(12)} ${row.map((r) => r.toFixed(2).padStart(5)).join(' ')}`);
+}
+console.log('WORST', worst.toFixed(2));

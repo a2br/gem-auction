@@ -71,15 +71,17 @@ The game ends after the round in which the last gem is won, once the offer and t
 
 ## Gem values
 
-For each colour, count its gems in the value display (0 to 6) and read the value per gem on the chart in play:
+For each colour, count its gems in the value display (0 to 5) and read the value per gem on the chart in play:
 
-| Chart | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
-|---|---|---|---|---|---|---|---|
-| A Steady | 0 | 4 | 8 | 12 | 16 | 20 | 24 |
-| B Peak | 0 | 6 | 12 | 18 | 12 | 6 | 0 |
-| C Scarcity | 20 | 16 | 12 | 8 | 4 | 2 | 0 |
-| D Boom | 0 | 2 | 4 | 8 | 16 | 24 | 32 |
-| E Valley | 16 | 8 | 4 | 0 | 4 | 8 | 16 |
+| Chart | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| A Steady | 0 | 4 | 8 | 12 | 16 | 20 |
+| B Peak | 0 | 6 | 12 | 18 | 12 | 6 |
+| C Scarcity | 20 | 16 | 12 | 8 | 4 | 2 |
+| D Boom | 0 | 2 | 4 | 8 | 16 | 24 |
+| E Valley | 16 | 8 | 4 | 0 | 4 | 8 |
+
+The charts stop at 5: there are six gems of each colour, so if all six end up in the value display, nobody has that colour in their collection and its value doesn't matter.
 
 Values move during the game as gems are revealed. Only the final values count.
 

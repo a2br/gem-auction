@@ -108,6 +108,9 @@ test('first-auction tie goes to rock-paper-scissors; later ties go clockwise', (
   E.applyAction(s, 'p3', { type: 'bid', amount: 2 });
   assert.strictEqual(s.phase, 'rps');
   assert.throws(() => E.applyAction(s, 'p3', { type: 'rps', choice: 'rock' }), E.RuleError);
+  for (const bogus of ['constructor', 'toString', '__proto__', 'lizard']) {
+    assert.throws(() => E.applyAction(s, 'p0', { type: 'rps', choice: bogus }), E.RuleError);
+  }
   // all three shapes -> replay
   E.applyAction(s, 'p0', { type: 'rps', choice: 'rock' });
   E.applyAction(s, 'p1', { type: 'rps', choice: 'paper' });

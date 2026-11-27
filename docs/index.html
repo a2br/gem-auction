@@ -213,6 +213,8 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .field-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .field-row { display: flex; align-items: center; gap: 10px; }
 .field-row select { width: auto; min-width: 72px; }
+.field-row[hidden] { display: none; }
+.seat-row .level-pick { width: auto; min-width: 0; padding: 4px 8px; font-size: 13px; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 13px; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .join-row { display: flex; gap: 8px; }
@@ -373,7 +375,7 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 /* value board */
 .values { grid-area: values; transition: box-shadow .3s, border-color .3s; }
 .vrows { display: grid; gap: 4px; }
-.vrow { display: grid; grid-template-columns: 74px 1fr 46px; align-items: center; gap: 8px; padding: 4px 0 13px; }
+.vrow { position: relative; display: grid; grid-template-columns: 74px 1fr 46px; align-items: center; gap: 8px; padding: 4px 0 13px; }
 .vgem { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .vgem > .gem { width: 24px; height: 24px; }
 .vname { display: grid; font-size: 13px; font-weight: 600; text-transform: capitalize; line-height: 1.15; }
@@ -381,7 +383,7 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .vcells { display: flex; gap: 3px; }
 .vslot, .vzero { position: relative; width: 26px; height: 32px; border-radius: 6px; flex-shrink: 0; }
 .vslot { border: 1.5px dashed rgba(255,255,255,.14); }
-.vzero { width: 12px; border: 0; }
+.vzero { border: 0; } /* as wide as a step: the chart's columns line up below */
 .pcard.vslot { --w: 26px; height: 32px; border: 1px solid rgba(60,40,10,.35); border-radius: 6px; box-shadow: inset 0 0 0 2px var(--ivory), inset 0 0 0 2.8px rgba(150,115,50,.25), 0 1px 3px rgba(0,0,0,.35); }
 .pcard.vslot .gem { width: 17px; height: 17px; }
 .vslot::after, .vzero::after { content: attr(data-v); position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); font-size: 10.5px; font-weight: 600; color: #67768d; font-variant-numeric: tabular-nums; }
@@ -490,13 +492,6 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .modal-card.wide { width: min(820px, 100%); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .modal-head h2 { font: 700 24px/1.15 var(--serif); }
-.bigchart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 220px; align-items: end; padding: 0 4px; }
-.bc-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
-.bc-col b { font-size: 15px; }
-.bc-bar { width: 100%; max-width: 46px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, var(--gold-2), var(--gold)); }
-.bc-i { font-size: 12px; font-weight: 700; color: var(--text-3); padding-top: 4px; border-top: 1px solid var(--line-2); width: 100%; text-align: center; }
-.bc-gems { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-height: 22px; }
-.bc-gems .gem { width: 18px; height: 18px; }
 .rules-card .howsteps { grid-template-columns: repeat(2, 1fr); }
 .rules-more { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
 .rules-more h3 { font-size: 14px; margin-bottom: 4px; color: var(--gold-2); }
@@ -653,7 +648,6 @@ main { min-height: calc(100vh - var(--topbar-h)); }
   .vname { font-size: 12px; }
   .vslot, .vzero, .pcard.vslot { width: 29px; height: 30px; }
   .pcard.vslot { --w: 29px; }
-  .vzero { width: 10px; }
   .vval b { font-size: 20px; }
 
   .missions-zone { padding-bottom: 14px; }
@@ -751,6 +745,177 @@ main { min-height: calc(100vh - var(--topbar-h)); }
   .your-move, .fan.pick .pcard, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
 }
 
+/* ---------- value chart on the board ----------
+   Under the tracks: one column per number revealed (0 to 5), in line with the
+   steps above, as tall as the coins per gem. Each colour's gem stands on the
+   column it is at now; the occupied columns are gold. */
+.chart-tag { font-size: 12px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.vrow.vplot { --bar-max: 40px; align-items: end; padding: 8px 0 0; margin-top: 2px; border-top: 1px solid rgba(255,255,255,.06); }
+.vp-axis { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px; line-height: 1.15; color: var(--text-3); padding: 2px 0 1px; }
+.vp-cols { display: flex; gap: 3px; align-items: flex-end; }
+.vp-col { width: 26px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: calc(var(--bar-max) + 62px); }
+.vp-marks { display: flex; flex-wrap: wrap-reverse; justify-content: center; align-content: flex-start; gap: 1px 2px; width: 100%; margin-bottom: 1px; }
+.vp-mark { display: inline-flex; }
+.vp-mark .gem { width: 11px; height: 11px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
+.vp-v { font-size: 10.5px; font-weight: 700; line-height: 1.25; color: #7d8ca2; font-variant-numeric: tabular-nums; }
+.vp-bar { display: block; width: 100%; height: calc(var(--h) * var(--bar-max)); min-height: 2px; border-radius: 4px 4px 0 0; background: #2c3b51; }
+.vp-n { width: calc(100% + 3px); text-align: center; font-size: 10px; font-weight: 600; line-height: 1.5; color: var(--text-3); border-top: 1px solid var(--line-2); font-variant-numeric: tabular-nums; }
+.vp-col.occ .vp-bar { background: linear-gradient(180deg, var(--gold-2), var(--gold)); }
+.vp-col.occ .vp-v { color: var(--gold-2); }
+.vp-col.aim .vp-bar, .vp-col.rp-next .vp-bar { outline: 2px dashed var(--gold); outline-offset: 1px; }
+.vp-col.aim .vp-v, .vp-col.rp-next .vp-v { margin-bottom: 3px; }
+.vp-col.aim .vp-v, .vp-col.rp-next .vp-v { color: var(--gold-2); }
+.vp-note { font-size: 12px; color: var(--text-2); margin-top: 6px; }
+/* all six of a colour revealed: the sixth gem stands where the value would be */
+.vslot.sixth { position: absolute; right: 10px; top: 4px; }
+.vslot.sixth::after { color: var(--text-2); font-weight: 700; white-space: nowrap; }
+.vrow.all-out .vname { color: var(--text-3); }
+/* replay: gems still in hands, faint, fill the rest of the track by the end */
+.vslot.ghost { display: flex; align-items: center; justify-content: center; border: 1.5px dashed currentColor; opacity: .75; }
+.vslot.ghost .gem { width: 15px; height: 15px; opacity: .4; }
+.vslot.ghost.c-blue { color: var(--blue); } .vslot.ghost.c-green { color: var(--green); } .vslot.ghost.c-pink { color: var(--pink); }
+.vslot.ghost.c-purple { color: var(--purple); } .vslot.ghost.c-yellow { color: var(--yellow); }
+.vslot.ghost.fin::after { color: var(--text-2); font-weight: 800; }
+.vslot.ghost.rp-next { opacity: 1; border: 2px solid var(--gold); box-shadow: 0 0 10px rgba(242,184,75,.45); }
+.vslot.ghost.rp-next .gem { opacity: .85; }
+.vval .vfin { font-size: 11px; font-weight: 600; color: var(--text-3); margin-top: 3px; white-space: nowrap; }
+
+/* ---------- results: insights ---------- */
+.results-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: -8px; }
+.fv span { text-align: center; line-height: 1.25; }
+.fv.out b { color: var(--text-3); }
+.gain { color: var(--good); } .loss { color: var(--bad); }
+.insights { display: grid; gap: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ins-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 22px; }
+.ins-block { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.ins-block h3 { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-2); }
+.ins-block h3:not(:first-child) { margin-top: 6px; }
+.ins-cap { font-size: 12.5px; color: var(--text-3); line-height: 1.45; }
+.ins-hands { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ins-hands li { display: flex; align-items: center; gap: 10px; }
+.ins-name { width: 76px; flex-shrink: 0; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-hand { display: flex; gap: 6px; flex-wrap: wrap; }
+.ins-gem { display: grid; justify-items: center; gap: 2px; }
+.ins-gem small { font-size: 10px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; line-height: 1; }
+.ins-buys { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.ins-buy { width: 100%; justify-content: flex-start; gap: 10px; padding: 5px 10px; min-height: 36px; border-radius: 9px; background: var(--ink-1); border-color: var(--line); font-weight: 500; font-size: 13.5px; }
+.ins-r { width: 26px; text-align: left; font-size: 11px; font-weight: 700; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ins-who { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-gems { display: inline-flex; gap: 2px; align-items: center; }
+.ins-plus { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: #d9a43a; }
+.ins-plus .ic { width: 12px; height: 12px; }
+.ins-calc { color: var(--text-3); font-size: 12.5px; white-space: nowrap; }
+.ins-net { min-width: 34px; text-align: right; }
+.ins-table { overflow-x: auto; }
+.ins-points { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.ins-points th, .ins-points td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ins-points tbody th { text-align: left; font-weight: 600; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.ins-points thead th { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+.ins-points thead th[title] { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+
+/* ---------- replay ----------
+   Same pieces as the table; one step per round, every hand face up. */
+.replay {
+  display: grid; gap: 14px; padding: 12px 16px 0; align-items: start; align-content: start;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(340px, 380px);
+  grid-template-areas: "time time time" "seats seats seats" "missions stage values" "nav nav nav";
+  min-height: calc(100vh - var(--topbar-h));
+}
+.rp-time { grid-area: time; min-width: 0; }
+.rp-strip { position: relative; display: flex; gap: 4px; overflow-x: auto; padding: 3px 3px 6px; scrollbar-width: thin; }
+.rp-chip { flex: 0 0 auto; width: 46px; min-height: 0; padding: 4px 2px 3px; flex-direction: column; gap: 1px; border-radius: 9px; background: var(--ink-2); border-color: var(--line); font-weight: 600; line-height: 1.2; }
+.rp-cr { font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.rp-cw { height: 16px; display: inline-flex; align-items: center; gap: 1px; font-size: 11px; font-weight: 800; }
+.rp-cw .gem { width: 13px; height: 13px; }
+.rp-ci { height: 13px; font-size: 10.5px; color: var(--text-2); max-width: 100%; overflow: hidden; white-space: nowrap; }
+.rp-chip.k-loan .rp-cw { color: #f39aa8; }
+.rp-chip.k-invest .rp-cw { color: #6fd6c6; }
+.rp-chip.k-end .rp-cw { color: var(--gold); }
+.rp-chip.k-end .ic { width: 15px; height: 15px; }
+.rp-chip.on { border-color: var(--gold); background: var(--gold-soft); box-shadow: 0 0 0 1px var(--gold); }
+.rp-chip.on .rp-cr { color: var(--gold-2); }
+.rp-seats { grid-area: seats; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 12px; }
+.rp-seat.won { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px rgba(242,184,75,.2); }
+.rp-seat .bidslot { width: auto; min-width: 28px; }
+.rp-seat .seat-status { flex-wrap: wrap; row-gap: 6px; }
+.rp-seat .bidlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rp-seat.won .bidlabel { color: var(--gold-2); }
+.rp-seat .seat-coll .empty-zone, .rp-hand .empty-zone { font-size: 12px; }
+.rp-hand { align-items: center; gap: 0; padding: 3px 6px 3px 5px; border: 1px dashed var(--line-2); border-radius: 7px; }
+.rp-cap { font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); margin-right: 6px; white-space: nowrap; }
+.rp-hand .pcard.xs { --w: 18px; }
+.rp-hand .pcard.xs .gem { width: 12px; height: 12px; }
+.rp-hand .pcard + .pcard { margin-left: 3px; }
+.pcard.rp-out { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(242,184,75,.6); transform: translateY(-3px); }
+.pcard.rp-faded { opacity: .6; }
+.rp-total { font: 700 20px/1 var(--serif); color: var(--gold-2); font-variant-numeric: tabular-nums; }
+.rp-stage { align-self: stretch; }
+.rp-story { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.06); display: grid; gap: 10px; }
+.rp-head { font-size: 17px; font-weight: 650; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rp-lines { margin: 0; display: grid; gap: 6px; }
+.rp-line { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
+.rp-line dt { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); padding-top: 3px; }
+.rp-line dd { margin: 0; min-width: 0; }
+.rp-line.hind { padding: 7px 9px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px dashed var(--line-2); }
+.rp-line.hind dt { color: var(--gold-2); }
+.rp-bid { display: inline-flex; gap: 5px; margin-right: 14px; white-space: nowrap; }
+.rp-bid .num { font-weight: 700; color: var(--text); }
+.rp-bid.won .num { color: var(--gold-2); }
+.rp-throws { display: grid; gap: 2px; margin-top: 4px; }
+.rp-mission { position: relative; display: grid; }
+.rp-mission.claimed .pcard.mission { box-shadow: inset 0 0 0 3px var(--ivory), 0 0 0 3px var(--gold), 0 0 18px rgba(242,184,75,.4); }
+.rp-claim { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); z-index: 2; padding: 1px 7px; border-radius: 99px; background: var(--gold); color: var(--gold-ink); font-size: 11px; font-weight: 800; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.rp-legend { font-size: 12px; color: var(--text-3); margin-top: 10px; line-height: 1.45; }
+.rp-nav {
+  grid-area: nav; position: sticky; bottom: 0; z-index: 12; margin: 0 -16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #172233, #121b28); border-top: 1px solid var(--line-2); box-shadow: 0 -6px 24px rgba(0,0,0,.3);
+}
+.rp-nav button { min-width: 120px; }
+.rp-pos { text-align: center; font-size: 15px; }
+.rp-keys { display: block; font-size: 11.5px; color: var(--text-3); }
+
+@media (max-width: 1100px) {
+  .replay { grid-template-columns: minmax(0, 1fr) minmax(320px, 360px); grid-template-areas: "time time" "seats seats" "stage values" "missions values" "nav nav"; }
+  .replay.n4 .rp-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .replay.n5 .rp-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ins-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* tablets: the auction row (decks, lot, two offer cards) needs the full width */
+@media (min-width: 721px) and (max-width: 1000px) {
+  .table { grid-template-areas: "opps opps" "stage stage" "missions values" "dock dock"; grid-template-rows: auto auto 1fr auto; }
+  .replay { grid-template-areas: "time time" "seats seats" "stage stage" "missions values" "nav nav"; }
+  .mission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .vzero, .vp-col { width: 29px; }
+  .vrow.vplot { --bar-max: 34px; }
+  .vp-axis { font-size: 10px; }
+  .vslot.sixth { right: 4px; top: 2px; }
+  .chart-tag { font-size: 11.5px; }
+  .results-top { margin-bottom: -10px; }
+  .ins-name { width: 64px; font-size: 13px; }
+  .ins-points { font-size: 12.5px; }
+  .ins-points th, .ins-points td { padding: 5px 4px; }
+  .ins-points thead th { font-size: 9.5px; letter-spacing: .02em; }
+  .ins-points tbody th { max-width: 64px; }
+  .ins-points .ins-paid { display: block; font-size: 11px; line-height: 1.2; }
+  .replay { grid-template-columns: minmax(0, 1fr); grid-template-areas: "time" "stage" "seats" "values" "missions" "nav"; gap: 10px; padding: 8px 8px 0; }
+  .replay .rp-seats, .replay.n4 .rp-seats, .replay.n5 .rp-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .replay.n3 .rp-seats { grid-template-columns: minmax(0, 1fr); }
+  .rp-seat { grid-template-areas: "head head" "slot label" "hand hand" "coll coll"; }
+  .rp-seat .bidslot { justify-content: flex-start; }
+  .rp-seat .seat-hand { justify-self: start; }
+  .rp-hand .pcard:nth-child(n+2) { display: flex; }
+  .rp-seat .seat-name .tag.you { display: inline-block; }
+  .rp-line { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 13px; }
+  .rp-head { font-size: 15.5px; }
+  .rp-chip { width: 42px; }
+  .rp-nav { margin: 0 -8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); gap: 8px; }
+  .rp-nav button { min-width: 0; padding: 9px 14px; }
+  .rp-keys { display: none; }
+  .rp-pos { font-size: 14px; }
+}
+
 </style>
 </head>
 <body>
@@ -789,14 +954,16 @@ const SETUP_BY_PLAYER_COUNT = {
   5: { coins: 20, handGems: 3 },
 };
 
-// Value charts: index = number of that gem type in the value display (0..6),
+// Value charts: index = number of that gem type in the value display (0..5),
 // value = coins per gem. Only A[4] = 16 is given by the source; the rest is HOUSE.
+// There is no entry for 6: with all six of a colour revealed, nobody can hold
+// that colour, so its value could never score.
 const VALUE_CHARTS = {
-  A: { name: 'Steady',   values: [0, 4, 8, 12, 16, 20, 24] },
-  B: { name: 'Peak',     values: [0, 6, 12, 18, 12, 6, 0] },
-  C: { name: 'Scarcity', values: [20, 16, 12, 8, 4, 2, 0] },
-  D: { name: 'Boom',     values: [0, 2, 4, 8, 16, 24, 32] },
-  E: { name: 'Valley',   values: [16, 8, 4, 0, 4, 8, 16] },
+  A: { name: 'Steady',   values: [0, 4, 8, 12, 16, 20] },
+  B: { name: 'Peak',     values: [0, 6, 12, 18, 12, 6] },
+  C: { name: 'Scarcity', values: [20, 16, 12, 8, 4, 2] },
+  D: { name: 'Boom',     values: [0, 2, 4, 8, 16, 24] },
+  E: { name: 'Valley',   values: [16, 8, 4, 0, 4, 8] },
 };
 
 // Auction deck: 17 treasure, 4 loan, 4 invest (counts from the source).
@@ -861,7 +1028,7 @@ function shuffle(arr, rng) {
 const emptyGemCounts = () => Object.fromEntries(C.GEM_TYPES.map((g) => [g, 0]));
 
 /**
- * players: [{ id, name, isBot }] in seating (clockwise) order.
+ * players: [{ id, name, isBot, botLevel? }] in seating (clockwise) order.
  * opts: { chart: 'A'..'E', seed }
  */
 function createGame(players, opts = {}) {
@@ -884,6 +1051,7 @@ function createGame(players, opts = {}) {
     gemDeck = gemDeck.slice(setup.handGems);
     return {
       id: p.id, name: p.name, isBot: !!p.isBot,
+      ...(p.isBot && p.botLevel ? { botLevel: p.botLevel } : {}),
       coins: setup.coins,
       hand,
       gems: emptyGemCounts(),
@@ -915,6 +1083,13 @@ function createGame(players, opts = {}) {
     lastAuction: null,
     log: [],
     result: null,
+    // Everything needed to deal this exact game again, plus every move made
+    // (see "game record" below). Secret until the game is over.
+    record: {
+      v: 1, seed, chart,
+      seats: ps.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, ...(p.botLevel ? { botLevel: p.botLevel } : {}) })),
+      actions: [], // [{ playerId, action }] in the order they were applied
+    },
   };
   startRound(state);
   return state;
@@ -931,6 +1106,8 @@ const gemsLeft = (s) => s.gemDeck.length + s.gemOffer.filter(Boolean).length;
 const lockedCoins = (p) => p.invests.reduce((a, c) => a + c.locked, 0);
 const log = (s, text) => { s.log.push({ round: s.round, text }); if (s.log.length > 300) s.log.shift(); };
 const gemValue = (s, type) => {
+  // Charts stop at 5 revealed: with all six revealed nobody holds the colour,
+  // so the number used then (the last one) never counts.
   const v = C.VALUE_CHARTS[s.chart].values;
   return v[Math.min(s.valueDisplay[type], v.length - 1)];
 };
@@ -1006,7 +1183,7 @@ const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
 function playRps(s, seat, choice) {
   if (s.phase !== 'rps') throw new RuleError('No rock-paper-scissors in progress.');
-  if (!BEATS[choice]) throw new RuleError('Choose rock, paper or scissors.');
+  if (!Object.hasOwn(BEATS, choice)) throw new RuleError('Choose rock, paper or scissors.'); // not 'constructor' &c.
   if (!s.rps.tied.includes(seat)) throw new RuleError('You are not part of this tie-break.');
   const pid = s.players[seat].id;
   if (s.rps.choices[pid]) throw new RuleError('You have already chosen.');
@@ -1149,12 +1326,16 @@ function endGame(s) {
 function applyAction(s, playerId, action) {
   if (s.phase === 'over') throw new RuleError('The game is over.');
   const seat = seatOf(s, playerId);
+  let done; // the move as applied, without whatever else the client sent
   switch (action && action.type) {
-    case 'bid': placeBid(s, seat, Number(action.amount)); break;
-    case 'rps': playRps(s, seat, action.choice); break;
-    case 'reveal': revealGem(s, seat, action.gem); break;
+    case 'bid': { const amount = Number(action.amount); placeBid(s, seat, amount); done = { type: 'bid', amount }; break; }
+    case 'rps': playRps(s, seat, action.choice); done = { type: 'rps', choice: action.choice }; break;
+    case 'reveal': revealGem(s, seat, action.gem); done = { type: 'reveal', gem: action.gem }; break;
     default: throw new RuleError('Unknown action.');
   }
+  // Illegal moves throw above before changing anything, so only applied moves
+  // are recorded. Games saved before records existed have none.
+  if (s.record) s.record.actions.push({ playerId, action: done });
   s.version += 1;
   return s;
 }
@@ -1199,7 +1380,7 @@ function viewFor(s, playerId) {
     myBid: s.bids[playerId] ?? null,
     me: playerId,
     players: s.players.map((p) => ({
-      id: p.id, name: p.name, isBot: p.isBot,
+      id: p.id, name: p.name, isBot: p.isBot, botLevel: p.botLevel || null,
       coins: p.coins,
       locked: lockedCoins(p),
       gems: p.gems,
@@ -1214,10 +1395,415 @@ function viewFor(s, playerId) {
     })),
     log: s.log.slice(-80),
     result: s.result,
+    // The record holds the seed (hence every hand and the deck order) and the
+    // sealed bids, so it is only shown once nothing is secret any more.
+    record: over && s.record ? s.record : null,
   };
 }
 
-module.exports = { createGame, applyAction, viewFor, waitingOn, RuleError, gemValue, gemsLeft, bidCap, makeRng };
+// ---------- game record and replay ----------
+// createGame() is deterministic given the seats, the seed and the chart, and
+// every change after it goes through applyAction(). So running the same moves
+// again from the recorded seed rebuilds any moment of the game exactly as it
+// was played: a replay can never disagree with what happened.
+
+const snapshot = (s) => {
+  const { log: _log, record: _record, ...rest } = s; // the log and record only grow; not needed per round
+  return JSON.parse(JSON.stringify(rest));
+};
+
+/** The game rebuilt from its record, after its first `steps` moves (all by default). */
+function replay(record, steps = Infinity) {
+  const s = createGame(record.seats, { seed: record.seed, chart: record.chart });
+  for (const { playerId, action } of record.actions.slice(0, steps)) applyAction(s, playerId, action);
+  return s;
+}
+
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+
+/**
+ * The game walked through round by round, for replays and end-of-game insights.
+ * Returns {
+ *   rounds: [{ round, start, auction, claimed, second, hindsight }],
+ *   final,    // the state once the record runs out (game over for a finished game)
+ *   players,  // finished games: [{ id, start, paid, gems, missions, loanCost, investBonus, total }]
+ * }
+ * start: the whole state when the round's lot was turned over (every hand,
+ * coins, collections, value display), before anyone bid.
+ * auction: the round's lastAuction (all bids, tie-break, winner, gems taken,
+ * gem revealed); null for a round still being bid on.
+ * claimed: missions taken at the end of the round, [{ playerId, mission }].
+ * second: the highest bid other than the winner's.
+ * hindsight (finished games): what winning the lot did to the winner's final
+ * total: gems = the gems taken at their final values, missions = rewards of
+ * missions completed that round, net = gems + missions − bid for a treasure,
+ * missions − bid for a loan (AUC-3: it is repaid in full), missions + bonus for
+ * an investment (AUC-4: the locked bid comes back).
+ * players: the same, summed per player. start + net of every lot won = total.
+ */
+function review(record) {
+  const s = createGame(record.seats, { seed: record.seed, chart: record.chart });
+  const rounds = [];
+  let cur = { round: s.round, start: snapshot(s), auction: null, claimed: [] };
+  for (const { playerId, action } of record.actions) {
+    applyAction(s, playerId, action);
+    if (s.phase !== 'over' && s.round === cur.round) continue;
+    // The round is complete: lastAuction describes it (startRound leaves it).
+    const before = cur.start.players;
+    cur.auction = s.lastAuction && s.lastAuction.round === cur.round ? JSON.parse(JSON.stringify(s.lastAuction)) : null;
+    cur.claimed = s.players.flatMap((p, i) => p.missions.slice(before[i].missions.length).map((m) => ({ playerId: p.id, mission: m })));
+    rounds.push(cur);
+    cur = s.phase === 'over' ? null : { round: s.round, start: snapshot(s), auction: null, claimed: [] };
+  }
+  if (cur) rounds.push(cur); // an unfinished game: the round being bid on
+
+  const over = s.phase === 'over';
+  for (const r of rounds) {
+    const a = r.auction;
+    if (!a) continue;
+    const others = Object.entries(a.bids).filter(([id]) => id !== a.winner).map(([, b]) => b);
+    r.second = others.length ? Math.max(...others) : null;
+    if (!over) continue;
+    const gems = sum(a.taken.map((g) => s.result.values[g]));
+    const missions = sum(r.claimed.filter((c) => c.playerId === a.winner).map((c) => c.mission.reward));
+    const lotNet = a.lot.kind === 'treasure' ? gems - a.bid : a.lot.kind === 'loan' ? -a.bid : a.lot.amount;
+    r.hindsight = { gems, missions, net: lotNet + missions };
+  }
+
+  const players = over ? s.players.map((p, i) => {
+    const won = rounds.filter((r) => r.auction && r.auction.winner === p.id);
+    const of = (kind) => won.filter((r) => r.auction.lot.kind === kind);
+    const row = {
+      id: p.id,
+      start: rounds[0].start.players[i].coins,
+      paid: sum(of('treasure').map((r) => r.auction.bid)),
+      gems: sum(won.map((r) => r.hindsight.gems)),
+      missions: sum(won.map((r) => r.hindsight.missions)),
+      loanCost: sum(of('loan').map((r) => r.auction.bid)),
+      investBonus: sum(of('invest').map((r) => r.auction.lot.amount)),
+    };
+    row.total = row.start - row.paid + row.gems + row.missions - row.loanCost + row.investBonus;
+    return row;
+  }) : null;
+
+  return { rounds, final: snapshot(s), players };
+}
+
+module.exports = { createGame, applyAction, viewFor, waitingOn, RuleError, gemValue, gemsLeft, bidCap, makeRng, replay, review };
+
+};
+defs["policy"] = function (module, exports, require) {
+'use strict';
+// Gene-driven computer player. Every decision is a small formula over what its
+// own seat can see (via viewFor), and a genome (the numbers listed in GENES)
+// sets the weights. Genomes are evolved by self-play (selfplay/train.js); the
+// difficulty levels in levels.js are genomes picked from that training.
+
+const C = require('./config');
+const { viewFor } = require('./engine');
+
+// [name, low, high, meaning]. Random genomes are drawn from [low, high] and
+// mutations stay inside it.
+const GENES = [
+  // Treasure: value = expected worth of the gems (+ missions); bid a share of it.
+  ['shade', 0, 1.5, 'Share of a lot\'s value it bids at the start of the game'],
+  ['shadeLate', -1, 1, 'Change of that share by the end of the game'],
+  ['shadeCrowd', -0.3, 0.3, 'Change of that share per player above 4'],
+  ['deny', 0, 1.5, 'Weight on the mission points the lot would give the rival who wants it most'],
+  ['partial', 0, 1, 'Credit for half-finished missions'],
+  ['budget', 0, 3, 'Spending cap per gem, as a multiple of the going rate (table cash / gems left)'],
+  ['budgetLate', -2, 2, 'Change of that cap by the end of the game'],
+  ['budgetMine', 0, 3, 'Floor on that cap, as a multiple of its own coins per gem it can expect to win'],
+  ['snipe', 0, 1, 'How far it moves its bid toward one coin above the best predicted rival bid'],
+  ['ceiling', 0.1, 1.6, 'Most it will pay, as a multiple of value'],
+  ['jitter', 0, 0.6, 'Random noise on bids'],
+  // Investment: the bid comes back plus the bonus, but locked coins can't buy gems.
+  ['invest', 0, 3, 'Investment bid, as a multiple of the bonus'],
+  ['investCap', 0, 1, 'Most of its coins it locks on an investment'],
+  ['investLate', 0.5, 1.05, 'Game progress after which it locks much more'],
+  ['investLateCap', 0, 1, 'Share of its coins it locks after that point'],
+  // Loan: costs exactly the bid in the end; the cash helps when short.
+  ['loan', 0, 1.2, 'Loan bid, as a multiple of the amount, scaled by how short of cash it is'],
+  ['loanNeed', 1, 15, 'Coins per remaining gem (per player) below which it feels short'],
+  ['loanStop', 0.3, 1.05, 'Game progress after which it stops bidding on loans'],
+  // Reveal: which hand gem to show after winning.
+  ['revMine', -3, 3, 'Reveal colours whose value step helps its own collection'],
+  ['revRival', -3, 3, 'Reveal colours whose value step helps the best-placed rival'],
+  ['revHand', -3, 3, 'Reveal colours it holds several of in hand'],
+  ['revOffer', -3, 3, 'Reveal colours that are on offer now'],
+];
+const GENE_NAMES = GENES.map((g) => g[0]);
+
+const TOTAL_GEMS = C.GEM_TYPES.length * C.PER_TYPE;
+const BINOM = [];
+for (let n = 0; n <= TOTAL_GEMS; n++) {
+  BINOM[n] = [];
+  for (let k = 0; k <= n; k++) BINOM[n][k] = k === 0 || k === n ? 1 : BINOM[n - 1][k - 1] + BINOM[n - 1][k];
+}
+const binom = (n, k) => (k < 0 || k > n ? 0 : BINOM[n][k]);
+const countOf = (arr, g) => arr.reduce((a, x) => a + (x === g), 0);
+
+// Expected final value per gem of each colour. Every hand gem ends up in the
+// value display. I know my hand; the gems I can't see are split between the
+// other hands and the gem deck, so how many of a colour sit in other hands is
+// hypergeometric, and only that count matters for the colour's value.
+function expectedValues(v, me) {
+  const vals = v.chart.values;
+  const top = vals.length - 1;
+  const unseen = {};
+  let N = 0;
+  for (const g of v.gemTypes) {
+    let seen = v.valueDisplay[g] + countOf(me.hand, g) + countOf(v.gemOffer, g);
+    for (const p of v.players) seen += p.gems[g];
+    unseen[g] = Math.max(0, C.PER_TYPE - seen);
+    N += unseen[g];
+  }
+  let H = 0;
+  for (const p of v.players) if (p.id !== me.id) H += p.handCount;
+  H = Math.min(H, N);
+  const total = binom(N, H);
+  const out = {};
+  for (const g of v.gemTypes) {
+    const base = v.valueDisplay[g] + countOf(me.hand, g);
+    const K = unseen[g];
+    let e = 0;
+    for (let k = Math.max(0, H - (N - K)); k <= Math.min(K, H); k++) {
+      e += (binom(K, k) * binom(N - K, H - k) / total) * vals[Math.min(base + k, top)];
+    }
+    out[g] = e;
+  }
+  return out;
+}
+
+function missionPoints(missions, gems, partial) {
+  let total = 0;
+  for (const m of missions) {
+    let size = 0, have = 0;
+    for (const g in m.required) { size += m.required[g]; have += Math.min(m.required[g], gems[g]); }
+    total += have === size ? m.reward : m.reward * (have / size) * partial;
+  }
+  return total;
+}
+
+function missionGain(v, gems, add, partial) {
+  const after = { ...gems };
+  for (const g of add) after[g] += 1;
+  return missionPoints(v.missions, after, partial) - missionPoints(v.missions, gems, partial);
+}
+
+function treasureBid(v, me, opps, P, rng, t, n) {
+  const lot = v.lot;
+  const gems = v.gemOffer.filter(Boolean).slice(0, lot.effectiveGems);
+  const est = expectedValues(v, me);
+  const common = gems.reduce((a, g) => a + est[g], 0);
+  const rivalGain = opps.map((p) => missionGain(v, p.gems, gems, P.partial));
+  const value = common + missionGain(v, me.gems, gems, P.partial) + P.deny * Math.max(0, ...rivalGain);
+  const shade = Math.max(0, P.shade + P.shadeLate * t + P.shadeCrowd * (n - 4));
+  const left = Math.max(1, v.gemsLeft);
+  const going = v.players.reduce((a, p) => a + p.coins, 0) / left;
+  const budgetFor = (coins) => Math.max(0, going * (P.budget + P.budgetLate * t), (coins / (left / n)) * P.budgetMine) * lot.effectiveGems;
+  let bid = Math.min(value * shade, budgetFor(me.coins));
+  if (P.snipe > 0) {
+    // Predict each rival's bid as if they played like me, then aim one coin above the best.
+    let rival = 0;
+    opps.forEach((p, i) => { rival = Math.max(rival, Math.min(p.coins, (common + rivalGain[i]) * shade, budgetFor(p.coins))); });
+    bid += P.snipe * (Math.round(rival) + 1 - bid);
+  }
+  bid = Math.min(bid, value * P.ceiling);
+  return bid * (1 + P.jitter * (2 * rng() - 1));
+}
+
+function investBid(v, me, P, rng, t) {
+  let bid = Math.min(me.coins * P.investCap, v.lot.amount * P.invest);
+  if (t >= P.investLate) bid = Math.max(bid, me.coins * P.investLateCap);
+  return bid * (1 + P.jitter * (2 * rng() - 1));
+}
+
+function loanBid(v, me, P, t, n) {
+  if (t >= P.loanStop) return 0;
+  const need = Math.max(0, 1 - me.coins / (P.loanNeed * Math.max(1, v.gemsLeft / n)));
+  return v.lot.amount * need * P.loan;
+}
+
+function valueStep(v, g) {
+  const vals = v.chart.values;
+  const c = Math.min(v.valueDisplay[g], vals.length - 1);
+  return (vals[Math.min(c + 1, vals.length - 1)] - vals[c]) / 4;
+}
+
+function revealChoice(v, me, opps, P, rng) {
+  let best = null;
+  for (const g of new Set(me.hand)) {
+    const rival = Math.max(0, ...opps.map((p) => p.gems[g]));
+    const score = valueStep(v, g) * (P.revMine * me.gems[g] + P.revRival * rival + P.revOffer * countOf(v.gemOffer, g))
+      + P.revHand * (countOf(me.hand, g) - 1) + rng() * 1e-3;
+    if (!best || score > best.score) best = { g, score };
+  }
+  return best.g;
+}
+
+/** Fills missing genes with the middle of their range and clamps the rest. */
+function normalize(genes) {
+  const P = {};
+  for (const [name, lo, hi] of GENES) {
+    const x = Number(genes && genes[name]);
+    P[name] = Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : (lo + hi) / 2;
+  }
+  return P;
+}
+
+/** The move for playerId, or null if it has nothing to do. P: a normalized genome. */
+function decide(state, playerId, rng, P) {
+  const v = viewFor(state, playerId);
+  const me = v.players.find((p) => p.id === playerId);
+  const opps = v.players.filter((p) => p.id !== playerId);
+  const n = v.players.length;
+  const start = TOTAL_GEMS - n * C.SETUP_BY_PLAYER_COUNT[n].handGems;
+  const t = Math.min(1, Math.max(0, 1 - v.gemsLeft / start));
+
+  if (v.phase === 'bidding' && !me.hasBid) {
+    const kind = v.lot.kind;
+    const bid = kind === 'treasure' ? treasureBid(v, me, opps, P, rng, t, n)
+      : kind === 'invest' ? investBid(v, me, P, rng, t)
+        : loanBid(v, me, P, t, n);
+    return { type: 'bid', amount: Math.max(0, Math.min(me.bidCap, Math.round(bid) || 0)) };
+  }
+  if (v.phase === 'rps' && v.rps.tied.includes(playerId) && !v.rps.myChoice) {
+    return { type: 'rps', choice: ['rock', 'paper', 'scissors'][Math.floor(rng() * 3)] };
+  }
+  if (v.phase === 'reveal' && v.pendingReveal === playerId) {
+    return { type: 'reveal', gem: revealChoice(v, me, opps, P, rng) };
+  }
+  return null;
+}
+
+module.exports = { GENES, GENE_NAMES, normalize, decide, expectedValues };
+
+};
+defs["levels"] = function (module, exports, require) {
+'use strict';
+// Difficulty levels: genomes picked from self-play training by selfplay/tiers.js.
+// Generated file; rerun that script instead of editing by hand.
+// rating: Bradley-Terry rating against the other snapshots (the old hand-tuned bot = 1500).
+
+module.exports = {
+  easy: {
+    name: 'Easy',
+    rating: 1370,
+    from: 'seed3, generation 0',
+    genes: {
+      shade: 0.353,
+      shadeLate: -0.379,
+      shadeCrowd: 0.175,
+      deny: 0.938,
+      partial: 0.929,
+      budget: 0.228,
+      budgetLate: 0.599,
+      budgetMine: 0.238,
+      snipe: 0.584,
+      ceiling: 1.367,
+      jitter: 0.462,
+      invest: 1.49,
+      investCap: 0.082,
+      investLate: 0.861,
+      investLateCap: 0.914,
+      loan: 1.045,
+      loanNeed: 7.32,
+      loanStop: 0.64,
+      revMine: 0.973,
+      revRival: 0.883,
+      revHand: 2.199,
+      revOffer: -1.822
+    }
+  },
+  medium: {
+    name: 'Medium',
+    rating: 1477,
+    from: 'seed2, generation 0',
+    genes: {
+      shade: 0.937,
+      shadeLate: -0.303,
+      shadeCrowd: 0.192,
+      deny: 0.607,
+      partial: 0.283,
+      budget: 2.848,
+      budgetLate: 0.062,
+      budgetMine: 1.898,
+      snipe: 0.347,
+      ceiling: 0.488,
+      jitter: 0.222,
+      invest: 2.173,
+      investCap: 0.384,
+      investLate: 0.597,
+      investLateCap: 0.083,
+      loan: 0.807,
+      loanNeed: 3.082,
+      loanStop: 0.322,
+      revMine: -2.844,
+      revRival: -0.116,
+      revHand: 0.226,
+      revOffer: 1.333
+    }
+  },
+  hard: {
+    name: 'Hard',
+    rating: 1577,
+    from: 'seed1, generation 5',
+    genes: {
+      shade: 0.556,
+      shadeLate: 0.634,
+      shadeCrowd: -0.255,
+      deny: 0.381,
+      partial: 0.226,
+      budget: 2.62,
+      budgetLate: 1.618,
+      budgetMine: 2.317,
+      snipe: 0.188,
+      ceiling: 0.414,
+      jitter: 0.078,
+      invest: 0.856,
+      investCap: 0.418,
+      investLate: 0.971,
+      investLateCap: 0.741,
+      loan: 0.26,
+      loanNeed: 15,
+      loanStop: 1.03,
+      revMine: 3,
+      revRival: -2.864,
+      revHand: 2.194,
+      revOffer: -2.544
+    }
+  },
+  expert: {
+    name: 'Expert',
+    rating: 1678,
+    from: 'seed3, generation 160',
+    genes: {
+      shade: 1.5,
+      shadeLate: 0.767,
+      shadeCrowd: -0.131,
+      deny: 0.105,
+      partial: 0.304,
+      budget: 0.861,
+      budgetLate: -0.183,
+      budgetMine: 0.179,
+      snipe: 0.919,
+      ceiling: 0.464,
+      jitter: 0.004,
+      invest: 1.27,
+      investCap: 0.395,
+      investLate: 0.803,
+      investLateCap: 0.541,
+      loan: 0.528,
+      loanNeed: 15,
+      loanStop: 0.89,
+      revMine: 2.164,
+      revRival: 2.787,
+      revHand: -1.242,
+      revOffer: 1.804
+    }
+  }
+};
 
 };
 defs["bot"] = function (module, exports, require) {
@@ -1225,138 +1811,29 @@ defs["bot"] = function (module, exports, require) {
 // Computer player. It only reads what its own seat could see (its hand plus
 // public information), via viewFor().
 //
-// Idea: coins and gems are both just points at the end, so a gem is worth its
-// expected final value, and paying less than that is profit. The bot estimates
-// each colour's final value-display count (shown cards + its own hand, which will
-// all be revealed eventually + a share of the cards hidden in other hands), reads
-// the chart, adds mission bonuses, and bids a fraction of that value.
+// Its decisions are small formulas (policy.js) whose weights are a genome
+// evolved by self-play (selfplay/README.md). Each difficulty level is a genome
+// from a different stage of that training (levels.js).
 
-const C = require('./config');
-const { viewFor } = require('./engine');
+const policy = require('./policy');
+const LEVELS = require('./levels');
 
-// Expected final value per gem of each colour, by sampling how the cards I
-// cannot see might be split between other hands (revealed at the end) and the deck.
-function expectedValues(v, me, rng, samples = 300) {
-  const mine = (g) => me.hand.filter((h) => h === g).length;
-  const pool = [];
-  for (const g of v.gemTypes) {
-    const seen = v.valueDisplay[g] + mine(g)
-      + v.players.reduce((a, p) => a + p.gems[g], 0)
-      + v.gemOffer.filter((x) => x === g).length;
-    for (let k = seen; k < C.PER_TYPE; k++) pool.push(g);
-  }
-  const othersHand = v.players.filter((p) => p.id !== me.id).reduce((a, p) => a + p.handCount, 0);
-  const vals = v.chart.values;
-  const sum = Object.fromEntries(v.gemTypes.map((g) => [g, 0]));
-  const base = Object.fromEntries(v.gemTypes.map((g) => [g, v.valueDisplay[g] + mine(g)]));
-  for (let s = 0; s < samples; s++) {
-    const cnt = { ...base };
-    const p = pool.slice();
-    for (let k = 0; k < othersHand && p.length; k++) {
-      const j = Math.floor(rng() * p.length);
-      cnt[p[j]] += 1;
-      p[j] = p[p.length - 1]; p.pop();
-    }
-    for (const g of v.gemTypes) sum[g] += vals[Math.min(cnt[g], vals.length - 1)];
-  }
-  return Object.fromEntries(v.gemTypes.map((g) => [g, sum[g] / samples]));
+const LEVEL_KEYS = Object.keys(LEVELS); // easiest first
+const DEFAULT_LEVEL = 'medium';
+const PREPARED = Object.fromEntries(LEVEL_KEYS.map((k) => [k, policy.normalize(LEVELS[k].genes)]));
+
+const validLevel = (level) => (PREPARED[level] ? level : DEFAULT_LEVEL);
+
+/**
+ * The move for playerId, or null if it has nothing to do. The level defaults to
+ * the one stored on the player (botLevel), else DEFAULT_LEVEL.
+ */
+function decide(state, playerId, rng = Math.random, level) {
+  const p = state.players.find((x) => x.id === playerId);
+  return policy.decide(state, playerId, rng, PREPARED[validLevel(level || (p && p.botLevel))]);
 }
 
-function valueAt(v, count) {
-  const vals = v.chart.values;
-  const c = Math.max(0, Math.min(vals.length - 1, count));
-  const lo = Math.floor(c);
-  const hi = Math.min(vals.length - 1, lo + 1);
-  return vals[lo] + (vals[hi] - vals[lo]) * (c - lo);
-}
-
-function missionValue(v, gems) {
-  // Full reward for missions completed, partial credit for progress.
-  let total = 0;
-  for (const m of v.missions) {
-    const need = Object.entries(m.required);
-    const size = need.reduce((a, [, c]) => a + c, 0);
-    const have = need.reduce((a, [g, c]) => a + Math.min(c, gems[g]), 0);
-    total += have === size ? m.reward : m.reward * (have / size) * 0.35;
-  }
-  return total;
-}
-
-function treasureWorth(v, me, gems, est) {
-  const after = { ...me.gems };
-  for (const g of gems) after[g] += 1;
-  const gemPart = gems.reduce((a, g) => a + est[g], 0);
-  return gemPart + missionValue(v, after) - missionValue(v, me.gems);
-}
-
-// Tuned by simulation (see scripts/tune-bot.js): these settings beat fixed-bid,
-// random, greedy and earlier bot strategies at 3, 4 and 5 players.
-const DEFAULTS = {
-  shade: 0.30, shadePerOpp: 0.0, shadeJitter: 0.03, floor: 5.2,
-  going: 0.58, goingJitter: 0.64, myRate: 0.31,
-  investFrac: 0.35, investMult: 0.24, loan: 0.57, samples: 300,
-};
-
-function decide(state, playerId, rng = Math.random, P = DEFAULTS) {
-  const v = viewFor(state, playerId);
-  const me = v.players.find((p) => p.id === playerId);
-  const opps = v.players.filter((p) => p.id !== playerId);
-
-  if (v.phase === 'bidding' && !me.hasBid) {
-    const lot = v.lot;
-    let bid = 0;
-    if (lot.kind === 'treasure') {
-      const est = expectedValues(v, me, rng, P.samples);
-      const gems = v.gemOffer.filter(Boolean).slice(0, lot.effectiveGems);
-      const worth = treasureWorth(v, me, gems, est);
-      // Shade the bid below value (more bidders -> less shading), never let a
-      // valuable lot go for pennies, keep a little cash early on.
-      const shade = P.shade + P.shadePerOpp * opps.length + rng() * P.shadeJitter;
-      bid = worth * shade;
-      if (worth >= 6) bid = Math.max(bid, Math.min(worth * 0.8, P.floor + rng() * 2));
-      // Pace spending: there is more gem value than cash at the table, so prices
-      // are set by money, not by worth. Don't pay much over the going rate
-      // (all spendable coins / gems left): late gems get cheap once others run dry.
-      const cash = v.players.reduce((a, p) => a + p.coins, 0);
-      const going = cash / Math.max(1, v.gemsLeft);
-      const myRate = me.coins / Math.max(1, v.gemsLeft / v.players.length);
-      const budget = Math.max(going * (P.going + rng() * P.goingJitter), myRate * P.myRate) * lot.effectiveGems;
-      bid = Math.min(bid, budget);
-    } else if (lot.kind === 'invest') {
-      // The bid comes back plus the amount, but locked coins can't buy gems.
-      // Bid a little over the amount; go big only when few gems are left.
-      bid = Math.min(me.coins * P.investFrac, lot.amount * (P.investMult + rng() * 0.6));
-      if (v.gemsLeft <= 2) bid = me.coins * (0.6 + rng() * 0.3);
-    } else {
-      // A loan costs exactly the bid in the end; the cash is worth more when
-      // short and many gems are still to come.
-      const need = Math.max(0, 1 - me.coins / (6 * Math.max(1, v.gemsLeft / v.players.length)));
-      bid = v.gemsLeft > 2 ? lot.amount * need * (P.loan + rng() * 0.2) : 0;
-    }
-    return { type: 'bid', amount: Math.max(0, Math.min(me.bidCap, Math.round(bid))) };
-  }
-
-  if (v.phase === 'rps' && v.rps.tied.includes(playerId) && !v.rps.myChoice) {
-    return { type: 'rps', choice: ['rock', 'paper', 'scissors'][Math.floor(rng() * 3)] };
-  }
-
-  if (v.phase === 'reveal' && v.pendingReveal === playerId) {
-    // Reveal the colour whose extra display card helps me most relative to the
-    // best-placed opponent.
-    let best = null;
-    for (const g of new Set(me.hand)) {
-      const now = valueAt(v, v.valueDisplay[g]);
-      const next = valueAt(v, v.valueDisplay[g] + 1);
-      const oppMax = Math.max(0, ...opps.map((p) => p.gems[g]));
-      const delta = (next - now) * (me.gems[g] - 0.7 * oppMax) + rng() * 0.1;
-      if (!best || delta > best.delta) best = { g, delta };
-    }
-    return { type: 'reveal', gem: best.g };
-  }
-  return null;
-}
-
-module.exports = { decide, DEFAULTS };
+module.exports = { decide, LEVELS, LEVEL_KEYS, DEFAULT_LEVEL, validLevel };
 
 };
 defs["room"] = function (module, exports, require) {
@@ -1405,7 +1882,14 @@ function lobbyOp(room, actorId, body) {
       if (room.seats.length >= 5) throw new RoomError('The room is full.');
       const used = new Set(room.seats.map((s) => s.name));
       const name = BOT_NAMES.find((b) => !used.has(`${b} (bot)`)) || 'Bot';
-      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true });
+      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true, level: bot.validLevel(body.level) });
+      return;
+    }
+    case 'botLevel': {
+      hostOnly();
+      const seat = room.seats.find((s) => s.id === body.playerId && s.isBot);
+      if (!seat) throw new RoomError('No such bot.');
+      seat.level = bot.validLevel(body.level);
       return;
     }
     case 'kick':
@@ -1428,7 +1912,7 @@ function lobbyOp(room, actorId, body) {
     case 'start':
       hostOnly();
       if (room.seats.length < 3) throw new RoomError('You need at least 3 players (add bots?).');
-      room.game = engine.createGame(room.seats.map(({ id, name, isBot }) => ({ id, name, isBot })), { chart: room.chart });
+      room.game = engine.createGame(room.seats.map(({ id, name, isBot, level }) => ({ id, name, isBot, botLevel: level })), { chart: room.chart });
       return;
     case 'leave':
       if (room.game) throw new RoomError('You cannot leave a game in progress.');
@@ -1474,7 +1958,7 @@ function view(room, playerId, onlineIds) {
     hostId: room.hostId,
     chart: room.chart,
     charts: C.VALUE_CHARTS,
-    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, online: s.isBot || online.has(s.id) })),
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, level: s.isBot ? bot.validLevel(s.level) : null, online: s.isBot || online.has(s.id) })),
     me: playerId,
     game: room.game ? engine.viewFor(room.game, playerId) : null,
   };
@@ -1891,7 +2375,14 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       const st = stack(`vd:${gm}`, P.valueDisplay[gm], Infinity, valueCounter(c, gm));
       fly(t + 0.35, c.old(`hc:${w}:${i}`) || c.old(`hand:${w}`), st.next(),
         { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: st.land });
+      moveMark(t + 1.35, c, gm);
       return t + 1.8;
+    }
+
+    // The colour's marker on the value chart steps to its new column once the
+    // gem has landed on the track (until then it stays where it was).
+    function moveMark(t, c, gm) {
+      fly(t, c.old(`vp:${gm}`), $(`vp:${gm}`), { hold: true, dur: 0.5 });
     }
 
     function valueCounter(c, gm) {
@@ -1899,7 +2390,8 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       const vals = c.N.chart.values;
       return (n, landed) => {
         if (!el) return;
-        el.textContent = vals[Math.min(n, vals.length - 1)];
+        // past the chart (all six revealed) nobody can hold the colour: no value
+        el.textContent = n < vals.length ? vals[n] : '–';
         if (landed) pulse(el, 1.6);
       };
     }
@@ -1944,11 +2436,14 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
           flights.push({ pid: p.id, gm, oi, faceUp: !!q.hand });
         });
       }
+      const lastLanding = {};
       flights.forEach((f, k) => {
         const st = stack(`vd:${f.gm}`, P.valueDisplay[f.gm], Infinity, valueCounter(c, f.gm));
         fly(t + 0.6 + k * 0.14, c.old(`hc:${f.pid}:${f.oi}`) || c.old(`hand:${f.pid}`), st.next(),
           { hold: true, back: f.faceUp ? null : 'gemback', hideTarget: false, dur: 0.85, land: st.land });
+        lastLanding[f.gm] = t + 0.6 + k * 0.14 + 0.85;
       });
+      Object.entries(lastLanding).forEach(([gm, tl]) => moveMark(tl, c, gm));
       t += 0.6 + flights.length * 0.14 + 1.1;
       enter(t, $('results'), 0.45, 'scale(.96)');
       return t + 0.5;
@@ -2078,20 +2573,33 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     down: ic('<path d="M12 4v16M6 14l6 6 6-6"/>'),
     eye: ic('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     star: ic('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', true),
+    left: ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+    play: ic('<path d="M7 4.5v15l12.5-7.5z"/>', true),
   };
   // Names: bots are seated as "Ada (bot)"; show the name and a separate bot tag.
   const isBotName = (n) => / \(bot\)$/.test(n);
   const displayName = (n) => String(n).replace(/ \(bot\)$/, '');
+  // Bot difficulty levels (src/levels.js), easiest first.
+  const levelName = (k) => (window.GemBot.LEVELS[k] || window.GemBot.LEVELS[window.GemBot.DEFAULT_LEVEL]).name;
+  const levelOptions = (cur) => window.GemBot.LEVEL_KEYS.map((k) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(levelName(k))}</option>`).join('');
+  const botTag = (level) => `<span class="tag" title="${esc(levelName(level))} bot">bot${level ? ` · ${esc(levelName(level))}` : ''}</span>`;
+  const savedLevel = () => window.GemBot.validLevel(store.getItem('gemauction.botlevel'));
   const initial = (n) => (displayName(n).trim()[0] || '?').toUpperCase();
   const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   const lotPhrase = (lot) => (lot.kind === 'treasure'
     ? `the treasure (${lot.effectiveGems ?? lot.gems} gem${(lot.effectiveGems ?? lot.gems) > 1 ? 's' : ''})`
     : lot.kind === 'loan' ? `the loan of ${lot.amount}` : `the investment (+${lot.amount})`);
   const MAX_CHART = Math.max(...Object.values(window.GemConfig.VALUE_CHARTS).flatMap((c) => c.values));
+  // Charts give a value for 0 to 5 revealed. All six of a colour revealed means
+  // every one of them was in a hand: nobody holds that colour, so it has no
+  // value (null) rather than the chart's last number.
+  const PER_TYPE = window.GemConfig.PER_TYPE;
+  const valueAt = (vals, n) => (n >= PER_TYPE ? null : vals[Math.min(n, vals.length - 1)]);
+  const NONE_HELD = 'none held';
   const bars = (vals) => `<span class="bars" aria-hidden="true">${vals.map((v) => `<i style="height:${Math.max(6, (v / MAX_CHART) * 100)}%"></i>`).join('')}</span>`;
   function chartPicker(charts, selected, name, editable) {
     return `<div class="chart-picker" role="radiogroup" aria-label="Value chart">${Object.entries(charts).map(([id, c]) => `
-      <label class="chart-opt ${selected === id ? 'on' : ''} ${editable ? '' : 'readonly'}" title="${esc(c.name)}: ${c.values.join(', ')} coins per gem with 0 to 6 revealed">
+      <label class="chart-opt ${selected === id ? 'on' : ''} ${editable ? '' : 'readonly'}" title="${esc(c.name)}: ${c.values.join(', ')} coins per gem with 0 to ${c.values.length - 1} revealed">
         ${editable ? `<input type="radio" name="${name}" value="${id}" ${selected === id ? 'checked' : ''}>` : ''}
         <span class="chart-name"><b>${id}</b> ${esc(c.name)}</span>
         ${bars(c.values)}
@@ -2148,7 +2656,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
 
   function startLocal(setup) {
     const seats = setup.names.map((n, i) => ({ id: 'h' + i, name: n, isBot: false }));
-    ['Ada', 'Bix', 'Cleo', 'Dorn'].slice(0, setup.bots).forEach((n, i) => seats.push({ id: 'b' + i, name: `${n} (bot)`, isBot: true }));
+    ['Ada', 'Bix', 'Cleo', 'Dorn'].slice(0, setup.bots).forEach((n, i) => seats.push({ id: 'b' + i, name: `${n} (bot)`, isBot: true, botLevel: setup.level }));
     for (let i = seats.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [seats[i], seats[j]] = [seats[j], seats[i]]; }
     const state = Engine.createGame(seats, { chart: setup.chart });
     local = { state, setup, humans: seats.filter((s) => !s.isBot).map((s) => s.id), viewer: null, anchor: null, curtain: null, peeking: false, timer: null };
@@ -2286,6 +2794,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       <div class="stack-sm" id="humans">${saved.names.map(humanRow).join('')}</div>
       <div class="row"><button class="small ghost" id="addHuman">+ Add a person</button></div>
       <div class="field-row"><label class="field-label" for="bots">Bots</label><select id="bots"></select><span class="muted small" id="total"></span></div>
+      <div class="field-row" id="levelRow"><label class="field-label" for="botLevel">Bot level</label><select id="botLevel">${levelOptions(window.GemBot.validLevel(saved.level || savedLevel()))}</select></div>
       <div class="field-label">Value chart</div>
       ${chartPicker(charts, saved.chart || 'A', 'lchart', true)}
       <button class="primary wide" id="startLocal">Start game</button>
@@ -2303,6 +2812,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       const min = Math.max(0, 3 - h), max = 5 - h;
       $bots.innerHTML = Array.from({ length: max - min + 1 }, (_, i) => min + i).map((b) => `<option ${b === Math.min(max, Math.max(min, cur)) ? 'selected' : ''}>${b}</option>`).join('');
       document.getElementById('total').textContent = `${h + Number($bots.value)} players`;
+      document.getElementById('levelRow').hidden = Number($bots.value) === 0;
       document.getElementById('addHuman').disabled = h >= 5;
       $h.querySelectorAll('.rm').forEach((b) => (b.onclick = () => { b.parentElement.remove(); sync(); }));
     };
@@ -2315,7 +2825,11 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     };
     sync();
     const chart = () => (document.querySelector('input[name=lchart]:checked') || { value: 'A' }).value;
-    document.getElementById('startLocal').onclick = () => startLocal({ names: names(), bots: Number($bots.value), chart: chart() });
+    document.getElementById('startLocal').onclick = () => {
+      const level = document.getElementById('botLevel').value;
+      store.setItem('gemauction.botlevel', level);
+      startLocal({ names: names(), bots: Number($bots.value), level, chart: chart() });
+    };
     const r = document.getElementById('resumeLocal');
     if (r) r.onclick = resumeLocal;
   }
@@ -2838,7 +3352,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     const isHost = view.hostId === view.me;
     const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
     const n = view.seats.length;
-    const tags = (s) => [s.isBot ? '<span class="tag">bot</span>' : '', s.id === view.hostId ? '<span class="tag gold">host</span>' : '', s.id === view.me ? '<span class="tag you">you</span>' : ''].join('');
+    const tags = (s) => [s.isBot && !isHost ? botTag(s.level) : s.isBot ? '<span class="tag">bot</span>' : '', s.id === view.hostId ? '<span class="tag gold">host</span>' : '', s.id === view.me ? '<span class="tag you">you</span>' : ''].join('');
     $app.innerHTML = `
       <div class="lobby">
         <section class="card lobby-card">
@@ -2853,7 +3367,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
               <span class="seat-no">${i + 1}</span>
               <span class="avatar ${s.isBot ? 'bot' : ''}">${s.isBot ? ICON.bot : esc(initial(s.name))}</span>
               <span class="seat-who"><b>${esc(displayName(s.name))}</b>${tags(s)}</span>
-              ${s.isBot ? '' : `<span class="presence ${s.online ? 'on' : ''}">${s.online ? 'online' : 'offline'}</span>`}
+              ${s.isBot ? (isHost ? `<select class="level-pick" data-level="${s.id}" aria-label="Level of ${esc(displayName(s.name))}">${levelOptions(s.level)}</select>` : '') : `<span class="presence ${s.online ? 'on' : ''}">${s.online ? 'online' : 'offline'}</span>`}
               ${isHost && s.id !== view.hostId ? `<button class="small ghost" data-kick="${s.id}" aria-label="Remove ${esc(displayName(s.name))}">Remove</button>` : ''}
             </li>`).join('')}
             ${Array.from({ length: Math.max(0, 3 - n) }, (_, i) => `<li class="seat-row empty"><span class="seat-no">${n + i + 1}</span><span class="avatar empty"></span><span class="muted">Empty seat</span></li>`).join('')}
@@ -2861,7 +3375,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
           ${isHost ? `<div class="row"><button id="addBot" ${n >= 5 ? 'disabled' : ''}>${ICON.bot}<span>Add a bot</span></button><button class="ghost" id="shuffle">Shuffle seats</button></div>` : ''}
           <div class="section-head"><h3>Value chart</h3></div>
           ${chartPicker(view.charts, view.chart, 'chart', isHost)}
-          <p class="muted small">Coins per gem with 0 to 6 of a colour revealed. A is best for a first game.</p>
+          <p class="muted small">Coins per gem with 0 to ${Object.values(view.charts)[0].values.length - 1} of a colour revealed. A is best for a first game.</p>
           <div class="lobby-foot">
             <button class="ghost" id="leave">Leave</button>
             ${isHost ? `<button class="primary big" id="start" ${n < 3 ? 'disabled' : ''}>Start game</button>` : '<span class="waiting"><span class="token wait"><i></i><i></i><i></i></span>Waiting for the host</span>'}
@@ -2876,7 +3390,11 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       await lobby('leave'); leaveLocal();
     };
     if (isHost) {
-      document.getElementById('addBot').onclick = () => lobby('addBot');
+      document.getElementById('addBot').onclick = () => lobby('addBot', { level: savedLevel() });
+      document.querySelectorAll('[data-level]').forEach((sel) => (sel.onchange = () => {
+        store.setItem('gemauction.botlevel', sel.value);
+        lobby('botLevel', { playerId: sel.dataset.level, level: sel.value });
+      }));
       document.getElementById('shuffle').onclick = () => lobby('shuffleSeats');
       document.getElementById('start').onclick = () => lobby('start');
       document.querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => lobby('kick', { playerId: b.dataset.kick })));
@@ -2892,7 +3410,6 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
   // sticks to the bottom of the screen.
 
   let drawerOpen = false;
-  let chartZoom = false;
   const EMO = { rock: '✊', paper: '✋', scissors: '✌️' };
   const pl = (g, id) => g.players.find((p) => p.id === id);
 
@@ -2984,7 +3501,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     return `<div class="seat-zone ${acting ? 'acting' : ''} ${g.phase === 'bidding' && p.hasBid ? 'has-bid' : ''}" data-k="seat:${p.id}">
       <div class="seat-head">
         <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
-        <span class="seat-name"><b>${esc(displayName(p.name))}</b>${p.isBot || isBotName(p.name) ? '<span class="tag">bot</span>' : ''}${g.prevWinner === p.id ? `<span class="crown" data-k="crown:${p.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</span>
+        <span class="seat-name"><b>${esc(displayName(p.name))}</b>${p.isBot || isBotName(p.name) ? botTag(p.botLevel) : ''}${g.prevWinner === p.id ? `<span class="crown" data-k="crown:${p.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</span>
         ${coins(p.coins, '', `coins:${p.id}`)}
       </div>
       <div class="seat-status">${bidSlot(g, p)}<span class="bidlabel">${status}</span>
@@ -3041,36 +3558,81 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
 
   // Value board: one track per colour. Revealed gems fill the steps; the number
   // under the last filled step (or 0) is what each gem of that colour is worth.
-  // During your reveal, the step each of your hand colours would reach is marked.
-  function valueBoard(g, me, canReveal) {
-    const vals = g.chart.values;
-    const myHand = canReveal && me.hand ? new Set(me.hand) : new Set();
-    return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
-      <div class="zone-head"><h3>Values</h3><button class="link" id="chartBtn" title="Show the value chart">Chart ${esc(g.chart.id)}</button></div>
-      <div class="vrows">${g.gemTypes.map((t) => {
-        const n = g.valueDisplay[t];
-        const cells = vals.slice(1).map((v, i) => (i < n
-          ? `<div class="pcard vslot filled g-${t} ${i === n - 1 ? 'cur' : ''}" data-v="${v}">${gem(t)}</div>`
-          : `<div class="vslot ${i === n ? `next ${myHand.has(t) ? 'aim' : ''}` : ''}" data-v="${v}"></div>`)).join('');
-        return `<div class="vrow" title="${n} ${t} revealed: ${g.currentValues[t]} per ${t} gem">
+  // Under the tracks, the chart itself, always in view: one column per number
+  // revealed (in line with the steps above), as tall as the coins per gem, with
+  // each colour's gem standing on the column it is at now. One more revealed
+  // gem moves a colour one column to the right.
+  // o.aim: colours your reveal could move (where each would land is marked).
+  // o.ghosts: { colour: gems still in hands } (replay): they fill the track by
+  //   the end, so the faint steps show the final value. o.next: the colour
+  //   revealed this round (replay).
+  function boardHtml(chart, gemTypes, display, o = {}) {
+    const vals = chart.values;
+    const S = vals.length - 1; // steps on a track (counts 1..S)
+    const rows = gemTypes.map((t) => {
+      const n = display[t];
+      const f = n + ((o.ghosts && o.ghosts[t]) || 0); // where it ends up
+      const now = valueAt(vals, n), fin = valueAt(vals, f);
+      const cells = [];
+      for (let i = 1; i <= Math.max(S, n); i++) {
+        const v = i <= S ? vals[i] : NONE_HELD;
+        if (i <= n) {
+          // a sixth revealed gem sits where the value would be: there is none
+          cells.push(`<div class="pcard vslot filled g-${t} ${i === n && now !== null ? 'cur' : ''} ${i > S ? 'sixth' : ''}" data-v="${v}">${gem(t)}</div>`);
+        } else if (i <= f) {
+          cells.push(`<div class="vslot ghost c-${t} ${i === f ? 'fin' : ''} ${o.next === t && i === n + 1 ? 'rp-next' : ''}" data-v="${v}">${gem(t)}</div>`);
+        } else {
+          cells.push(`<div class="vslot ${i === n + 1 ? `next ${o.aim && o.aim.has(t) ? 'aim' : ''}` : ''}" data-v="${v}"></div>`);
+        }
+      }
+      const title = now === null
+        ? `All ${PER_TYPE} ${t} gems are revealed: nobody can hold ${t}, so it is worth nothing to anyone`
+        : `${n} ${t} revealed: ${now} per ${t} gem${f !== n ? `. With the ${f - n} still in hands: ${f} revealed at the end, ${fin === null ? `nobody can hold ${t}` : `${fin} per gem`}` : ''}`;
+      // (with all six revealed, the sixth gem and its "none held" label stand here instead)
+      const val = now === null ? ''
+        : `<b data-k="vv:${t}">${now}</b>${f !== n ? `<small class="vfin" title="At the end">→ ${fin === null ? '–' : fin}</small>` : ''}`;
+      return `<div class="vrow ${now === null ? 'all-out' : ''}" title="${title}">
           <div class="vgem">${gem(t)}<span class="vname">${t}</span></div>
-          <div class="vtrack"><div class="vzero ${n === 0 ? 'cur' : ''}" data-v="${vals[0]}"></div><div class="vcells" data-k="vd:${t}">${cells}</div></div>
-          <div class="vval"><b data-k="vv:${t}">${g.currentValues[t]}</b></div>
+          <div class="vtrack"><div class="vzero ${n === 0 ? 'cur' : ''}" data-v="${vals[0]}"></div><div class="vcells" data-k="vd:${t}">${cells.join('')}</div></div>
+          <div class="vval">${val}</div>
         </div>`;
-      }).join('')}</div>
-      <p class="zone-note tip">Each revealed gem moves its colour one step; the number under the last one is its value now. All hands are revealed at the end.</p>
-    </section>`;
+    }).join('');
+
+    // the plot: columns 0..S; colours with all six revealed are off the chart
+    const max = Math.max(1, ...vals);
+    const landing = (t) => (display[t] + 1 <= S ? display[t] + 1 : null);
+    const aimAt = new Set([...(o.aim || [])].map(landing).filter((k) => k !== null));
+    const nextAt = o.next ? landing(o.next) : null;
+    const cols = vals.map((v, k) => {
+      const here = gemTypes.filter((t) => display[t] === k);
+      return `<div class="vp-col ${here.length ? 'occ' : ''} ${aimAt.has(k) ? 'aim' : ''} ${nextAt === k ? 'rp-next' : ''}" style="--h:${(v / max).toFixed(3)}"
+          title="${k} revealed: ${v} per gem${here.length ? ` (now ${list(here)})` : ''}">
+          <div class="vp-marks">${here.map((t) => `<span class="vp-mark" data-k="vp:${t}">${gem(t)}</span>`).join('')}</div>
+          <b class="vp-v">${v}</b><i class="vp-bar"></i><span class="vp-n">${k}</span>
+        </div>`;
+    }).join('');
+    const out = gemTypes.filter((t) => display[t] >= PER_TYPE);
+    const outLater = o.ghosts ? gemTypes.filter((t) => display[t] < PER_TYPE && display[t] + (o.ghosts[t] || 0) >= PER_TYPE) : [];
+    const note = [
+      out.length ? `All ${PER_TYPE} ${list(out)} are revealed: nobody can hold ${out.length > 1 ? 'them' : 'it'}.` : '',
+      outLater.length ? `All ${PER_TYPE} ${list(outLater)} end up revealed: nobody can hold ${outLater.length > 1 ? 'them' : 'it'}.` : '',
+    ].filter(Boolean).join(' ');
+    const said = `Chart ${chart.id}, coins per gem with 0 to ${S} revealed: ${vals.join(', ')}. Revealed now: ${gemTypes.map((t) => `${t} ${display[t]}`).join(', ')}.`;
+    const plot = `<div class="vrow vplot" role="img" aria-label="${esc(said)}">
+        <div class="vp-axis"><span>coins<br>per gem</span><span>revealed</span></div>
+        <div class="vp-cols">${cols}</div>
+        <div></div>
+      </div>${note ? `<p class="vp-note">${esc(note)}</p>` : ''}`;
+    return `<div class="vrows">${rows}</div>${plot}`;
   }
 
-  function chartModal(g) {
-    const vals = g.chart.values;
-    const max = Math.max(...vals, 1);
-    return `<div class="modal" id="chartModal" role="dialog" aria-modal="true" aria-labelledby="chartTitle"><div class="modal-card">
-      <div class="modal-head"><h2 id="chartTitle">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</h2><button class="icon ghost" id="closeModal" aria-label="Close">${ICON.close}</button></div>
-      <div class="bigchart">${vals.map((v, i) => `<div class="bc-col"><b class="num">${v}</b><div class="bc-bar" style="height:${Math.max(3, (v / max) * 100)}%"></div><span class="bc-i">${i}</span>
-        <div class="bc-gems">${g.gemTypes.filter((t) => g.valueDisplay[t] === i).map((t) => gem(t)).join('')}</div></div>`).join('')}</div>
-      <p class="muted">Gems of a colour revealed (bottom) → coins per gem (bars). Icons mark where each colour is now.</p>
-      <div class="row end"><button id="closeModal2">Close</button></div></div></div>`;
+  function valueBoard(g, me, canReveal) {
+    const aim = canReveal && me.hand ? new Set(me.hand) : null;
+    return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
+      <div class="zone-head"><h3>Values</h3><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+      ${boardHtml(g.chart, g.gemTypes, g.valueDisplay, { aim })}
+      <p class="zone-note tip">Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.</p>
+    </section>`;
   }
 
   // What to do now. Your own moves (bid, rock-paper-scissors, reveal) are gold;
@@ -3139,11 +3701,12 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     const r = g.result;
     const names = r.winners.map((id) => esc(displayName(pl(g, id).name)));
     return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">Game over · ${list(names)} win${names.length > 1 ? '' : 's'}</div></div>
-      <button class="primary" id="showResults">Results</button></div>`;
+      <div class="row"><button class="primary" id="showResults">Results</button>${reviewOf(g) ? `<button data-replay="0">${ICON.play}<span>Replay</span></button>` : ''}</div></div>`;
   }
 
   function resultsModal(g, view) {
     const r = g.result;
+    const rev = reviewOf(g);
     const win = new Set(r.winners);
     const sorted = r.scores.slice().sort((a, b) => b.total - a.total);
     const isHost = view.hostId === view.me;
@@ -3153,9 +3716,11 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     const gemsOf = (id) => { const p = pl(g, id); return g.gemTypes.filter((t) => p.gems[t]).map((t) => `<span class="rg">${gem(t)}${p.gems[t]}×${r.values[t]}</span>`).join(''); };
     let rank = 0, prev = null;
     return `<div class="modal" data-k="results" role="dialog" aria-modal="true" aria-labelledby="resTitle"><div class="modal-card wide results">
-      <div class="eyebrow">Game over</div>
+      <div class="results-top"><div class="eyebrow">Game over</div>${rev ? `<button class="small" data-replay="0" title="Step through the game round by round, every card face up">${ICON.play}<span>Replay the game</span></button>` : ''}</div>
       <h2 id="resTitle">${winners.length > 1 ? `Shared victory: ${list(winners)}` : `${winners[0]} wins`} <span class="muted">with ${sorted[0].total} coins</span></h2>
-      <div class="final-values" aria-label="Final gem values">${g.gemTypes.map((t) => `<div class="fv">${gem(t)}<b class="num">${r.values[t]}</b><span class="muted small">${g.valueDisplay[t]} shown</span></div>`).join('')}</div>
+      <div class="final-values" aria-label="Final gem values">${g.gemTypes.map((t) => (valueAt(g.chart.values, g.valueDisplay[t]) === null
+        ? `<div class="fv out" title="All ${PER_TYPE} ${t} gems were revealed: nobody could hold ${t}">${gem(t)}<b class="num">–</b><span class="muted small">all ${PER_TYPE} shown<br>${NONE_HELD}</span></div>`
+        : `<div class="fv">${gem(t)}<b class="num">${r.values[t]}</b><span class="muted small">${g.valueDisplay[t]} shown</span></div>`)).join('')}</div>
       <ol class="ranking">${sorted.map((s, i) => {
         if (s.total !== prev) rank = i + 1;
         prev = s.total;
@@ -3168,10 +3733,323 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
           <b class="total num">${s.total}</b>
         </li>`;
       }).join('')}</ol>
+      ${rev ? insightsHtml(g, rev, sorted.map((x) => x.id)) : ''}
       <div class="row">${view.local ? '<button class="primary" id="rematch">Play again</button><button id="exit">Change players</button>' : `${isHost ? '<button class="primary" id="rematch">Back to lobby</button>' : '<span class="muted">The host can start a new game.</span>'}<button id="exit">Leave room</button>`}<button class="ghost" id="hideResults">Show table</button></div>
     </div></div>`;
   }
   let resultsHidden = false;
+
+  // ---------- after the game: insights and the replay ----------
+  // Once the game is over the engine sends its record (seed, seats, every
+  // move). Re-running it with the same engine (GemEngine.review) gives every
+  // round with all cards face up. The rebuilt game must end exactly where this
+  // one did (e.g. a page left open across an update of the rules or the cards
+  // would not), otherwise nothing is shown. Games without a record (saved
+  // before records existed) simply offer no replay.
+  let reviewCache = { key: null, rev: null };
+  function reviewOf(g) {
+    const rec = g && g.phase === 'over' ? g.record : null;
+    if (!rec) return null;
+    const key = `${rec.seed}|${rec.chart}|${rec.seats.map((x) => x.id).join(',')}|${rec.actions.length}`;
+    if (reviewCache.key !== key) {
+      let rev = null;
+      try {
+        const r = Engine.review(rec);
+        if (r.final.phase === 'over' && r.final.version === g.version && JSON.stringify(r.final.result) === JSON.stringify(g.result)) rev = r;
+        else console.warn('The rebuilt game does not match the one played; no replay.');
+      } catch (e) { console.warn('No replay:', e.message); }
+      reviewCache = { key, rev };
+    }
+    return reviewCache.rev;
+  }
+
+  const signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0');
+  const netCls = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '');
+  const byColour = (a, b) => window.GemConfig.GEM_TYPES.indexOf(a) - window.GemConfig.GEM_TYPES.indexOf(b);
+
+  // Each player's dealt hand by colour, with the round each gem was revealed in
+  // (null: at the end of the game).
+  function dealtHands(rev) {
+    return rev.rounds[0].start.players.map((p) => {
+      const when = {};
+      for (const r of rev.rounds) {
+        const a = r.auction;
+        if (a && a.winner === p.id && a.revealed) (when[a.revealed] = when[a.revealed] || []).push(r.round);
+      }
+      return { id: p.id, gems: p.hand.slice().sort(byColour).map((x) => ({ gem: x, round: (when[x] || []).shift() ?? null })) };
+    });
+  }
+
+  // What each treasure was worth in the end: its gems at their final values,
+  // plus missions it completed. h = round.hindsight from GemEngine.review.
+  function worthText(r, values) {
+    const parts = r.auction.taken.map((x) => `${x} ${values[x]}`);
+    if (r.hindsight.missions) parts.push(`mission ${r.hindsight.missions}`);
+    return `${parts.join(' + ')} = ${r.hindsight.gems + r.hindsight.missions}`;
+  }
+
+  function insightsHtml(g, rev, order) {
+    const name = (id) => esc(displayName(pl(g, id).name));
+    const values = g.result.values;
+
+    const hands = dealtHands(rev);
+    const handRows = order.map((id) => {
+      const h = hands.find((x) => x.id === id);
+      return `<li><span class="ins-name">${name(id)}</span><span class="ins-hand">${h.gems.map(({ gem: x, round }) => `
+        <span class="ins-gem" title="${x}: revealed ${round ? `in round ${round}` : 'at the end'}">${gemCard(x, 'tile')}<small>${round ? `R${round}` : 'end'}</small></span>`).join('')}</span></li>`;
+    }).join('');
+
+    // Treasures only: a loan always costs its bid and an investment always
+    // earns its bonus, so they can't be bargains or overpays.
+    const buys = rev.rounds.filter((r) => r.hindsight && r.auction.lot.kind === 'treasure' && r.auction.taken.length);
+    const best = buys.filter((r) => r.hindsight.net > 0).sort((a, b) => b.hindsight.net - a.hindsight.net || a.round - b.round).slice(0, 3);
+    const worst = buys.filter((r) => r.hindsight.net < 0).sort((a, b) => a.hindsight.net - b.hindsight.net || a.round - b.round).slice(0, 3);
+    const buyRow = (r) => {
+      const a = r.auction;
+      return `<li><button class="ins-buy" data-replay="${r.round - 1}" title="Round ${r.round}: paid ${a.bid}. At the end: ${worthText(r, values)}. Click to see the round.">
+        <span class="ins-r">R${r.round}</span><span class="ins-who">${name(a.winner)}</span>
+        <span class="ins-gems">${a.taken.map((x) => gem(x)).join('')}${r.hindsight.missions ? `<span class="ins-plus" title="Completed a mission">+${ICON.star}</span>` : ''}</span>
+        <span class="ins-calc num">${a.bid} → ${r.hindsight.gems + r.hindsight.missions}</span><b class="ins-net num ${netCls(r.hindsight.net)}">${signed(r.hindsight.net)}</b></button></li>`;
+    };
+
+    const start = rev.players[0].start;
+    const cell = (v) => `<td class="num ${netCls(v)}">${v ? signed(v) : '<span class="muted">–</span>'}</td>`;
+    const pointRows = order.map((id) => {
+      const p = rev.players.find((x) => x.id === id);
+      return `<tr><th scope="row">${name(id)}</th>
+        <td class="num" title="Paid ${p.paid} for treasures; their gems were worth ${p.gems} at the end"><span class="muted ins-paid">${p.paid} → ${p.gems}</span> <b class="${netCls(p.gems - p.paid)}">${signed(p.gems - p.paid)}</b></td>
+        ${cell(p.missions)}${cell(-p.loanCost)}${cell(p.investBonus)}<td class="num"><b>${p.total}</b></td></tr>`;
+    }).join('');
+
+    return `<section class="insights" aria-label="Game insights">
+      <div class="ins-grid">
+        <div class="ins-block">
+          <h3>Starting hands</h3>
+          <ul class="ins-hands">${handRows}</ul>
+          <p class="ins-cap">Every hand gem ends up on the value board, so these hands decided the final values. Under each gem: the round it was revealed.</p>
+        </div>
+        <div class="ins-block">
+          <h3>Best buys</h3>
+          ${best.length ? `<ol class="ins-buys">${best.map(buyRow).join('')}</ol>` : '<p class="ins-cap">No treasure was worth more than its price.</p>'}
+          <h3>Worst buys</h3>
+          ${worst.length ? `<ol class="ins-buys">${worst.map(buyRow).join('')}</ol>` : '<p class="ins-cap">No treasure was worth less than its price.</p>'}
+          <p class="ins-cap">Price → what the gems were worth at the end, plus any mission they completed.</p>
+        </div>
+      </div>
+      <div class="ins-block">
+        <h3>Where the points came from</h3>
+        <div class="ins-table"><table class="ins-points">
+          <thead><tr><th></th><th title="Paid for treasures → their gems at the final values">Gems</th><th>Missions</th>
+            <th title="What was bid for loans: a loan is repaid in full, so its bid is what it cost">Loans</th>
+            <th title="Investment bonuses: the coins locked on them come back">Invest</th><th>Total</th></tr></thead>
+          <tbody>${pointRows}</tbody></table></div>
+        <p class="ins-cap">Everyone started with ${start} coins. Gems: paid → worth at the end. Loans cost what was bid for them; investments earn their bonus.</p>
+      </div>
+    </section>`;
+  }
+
+  // The replay: one step per round, showing the table as it was when the lot
+  // was turned over (every hand face up), everyone's sealed bid, and what
+  // happened; the last step is the end of the game. Faint gems on the value
+  // board are those still in hands: they all reach the board by the end.
+  let replay = null; // { key, idx } while open; idx = round index, rounds.length = the end
+
+  function openReplay(idx) {
+    if (!reviewCache.rev) return;
+    replay = { key: reviewCache.key, idx };
+    window.scrollTo(0, 0);
+    redraw();
+  }
+  function closeReplay() { replay = null; redraw(); }
+  function setFrame(i) { if (replay) { replay.idx = i; redraw(); } }
+  const stepReplay = (d) => replay && reviewCache.rev && setFrame(Math.max(0, Math.min(reviewCache.rev.rounds.length, replay.idx + d)));
+
+  // Each rock-paper-scissors throw and what it did (display only; the engine decided the winner).
+  function rpsThrows(history, nm) {
+    const beats = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+    return history.map((picks, k) => {
+      const shapes = [...new Set(picks.map((x) => x.choice))];
+      let then = 'again';
+      if (shapes.length === 2) {
+        const win = beats[shapes[0]] === shapes[1] ? shapes[0] : shapes[1];
+        const ws = picks.filter((x) => x.choice === win).map((x) => nm(x.name));
+        then = ws.length === 1 ? `${ws[0]} wins` : `${list(ws)} play on`;
+      }
+      return `<span class="rp-throw">${picks.map((x) => `<span title="${x.choice}">${EMO[x.choice]}</span> ${nm(x.name)}`).join(' · ')} → ${then}</span>`;
+    }).join('');
+  }
+
+  function rpStory(st, fr, rev, g) {
+    const a = fr.auction;
+    const vals = g.chart.values;
+    const nm = (id) => `<b>${esc(displayName(st.players.find((p) => p.id === id).name))}</b>`;
+    const nmByName = (n) => `<b>${esc(displayName(n))}</b>`;
+    if (!a) return { head: 'Bidding', lines: [] };
+    const lines = [];
+    const bids = st.players.map((p) => [p.id, a.bids[p.id]]).sort((x, y) => y[1] - x[1]);
+    lines.push(['Bids', bids.map(([id, b]) => `<span class="rp-bid ${id === a.winner ? 'won' : ''}">${nm(id)} <span class="num">${b}</span></span>`).join('')]);
+    const tied = st.players.filter((p) => a.bids[p.id] === a.bid).map((p) => p.id);
+    if (a.tieBreak === 'tie-clockwise') {
+      lines.push(['Tie', `${list(tied.map(nm))} bid ${a.bid}. A tie goes to the tied player closest clockwise after the last auction’s winner, ${nm(st.players[st.prevWinner].id)}: ${nm(a.winner)}.`]);
+    } else if (a.tieBreak === 'rps') {
+      lines.push(['Tie', `${list(tied.map(nm))} bid ${a.bid} in the first auction: rock-paper-scissors.<span class="rp-throws">${rpsThrows(a.rpsHistory || [], nmByName)}</span>`]);
+    }
+    const next = fr.second !== null && fr.second < a.bid ? ` <span class="muted">Next highest bid: ${fr.second}.</span>` : '';
+    if (a.lot.kind === 'treasure') lines.push(['Won', `${nm(a.winner)} pays ${a.bid} and takes ${a.taken.map((x) => gem(x)).join(' + ') || 'nothing'}.${next}`]);
+    else if (a.lot.kind === 'loan') lines.push(['Won', `${nm(a.winner)} takes the loan for ${a.bid}: gets ${a.lot.amount} − ${a.bid} = ${a.lot.amount - a.bid} now, repays ${a.lot.amount} at the end.${next}`]);
+    else lines.push(['Won', `${nm(a.winner)} locks ${a.bid} on the investment: it comes back with +${a.lot.amount} at the end.${next}`]);
+    if (a.revealed) {
+      const n0 = st.valueDisplay[a.revealed];
+      const after = valueAt(vals, n0 + 1);
+      lines.push(['Reveal', `${nm(a.winner)} reveals ${gem(a.revealed)} from hand: ${a.revealed} goes from ${valueAt(vals, n0)} to ${after === null ? `nothing (all ${PER_TYPE} revealed, nobody can hold it)` : `${after} per gem`}.`]);
+    } else lines.push(['Reveal', `${nm(a.winner)}’s hand is empty: nothing to reveal.`]);
+    for (const c of fr.claimed) lines.push(['Mission', `${nm(c.playerId)} completes ${missionGems(c.mission)}: +${c.mission.reward} at the end.`]);
+    const h = fr.hindsight;
+    if (h) {
+      const R = rev.rounds.length;
+      const txt = a.lot.kind === 'treasure' ? `Worth at the end: ${worthText(fr, rev.final.result.values)}, for ${a.bid} paid`
+        : a.lot.kind === 'loan' ? `The ${a.lot.amount} is repaid in full, so the loan cost its bid`
+        : `The ${a.bid} locked comes back${R > fr.round ? ` after ${R - fr.round} more round${R - fr.round > 1 ? 's' : ''}` : ''}, with the bonus`;
+      lines.push(['Hindsight', `${txt}: <b class="${netCls(h.net)}">${signed(h.net)}</b> for ${nm(a.winner)}.`]);
+    }
+    const head = a.lot.kind === 'treasure' ? `${nm(a.winner)} wins ${a.taken.map((x) => gem(x)).join(' + ')} for ${a.bid}`
+      : a.lot.kind === 'loan' ? `${nm(a.winner)} takes the loan of ${a.lot.amount} for ${a.bid}`
+      : `${nm(a.winner)} wins the investment (+${a.lot.amount}) for ${a.bid}`;
+    return { head, lines };
+  }
+
+  function rpEndStory(st, g) {
+    const r = st.result;
+    const nm = (id) => `<b>${esc(displayName(st.players.find((p) => p.id === id).name))}</b>`;
+    const sorted = r.scores.slice().sort((x, y) => y.total - x.total);
+    const best = sorted[0].total;
+    const ws = r.winners.map(nm);
+    const held = st.players.filter((p) => p.hand.length);
+    const out = g.gemTypes.filter((t) => st.valueDisplay[t] >= PER_TYPE);
+    const lines = [
+      ['Hands', held.length ? `Every hand is revealed onto the value board: ${held.map((p) => `${nm(p.id)} ${p.hand.slice().sort(byColour).map((x) => gem(x)).join('')}`).join(' · ')}.` : 'Every hand was already empty.'],
+      ['Values', `${g.gemTypes.filter((t) => st.valueDisplay[t] < PER_TYPE).map((t) => `${gem(t)} ${r.values[t]}`).join(' · ')}${out.length ? ` · ${out.map((t) => gem(t)).join('')} all ${PER_TYPE} revealed, ${NONE_HELD}` : ''}`],
+      ['Scores', sorted.map((x) => `<span class="rp-bid ${r.winners.includes(x.id) ? 'won' : ''}">${nm(x.id)} <span class="num">${x.total}</span></span>`).join('')],
+    ];
+    return { head: `Game over: ${list(ws)} win${ws.length > 1 ? '' : 's'} with ${best}`, lines };
+  }
+
+  function rpSeat(st, p, fr, g, end) {
+    const i = st.players.indexOf(p);
+    const a = fr && fr.auction;
+    const bid = a ? a.bids[p.id] : null;
+    const won = !!a && a.winner === p.id;
+    const tiedLost = !!a && !won && bid === a.bid;
+    const multi = local && local.humans.length > 1;
+    const hand = p.hand.slice().sort(byColour);
+    const out = won && a.revealed ? hand.indexOf(a.revealed) : -1;
+    const score = end ? st.result.scores.find((x) => x.id === p.id).total : null;
+    const token = end ? `<span class="rp-total" title="Final total">${score}</span>`
+      : a ? `<div class="token up ${won ? 'won' : tiedLost ? 'tied' : ''}" title="${esc(displayName(p.name))} bid ${bid}">${bid}</div>` : '';
+    const label = end ? (st.result.winners.includes(p.id) ? 'wins' : 'total')
+      : won ? (a.tieBreak ? 'won the tie' : 'won') : tiedLost ? 'lost the tie' : '';
+    return `<div class="seat-zone rp-seat ${won ? 'won' : ''}">
+      <div class="seat-head">
+        <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
+        <span class="seat-name"><b>${esc(displayName(p.name))}</b>${p.isBot || isBotName(p.name) ? botTag(p.botLevel) : ''}${p.id === g.me && !p.isBot && !multi ? '<span class="tag you">you</span>' : ''}${!end && st.prevWinner === i ? `<span class="crown" title="Won the last auction (ties go clockwise from here)">${ICON.crown}</span>` : ''}</span>
+        ${coins(p.coins)}
+      </div>
+      <div class="seat-status"><span class="bidslot">${token}</span><span class="bidlabel">${label}</span>
+        <span class="seat-hand rp-hand" title="${end ? 'Revealed at the end' : 'Hand (secret during the game)'}"><span class="rp-cap">${end && hand.length ? 'at the end' : 'hand'}</span>${hand.map((h, k) => gemCard(h, `xs ${k === out ? 'rp-out' : ''} ${end ? 'rp-faded' : ''}`, k === out ? 'title="Revealed this round"' : '')).join('') || '<span class="empty-zone">empty</span>'}</span>
+      </div>
+      <div class="seat-coll">${collection(g, p) || '<span class="empty-zone">no collection</span>'}</div>
+    </div>`;
+  }
+
+  function renderReplay(view, g, rev) {
+    const R = rev.rounds.length;
+    const idx = Math.max(0, Math.min(R, replay.idx));
+    replay.idx = idx;
+    const end = idx === R;
+    const fr = end ? null : rev.rounds[idx];
+    const st = end ? rev.final : fr.start;
+    const a = fr && fr.auction;
+    const nameOf = (id) => displayName(st.players.find((p) => p.id === id).name);
+    spot = '';
+    document.title = `Replay · ${end ? 'End' : `Round ${fr.round}`} · Gem Auction`;
+    const focusId = document.activeElement && document.activeElement.id;
+
+    const myIdx = Math.max(0, st.players.findIndex((p) => p.id === g.me));
+    const order = st.players.slice(myIdx).concat(st.players.slice(0, myIdx));
+
+    const chip = (r, i) => {
+      const x = r.auction;
+      const what = !x ? '' : x.lot.kind === 'treasure' ? x.taken.map((t) => gem(t)).join('') : x.lot.kind === 'loan' ? `L${x.lot.amount}` : `+${x.lot.amount}`;
+      const label = !x ? `Round ${r.round}` : `Round ${r.round}: ${nameOf(x.winner)} won ${x.lot.kind === 'treasure' ? x.taken.join(' and ') : x.lot.kind === 'loan' ? `the loan of ${x.lot.amount}` : `the investment +${x.lot.amount}`} for ${x.bid}`;
+      return `<button class="rp-chip k-${x ? x.lot.kind : 'none'} ${i === idx ? 'on' : ''}" id="rpf-${i}" data-frame="${i}" title="${esc(label)}" aria-label="${esc(label)}" ${i === idx ? 'aria-current="step"' : ''}>
+        <span class="rp-cr">${r.round}</span><span class="rp-cw">${what}</span><span class="rp-ci">${x ? esc(nameOf(x.winner).slice(0, 3)) : ''}</span></button>`;
+    };
+    const timeline = `<nav class="rp-time" aria-label="Rounds"><div class="rp-strip">${rev.rounds.map(chip).join('')}
+      <button class="rp-chip k-end ${end ? 'on' : ''}" id="rpf-${R}" data-frame="${R}" aria-label="End of the game" ${end ? 'aria-current="step"' : ''}><span class="rp-cr">End</span><span class="rp-cw">${ICON.crown}</span><span class="rp-ci"></span></button></div></nav>`;
+
+    const story = end ? rpEndStory(st, g) : rpStory(st, fr, rev, g);
+    const lot = end ? null : st.lot;
+    const stake = stakeSlots(st, lot);
+    const stage = `<section class="zone stage rp-stage" aria-label="Auction">
+      <div class="zone-head"><h3>${end ? 'End of the game' : `Round ${fr.round} <span class="muted">of ${R}</span>`}</h3></div>
+      <div class="stage-row">
+        ${deck(st.auctionDeck.length, 'aucback', 'Auction deck', 'aucdeck')}
+        <div class="lot-slot"><div class="lot-wrap">${lotCard(lot, 'lg')}</div></div>
+        <div class="stage-arrow ${lot && lot.kind === 'treasure' ? '' : 'off'}" aria-hidden="true">${ICON.arrow}</div>
+        <div class="offer ${lot && lot.kind === 'treasure' ? '' : 'idle'}" aria-label="Gem offer">
+          ${[0, 1].map((i) => `<div class="offer-slot ${stake.includes(i) ? 'stake' : ''}">${gemCard(st.gemOffer[i], 'lg')}<span class="slot-label">${i === 0 ? '1st' : '2nd'}</span></div>`).join('')}
+        </div>
+        ${deck(st.gemDeck.length, 'gemback', 'Gem deck', 'gemdeck')}
+      </div>
+      <div class="rp-story" aria-live="polite">
+        <h4 class="rp-head">${story.head}</h4>
+        <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      </div>
+    </section>`;
+
+    const claimed = new Map((fr ? fr.claimed : []).map((c) => [c.mission.id, c.playerId]));
+    const missions = `<section class="zone missions-zone" aria-label="Missions">
+      <div class="zone-head"><h3>Missions</h3></div>
+      <div class="mission-grid">${st.missions.map((m) => `<div class="rp-mission ${claimed.has(m.id) ? 'claimed' : ''}">${missionCard(m, null)}${claimed.has(m.id) ? `<span class="rp-claim">→ ${esc(nameOf(claimed.get(m.id)))}</span>` : ''}</div>`).join('') || '<span class="empty-zone">All claimed</span>'}</div>
+    </section>`;
+
+    const ghosts = end ? null : Object.fromEntries(g.gemTypes.map((t) => [t, st.players.reduce((n, p) => n + p.hand.filter((x) => x === t).length, 0)]));
+    const values = `<section class="zone values" aria-label="Value board">
+      <div class="zone-head"><h3>Values</h3><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+      ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
+      <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>
+    </section>`;
+
+    const nav = `<div class="rp-nav">
+      <button id="rpPrev" ${idx === 0 ? 'disabled' : ''} aria-label="Previous round">${ICON.left}<span class="lbl">Previous</span></button>
+      <div class="rp-pos"><b>${end ? 'End' : `Round ${fr.round}`}</b> <span class="muted">${end ? `after ${R} rounds` : `of ${R}`}</span><span class="rp-keys">← → to step</span></div>
+      <button class="primary" id="rpNext" ${end ? 'disabled' : ''} aria-label="Next round"><span class="lbl">Next</span>${ICON.arrow}</button>
+    </div>`;
+
+    $roomInfo.innerHTML = `
+      <div class="game-meta"><span class="round">Replay</span><span class="meter-label">all cards face up</span></div>
+      <div class="tools"><button class="small ghost icon" id="closeReplay" title="Back to the results (Esc)" aria-label="Close the replay">${ICON.close}<span class="lbl">Close replay</span></button></div>`;
+    $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
+      ${timeline}
+      <section class="rp-seats" aria-label="Players, clockwise">${order.map((p) => rpSeat(st, p, fr, g, end)).join('')}</section>
+      ${missions}
+      ${stage}
+      ${values}
+      ${nav}
+    </div>`;
+
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    on('closeReplay', closeReplay);
+    on('rpPrev', () => stepReplay(-1));
+    on('rpNext', () => stepReplay(1));
+    document.querySelectorAll('[data-frame]').forEach((b) => (b.onclick = () => setFrame(Number(b.dataset.frame))));
+    // keep the current round in view in the strip, without scrolling the page
+    const strip = document.querySelector('.rp-strip');
+    const cur = document.getElementById(`rpf-${idx}`);
+    if (strip && cur) strip.scrollLeft = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2;
+    const f = focusId && document.getElementById(focusId);
+    if (f && !f.disabled) f.focus({ preventScroll: true });
+  }
 
   function drawer(g) {
     const rounds = [];
@@ -3201,8 +4079,9 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       const style = `style="--i:${i - (me.hand.length - 1) / 2}"`;
       if (!canReveal) return gemCard(h, 'md', `data-k="hc:${me.id}:${i}" ${style}`);
       const now = g.currentValues[h];
-      const next = vals[Math.min(g.valueDisplay[h] + 1, vals.length - 1)];
-      return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-label="Reveal ${h}: ${h} goes from ${now} to ${next} each">${gem(h)}<span class="effect"><span class="num">${now}→${next}</span></span></button>`;
+      const next = valueAt(vals, g.valueDisplay[h] + 1);
+      const what = next === null ? `all ${PER_TYPE} ${h} would be revealed, so nobody can hold ${h}` : `${h} goes from ${now} to ${next} each`;
+      return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect"><span class="num">${now}→${next === null ? '–' : next}</span></span></button>`;
     }).join('');
     return `<div class="fan ${canReveal ? 'pick' : ''}" data-k="hand:${me.id}">${cards}</div>`;
   }
@@ -3267,6 +4146,11 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
 
   function renderGame(view) {
     const raw = view.game;
+    if (replay) {
+      const rev = reviewOf(raw);
+      if (rev && reviewCache.key === replay.key) return renderReplay(view, raw, rev);
+      replay = null; // that game is gone (new game, back to the lobby)
+    }
     const g = withPending(raw);
     const myIdx = g.players.findIndex((p) => p.id === g.me);
     const me = g.players[myIdx];
@@ -3312,7 +4196,6 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
         <div class="fx-layer"></div>
       </div>
       ${drawer(g)}
-      ${chartZoom ? chartModal(g) : ''}
       ${rulesOpen ? rulesModal() : ''}
       ${g.phase === 'over' && !resultsHidden ? resultsModal(g, view) : ''}`;
 
@@ -3356,12 +4239,8 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     };
     on('openDrawer', () => setDrawer(!drawerOpen));
     on('closeDrawer', () => setDrawer(false));
-    on('chartBtn', () => { chartZoom = true; redraw(); });
-    on('closeModal', () => { chartZoom = false; redraw(); });
-    on('closeModal2', () => { chartZoom = false; redraw(); });
-    const cm = document.getElementById('chartModal');
-    if (cm) cm.onclick = (e) => { if (e.target === cm) { chartZoom = false; redraw(); } };
     on('hideResults', () => { resultsHidden = true; redraw(); });
+    document.querySelectorAll('[data-replay]').forEach((b) => (b.onclick = () => openReplay(Number(b.dataset.replay))));
     on('showResults', () => { resultsHidden = false; redraw(); });
     on('speedBtn', () => cycleSpeed(document.getElementById('speedBtn')));
     const setTips = (v) => {
@@ -3401,10 +4280,24 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     if (e.key !== 'Escape') return;
     const rm = document.getElementById('rulesModal');
     if (rm) { rulesOpen = false; rm.remove(); return; }
-    if (chartZoom) { chartZoom = false; redraw(); return; }
+    if (replay) { closeReplay(); return; }
     if (drawerOpen) { drawerOpen = false; const d = document.querySelector('.drawer'); if (d) d.classList.remove('open'); return; }
     const ex = document.getElementById('lotExplain');
     if (ex && !ex.classList.contains('hidden')) { lotHelpRound = null; ex.classList.add('hidden'); }
+  });
+
+  // Replay: arrow keys step through the rounds, Home / End jump to the ends.
+  document.addEventListener('keydown', (e) => {
+    if (!replay || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.target && e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;
+    if (document.getElementById('rulesModal')) return;
+    const n = reviewCache.rev ? reviewCache.rev.rounds.length : 0;
+    if (e.key === 'ArrowLeft') stepReplay(-1);
+    else if (e.key === 'ArrowRight') stepReplay(1);
+    else if (e.key === 'Home') setFrame(0);
+    else if (e.key === 'End') setFrame(n);
+    else return;
+    e.preventDefault();
   });
 
   // ---------- pacing ----------
@@ -3486,11 +4379,13 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       fx.finish();
       shown = null;
       busyUntil = 0;
+      replay = null;
       if (view && !view.game) { $roomInfo.innerHTML = lobbyInfo(view.code); renderLobby(); }
     }
     if (queue.length) pump();
   }
   function resetPacing() {
+    replay = null;
     queue.length = 0;
     clearTimeout(pumpTimer);
     clearTimeout(curtainTimer);

@@ -43,7 +43,14 @@ function lobbyOp(room, actorId, body) {
       if (room.seats.length >= 5) throw new RoomError('The room is full.');
       const used = new Set(room.seats.map((s) => s.name));
       const name = BOT_NAMES.find((b) => !used.has(`${b} (bot)`)) || 'Bot';
-      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true });
+      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true, level: bot.validLevel(body.level) });
+      return;
+    }
+    case 'botLevel': {
+      hostOnly();
+      const seat = room.seats.find((s) => s.id === body.playerId && s.isBot);
+      if (!seat) throw new RoomError('No such bot.');
+      seat.level = bot.validLevel(body.level);
       return;
     }
     case 'kick':
@@ -66,7 +73,7 @@ function lobbyOp(room, actorId, body) {
     case 'start':
       hostOnly();
       if (room.seats.length < 3) throw new RoomError('You need at least 3 players (add bots?).');
-      room.game = engine.createGame(room.seats.map(({ id, name, isBot }) => ({ id, name, isBot })), { chart: room.chart });
+      room.game = engine.createGame(room.seats.map(({ id, name, isBot, level }) => ({ id, name, isBot, botLevel: level })), { chart: room.chart });
       return;
     case 'leave':
       if (room.game) throw new RoomError('You cannot leave a game in progress.');
@@ -112,7 +119,7 @@ function view(room, playerId, onlineIds) {
     hostId: room.hostId,
     chart: room.chart,
     charts: C.VALUE_CHARTS,
-    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, online: s.isBot || online.has(s.id) })),
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, level: s.isBot ? bot.validLevel(s.level) : null, online: s.isBot || online.has(s.id) })),
     me: playerId,
     game: room.game ? engine.viewFor(room.game, playerId) : null,
   };

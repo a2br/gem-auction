@@ -402,7 +402,14 @@
       const st = stack(`vd:${gm}`, P.valueDisplay[gm], Infinity, valueCounter(c, gm));
       fly(t + 0.35, c.old(`hc:${w}:${i}`) || c.old(`hand:${w}`), st.next(),
         { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: st.land });
+      moveMark(t + 1.35, c, gm);
       return t + 1.8;
+    }
+
+    // The colour's marker on the value chart steps to its new column once the
+    // gem has landed on the track (until then it stays where it was).
+    function moveMark(t, c, gm) {
+      fly(t, c.old(`vp:${gm}`), $(`vp:${gm}`), { hold: true, dur: 0.5 });
     }
 
     function valueCounter(c, gm) {
@@ -410,7 +417,8 @@
       const vals = c.N.chart.values;
       return (n, landed) => {
         if (!el) return;
-        el.textContent = vals[Math.min(n, vals.length - 1)];
+        // past the chart (all six revealed) nobody can hold the colour: no value
+        el.textContent = n < vals.length ? vals[n] : '–';
         if (landed) pulse(el, 1.6);
       };
     }
@@ -455,11 +463,14 @@
           flights.push({ pid: p.id, gm, oi, faceUp: !!q.hand });
         });
       }
+      const lastLanding = {};
       flights.forEach((f, k) => {
         const st = stack(`vd:${f.gm}`, P.valueDisplay[f.gm], Infinity, valueCounter(c, f.gm));
         fly(t + 0.6 + k * 0.14, c.old(`hc:${f.pid}:${f.oi}`) || c.old(`hand:${f.pid}`), st.next(),
           { hold: true, back: f.faceUp ? null : 'gemback', hideTarget: false, dur: 0.85, land: st.land });
+        lastLanding[f.gm] = t + 0.6 + k * 0.14 + 0.85;
       });
+      Object.entries(lastLanding).forEach(([gm, tl]) => moveMark(tl, c, gm));
       t += 0.6 + flights.length * 0.14 + 1.1;
       enter(t, $('results'), 0.45, 'scale(.96)');
       return t + 0.5;

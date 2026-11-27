@@ -97,7 +97,7 @@ function roomView(room, playerId) {
     hostId: room.hostId,
     chart: room.chart,
     charts: C.VALUE_CHARTS,
-    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, online: s.isBot || online.has(s.id) })),
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, level: s.isBot ? bot.validLevel(s.level) : null, online: s.isBot || online.has(s.id) })),
     me: playerId,
     build: BUILD,
     game: room.game ? engine.viewFor(room.game, playerId) : null,
@@ -216,7 +216,14 @@ async function api(req, res, parts) {
         if (room.seats.length >= 5) throw new HttpError(409, 'The room is full.');
         const used = new Set(room.seats.map((s) => s.name));
         const name = BOT_NAMES.find((b) => !used.has(`${b} (bot)`)) || 'Bot';
-        room.seats.push({ id: id(), name: `${name} (bot)`, isBot: true });
+        room.seats.push({ id: id(), name: `${name} (bot)`, isBot: true, level: bot.validLevel(body.level) });
+        break;
+      }
+      case 'botLevel': {
+        if (!isHost) throw new HttpError(403, 'Only the host can change a bot.');
+        const b = room.seats.find((s) => s.id === body.playerId && s.isBot);
+        if (!b) throw new HttpError(400, 'No such bot.');
+        b.level = bot.validLevel(body.level);
         break;
       }
       case 'kick': {
@@ -243,7 +250,7 @@ async function api(req, res, parts) {
       case 'start': {
         if (!isHost) throw new HttpError(403, 'Only the host can start.');
         if (room.seats.length < 3) throw new HttpError(409, 'You need at least 3 players (add bots?).');
-        room.game = engine.createGame(room.seats.map(({ id, name, isBot }) => ({ id, name, isBot })), { chart: room.chart });
+        room.game = engine.createGame(room.seats.map(({ id, name, isBot, level }) => ({ id, name, isBot, botLevel: level })), { chart: room.chart });
         break;
       }
       case 'leave': {

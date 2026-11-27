@@ -31,7 +31,7 @@ function shuffle(arr, rng) {
 const emptyGemCounts = () => Object.fromEntries(C.GEM_TYPES.map((g) => [g, 0]));
 
 /**
- * players: [{ id, name, isBot }] in seating (clockwise) order.
+ * players: [{ id, name, isBot, botLevel? }] in seating (clockwise) order.
  * opts: { chart: 'A'..'E', seed }
  */
 function createGame(players, opts = {}) {
@@ -54,6 +54,7 @@ function createGame(players, opts = {}) {
     gemDeck = gemDeck.slice(setup.handGems);
     return {
       id: p.id, name: p.name, isBot: !!p.isBot,
+      ...(p.isBot && p.botLevel ? { botLevel: p.botLevel } : {}),
       coins: setup.coins,
       hand,
       gems: emptyGemCounts(),
@@ -85,6 +86,13 @@ function createGame(players, opts = {}) {
     lastAuction: null,
     log: [],
     result: null,
+    // Everything needed to deal this exact game again, plus every move made
+    // (see "game record" below). Secret until the game is over.
+    record: {
+      v: 1, seed, chart,
+      seats: ps.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, ...(p.botLevel ? { botLevel: p.botLevel } : {}) })),
+      actions: [], // [{ playerId, action }] in the order they were applied
+    },
   };
   startRound(state);
   return state;
@@ -101,6 +109,8 @@ const gemsLeft = (s) => s.gemDeck.length + s.gemOffer.filter(Boolean).length;
 const lockedCoins = (p) => p.invests.reduce((a, c) => a + c.locked, 0);
 const log = (s, text) => { s.log.push({ round: s.round, text }); if (s.log.length > 300) s.log.shift(); };
 const gemValue = (s, type) => {
+  // Charts stop at 5 revealed: with all six revealed nobody holds the colour,
+  // so the number used then (the last one) never counts.
   const v = C.VALUE_CHARTS[s.chart].values;
   return v[Math.min(s.valueDisplay[type], v.length - 1)];
 };
@@ -176,7 +186,7 @@ const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
 function playRps(s, seat, choice) {
   if (s.phase !== 'rps') throw new RuleError('No rock-paper-scissors in progress.');
-  if (!BEATS[choice]) throw new RuleError('Choose rock, paper or scissors.');
+  if (!Object.hasOwn(BEATS, choice)) throw new RuleError('Choose rock, paper or scissors.'); // not 'constructor' &c.
   if (!s.rps.tied.includes(seat)) throw new RuleError('You are not part of this tie-break.');
   const pid = s.players[seat].id;
   if (s.rps.choices[pid]) throw new RuleError('You have already chosen.');
@@ -319,12 +329,16 @@ function endGame(s) {
 function applyAction(s, playerId, action) {
   if (s.phase === 'over') throw new RuleError('The game is over.');
   const seat = seatOf(s, playerId);
+  let done; // the move as applied, without whatever else the client sent
   switch (action && action.type) {
-    case 'bid': placeBid(s, seat, Number(action.amount)); break;
-    case 'rps': playRps(s, seat, action.choice); break;
-    case 'reveal': revealGem(s, seat, action.gem); break;
+    case 'bid': { const amount = Number(action.amount); placeBid(s, seat, amount); done = { type: 'bid', amount }; break; }
+    case 'rps': playRps(s, seat, action.choice); done = { type: 'rps', choice: action.choice }; break;
+    case 'reveal': revealGem(s, seat, action.gem); done = { type: 'reveal', gem: action.gem }; break;
     default: throw new RuleError('Unknown action.');
   }
+  // Illegal moves throw above before changing anything, so only applied moves
+  // are recorded. Games saved before records existed have none.
+  if (s.record) s.record.actions.push({ playerId, action: done });
   s.version += 1;
   return s;
 }
@@ -369,7 +383,7 @@ function viewFor(s, playerId) {
     myBid: s.bids[playerId] ?? null,
     me: playerId,
     players: s.players.map((p) => ({
-      id: p.id, name: p.name, isBot: p.isBot,
+      id: p.id, name: p.name, isBot: p.isBot, botLevel: p.botLevel || null,
       coins: p.coins,
       locked: lockedCoins(p),
       gems: p.gems,
@@ -384,7 +398,98 @@ function viewFor(s, playerId) {
     })),
     log: s.log.slice(-80),
     result: s.result,
+    // The record holds the seed (hence every hand and the deck order) and the
+    // sealed bids, so it is only shown once nothing is secret any more.
+    record: over && s.record ? s.record : null,
   };
 }
 
-module.exports = { createGame, applyAction, viewFor, waitingOn, RuleError, gemValue, gemsLeft, bidCap, makeRng };
+// ---------- game record and replay ----------
+// createGame() is deterministic given the seats, the seed and the chart, and
+// every change after it goes through applyAction(). So running the same moves
+// again from the recorded seed rebuilds any moment of the game exactly as it
+// was played: a replay can never disagree with what happened.
+
+const snapshot = (s) => {
+  const { log: _log, record: _record, ...rest } = s; // the log and record only grow; not needed per round
+  return JSON.parse(JSON.stringify(rest));
+};
+
+/** The game rebuilt from its record, after its first `steps` moves (all by default). */
+function replay(record, steps = Infinity) {
+  const s = createGame(record.seats, { seed: record.seed, chart: record.chart });
+  for (const { playerId, action } of record.actions.slice(0, steps)) applyAction(s, playerId, action);
+  return s;
+}
+
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+
+/**
+ * The game walked through round by round, for replays and end-of-game insights.
+ * Returns {
+ *   rounds: [{ round, start, auction, claimed, second, hindsight }],
+ *   final,    // the state once the record runs out (game over for a finished game)
+ *   players,  // finished games: [{ id, start, paid, gems, missions, loanCost, investBonus, total }]
+ * }
+ * start: the whole state when the round's lot was turned over (every hand,
+ * coins, collections, value display), before anyone bid.
+ * auction: the round's lastAuction (all bids, tie-break, winner, gems taken,
+ * gem revealed); null for a round still being bid on.
+ * claimed: missions taken at the end of the round, [{ playerId, mission }].
+ * second: the highest bid other than the winner's.
+ * hindsight (finished games): what winning the lot did to the winner's final
+ * total: gems = the gems taken at their final values, missions = rewards of
+ * missions completed that round, net = gems + missions − bid for a treasure,
+ * missions − bid for a loan (AUC-3: it is repaid in full), missions + bonus for
+ * an investment (AUC-4: the locked bid comes back).
+ * players: the same, summed per player. start + net of every lot won = total.
+ */
+function review(record) {
+  const s = createGame(record.seats, { seed: record.seed, chart: record.chart });
+  const rounds = [];
+  let cur = { round: s.round, start: snapshot(s), auction: null, claimed: [] };
+  for (const { playerId, action } of record.actions) {
+    applyAction(s, playerId, action);
+    if (s.phase !== 'over' && s.round === cur.round) continue;
+    // The round is complete: lastAuction describes it (startRound leaves it).
+    const before = cur.start.players;
+    cur.auction = s.lastAuction && s.lastAuction.round === cur.round ? JSON.parse(JSON.stringify(s.lastAuction)) : null;
+    cur.claimed = s.players.flatMap((p, i) => p.missions.slice(before[i].missions.length).map((m) => ({ playerId: p.id, mission: m })));
+    rounds.push(cur);
+    cur = s.phase === 'over' ? null : { round: s.round, start: snapshot(s), auction: null, claimed: [] };
+  }
+  if (cur) rounds.push(cur); // an unfinished game: the round being bid on
+
+  const over = s.phase === 'over';
+  for (const r of rounds) {
+    const a = r.auction;
+    if (!a) continue;
+    const others = Object.entries(a.bids).filter(([id]) => id !== a.winner).map(([, b]) => b);
+    r.second = others.length ? Math.max(...others) : null;
+    if (!over) continue;
+    const gems = sum(a.taken.map((g) => s.result.values[g]));
+    const missions = sum(r.claimed.filter((c) => c.playerId === a.winner).map((c) => c.mission.reward));
+    const lotNet = a.lot.kind === 'treasure' ? gems - a.bid : a.lot.kind === 'loan' ? -a.bid : a.lot.amount;
+    r.hindsight = { gems, missions, net: lotNet + missions };
+  }
+
+  const players = over ? s.players.map((p, i) => {
+    const won = rounds.filter((r) => r.auction && r.auction.winner === p.id);
+    const of = (kind) => won.filter((r) => r.auction.lot.kind === kind);
+    const row = {
+      id: p.id,
+      start: rounds[0].start.players[i].coins,
+      paid: sum(of('treasure').map((r) => r.auction.bid)),
+      gems: sum(won.map((r) => r.hindsight.gems)),
+      missions: sum(won.map((r) => r.hindsight.missions)),
+      loanCost: sum(of('loan').map((r) => r.auction.bid)),
+      investBonus: sum(of('invest').map((r) => r.auction.lot.amount)),
+    };
+    row.total = row.start - row.paid + row.gems + row.missions - row.loanCost + row.investBonus;
+    return row;
+  }) : null;
+
+  return { rounds, final: snapshot(s), players };
+}
+
+module.exports = { createGame, applyAction, viewFor, waitingOn, RuleError, gemValue, gemsLeft, bidCap, makeRng, replay, review };
