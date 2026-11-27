@@ -9,6 +9,7 @@ No dependencies: Node ≥ 18 only.
 - *Play online*: one person creates a room and shares the 4-letter code or link; the others join. The creator's browser hosts the game (keep that tab open); data goes directly between browsers (WebRTC). The free public PeerJS broker is only used so the browsers can find each other.
 - *Play on this device*: pass-and-play on one screen, with a "pass the device to …" screen before every secret move. When you take the device, the table turns to your seat as you left it and replays, animated, everything that happened since (Skip jumps to now).
 - Bots can fill empty seats in both modes, at four levels: Easy, Medium (the default), Hard and Expert. In a room the host picks the level next to **Add a bot**; on one device one level applies to all bots.
+- Seats go clockwise: that order breaks ties and sets who you see on your left and right. When an online room's players sit around one real table, the host drags them in the lobby (or uses the arrow keys on a row's grip) into the order they sit in, and each player sees who should be on their left and right to check it. The list always starts with the host: only the circle matters, as the game has no first player. **Shuffle seats** deals a random order instead.
 - In an online game, **Leave** (click twice) hands your seat to a bot so the others can finish. Invite links open a short join screen.
 
 **Node server version:** `npm start` (http://localhost:3000) runs server-hosted rooms instead.

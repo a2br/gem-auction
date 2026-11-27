@@ -257,6 +257,29 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .presence::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: transparent; border: 1.5px solid var(--text-3); }
 .presence.on { color: var(--good); }
 .presence.on::before { background: var(--good); border-color: var(--good); }
+/* the host drags players by their grip into the order people sit in */
+.grip { width: 30px; height: 36px; min-height: 0; padding: 0; margin-right: -4px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3);
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.grip:hover:not(:disabled) { background: rgba(255,255,255,.06); color: var(--text); }
+.grip:active:not(:disabled) { transform: none; }
+.grip-space { width: 30px; margin-right: -4px; flex-shrink: 0; }
+.seat-list.sorting { user-select: none; -webkit-user-select: none; }
+.seat-list.sorting .grip { cursor: grabbing; }
+.seat-list.sorting .seat-row { transition: transform .15s ease; }
+.seat-list.sorting .seat-row.dragging { position: relative; z-index: 2; transition: none; background: var(--ink-3); border-color: var(--line-2); box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+.seat-list.sorting .seat-row.dragging.settling { transition: transform .12s ease-out; }
+.seat-note { margin-top: -6px; }
+.seat-note b { color: var(--text); font-weight: 600; }
+.kick .ic { display: none; }
+/* narrow screens: names keep the room; presence is just its dot and Remove an × */
+.lobby-card { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 520px) {
+  .seat-row { gap: 8px; padding: 8px; }
+  .seat-row .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .kick { padding: 5px 7px; }
+  .kick .ic { display: block; width: 16px; height: 16px; }
+  .grip, .grip-space { margin-right: -2px; }
+}
 .lobby-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; }
 .waiting { display: inline-flex; align-items: center; gap: 10px; color: var(--text-2); }
 .hint { padding: 10px 12px; border-radius: 10px; background: var(--gold-soft); color: var(--gold-2); font-size: 14px; }
@@ -741,6 +764,7 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 
 @media (prefers-reduced-motion: reduce) {
   .your-move, .fan.pick .pcard, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
+  .seat-list.sorting .seat-row { transition: none !important; }
 }
 
 /* ---------- value chart on the board ----------

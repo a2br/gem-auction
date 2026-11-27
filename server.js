@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const engine = require('./src/engine');
+const { reseat, RoomError } = require('./src/room');
 const bots = require('./src/bots');
 const C = require('./src/config');
 const { engineBundle } = require('./scripts/bundle');
@@ -256,6 +257,14 @@ async function api(req, res, parts) {
         for (let i = room.seats.length - 1; i > 0; i--) {
           const j = crypto.randomInt(i + 1);
           [room.seats[i], room.seats[j]] = [room.seats[j], room.seats[i]];
+        }
+        break;
+      }
+      case 'moveSeat': {
+        if (!isHost) throw new HttpError(403, 'Only the host can change the seating.');
+        try { room.seats = reseat(room.seats, body.playerId, body.before); } catch (e) {
+          if (e instanceof RoomError) throw new HttpError(409, e.message);
+          throw e;
         }
         break;
       }
