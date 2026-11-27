@@ -410,7 +410,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 
 /* the auction */
 .stage { grid-area: stage; display: flex; flex-direction: column; }
-.stage-row { flex: 1; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 0 4px; }
+/* Every card in the row (decks, lot, offer) shares one centreline: the 1st/2nd
+   labels hang under the offer cards out of the flow, and the row's bottom
+   padding keeps their room. */
+.stage-row { --label-gap: 8px; --label-h: 16px; flex: 1; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 0 calc(4px + var(--label-gap) + var(--label-h)); }
 .lot-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .lot-slot.live .pcard.lot { box-shadow: inset 0 0 0 3px rgba(255,255,255,.75), inset 0 0 0 4.7px rgba(0,0,0,.25), 0 0 0 3px var(--gold), 0 0 30px rgba(242,184,75,.35); }
 .lot-wrap { position: relative; }
@@ -419,9 +422,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .stage-arrow .ic { width: 26px; height: 26px; }
 .offer { display: flex; gap: 12px; }
 .offer.idle { opacity: .6; }
-.offer-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.offer-slot { position: relative; display: flex; flex-direction: column; align-items: center; }
 .offer-slot.stake .pcard { box-shadow: inset 0 0 0 4px var(--ivory), inset 0 0 0 5px rgba(150,115,50,.28), 0 0 0 3px var(--gold), 0 0 22px rgba(242,184,75,.3); }
-.slot-label { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
+.slot-label { position: absolute; top: calc(100% + var(--label-gap)); left: 50%; transform: translateX(-50%); line-height: var(--label-h);
+  font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
 .offer-slot.stake .slot-label { color: var(--gold-2); }
 .bid-count { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .bid-count .pips { display: inline-flex; gap: 4px; }
@@ -651,7 +655,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .howsteps { grid-template-columns: repeat(2, 1fr); }
   .chart-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .lot-explain { left: 50%; top: calc(100% + 14px); transform: translateX(-50%); }
+  /* under the lot card, clear of the 1st/2nd labels under the offer cards */
+  .lot-explain { left: 50%; top: calc(100% + var(--label-gap) + var(--label-h) + 6px); transform: translateX(-50%); }
 }
 @media (max-width: 860px) {
   .meter, .meter-label { display: none; }
@@ -716,7 +721,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .seat-coll .pcard.lchip .k, .seat-coll .pcard.lchip .lk { display: none; }
   .seat-zone .seat-coll .empty-zone { font-size: 11.5px; }
 
-  .stage-row { gap: 8px; padding: 2px 0 0; }
+  .stage-row { --label-h: 14px; gap: 8px; padding: 2px 0 calc(var(--label-gap) + var(--label-h)); }
   .pcard.lg, .pcard.lot-empty { --w: 64px; }
   .deck, .deck .pcard { --w: 34px; }
   .deck-label { font-size: 10px; }
