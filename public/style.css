@@ -441,6 +441,14 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .point-down .ic:not(.side) { display: none; }
 @keyframes bob { 50% { transform: translateY(5px); } }
 @keyframes nudge-x { 50% { transform: translateX(5px); } }
+/* pass-and-play: replaying what you missed */
+.prompt.catchup { grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-color: var(--line-2); }
+.prompt.catchup .prompt-title { flex-wrap: nowrap; align-items: flex-start; font-size: 17px; }
+.prompt.catchup .prompt-title .ic { margin-top: 3px; color: var(--gold-2); }
+.catchup-end { display: flex; align-items: center; gap: 12px; }
+.catchup-end .pips { display: inline-flex; gap: 4px; flex-wrap: wrap; max-width: 120px; }
+.catchup-end .pips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text-3); transition: background .2s, border-color .2s; }
+.catchup-end .pips i.on { background: var(--gold); border-color: var(--gold); }
 
 /* tips on demand: hidden unless switched on with a "?" */
 .tip { display: none; }
@@ -660,7 +668,8 @@ main { min-height: calc(100vh - var(--topbar-h)); }
   .tip-btn { width: 30px; height: 30px; }
   .bidbox input { flex: 1; min-width: 0; }
   #bidBtn { flex-shrink: 0; padding: 0 22px; }
-  .prompt.reveal { grid-template-columns: minmax(0, 1fr) auto; }
+  .prompt.reveal, .prompt.catchup { grid-template-columns: minmax(0, 1fr) auto; }
+  .prompt.catchup .prompt-title { font-size: 15px; }
   .dock-me { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "purse hand" "coll coll"; gap: 8px; }
   .dock-me > div { padding: 8px 10px; }
   .purse { grid-area: purse; min-width: 84px; gap: 4px; }

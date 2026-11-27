@@ -139,7 +139,11 @@
   const botOptions = (sel) => Object.values(Bots.bots).map((b) => `<option value="${b.name}" ${b.name === sel ? 'selected' : ''}>${esc(b.label)}</option>`).join('');
   const botTag = (kind) => `<span class="tag">${esc(Bots.botFor(kind).label.toLowerCase())} bot</span>`;
   const LOCAL_KEY = 'gemauction.localgame';
-  let local = null; // { state, humans, viewer, anchor, curtain, peeking, setup, timer }
+  // { state, setup, humans, viewer, anchor, curtain, curtainUp, peeking, timer, trail, seen, catchup }
+  // anchor: whose seat is at the bottom (the person holding the device);
+  // viewer: whose secret hand is shown (null: every hand hidden);
+  // curtainUp: the "pass the device" curtain currently on screen.
+  let local = null;
 
   const isHuman = (id) => local.humans.includes(id);
   const pname = (id) => local.state.players.find((p) => p.id === id).name;
@@ -149,21 +153,24 @@
     ['Ada', 'Bix', 'Cleo', 'Dorn'].slice(0, setup.bots).forEach((n, i) => seats.push({ id: 'b' + i, name: `${n} (bot)`, isBot: true }));
     for (let i = seats.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [seats[i], seats[j]] = [seats[j], seats[i]]; }
     const state = Engine.createGame(seats, { chart: setup.chart });
-    local = { state, setup, humans: seats.filter((s) => !s.isBot).map((s) => s.id), viewer: null, anchor: null, curtain: null, peeking: false, timer: null };
-    local.anchor = local.humans[0];
+    const humans = seats.filter((s) => !s.isBot).map((s) => s.id);
+    // everyone watches the deal together, so each person has seen version 0
+    local = { state, setup, humans, viewer: null, anchor: humans[0], curtain: null, curtainUp: null, peeking: false, timer: null,
+      trail: [], seen: Object.fromEntries(humans.map((id) => [id, 0])), catchup: null };
     store.setItem('gemauction.localsetup', JSON.stringify(setup));
+    resetPacing(); // a new table (also after "Play again"): the deal plays out
     localStep();
   }
 
   function resumeLocal() {
     const saved = JSON.parse(store.getItem(LOCAL_KEY) || 'null');
     if (!saved) return;
-    local = { ...saved, viewer: null, curtain: null, peeking: false, timer: null };
+    local = { trail: [], seen: {}, ...saved, viewer: null, curtain: null, curtainUp: null, peeking: false, timer: null, catchup: null };
     localStep();
   }
 
   function quitLocal() {
-    if (local) clearTimeout(local.timer);
+    if (local) { clearTimeout(local.timer); stopCatchUp(); }
     local = null; view = null;
     resetPacing();
     store.removeItem(LOCAL_KEY);
@@ -176,11 +183,97 @@
     localStep();
   }
 
+  function saveLocal() {
+    const base = { state: local.state, setup: local.setup, humans: local.humans, anchor: local.anchor };
+    try { store.setItem(LOCAL_KEY, JSON.stringify({ ...base, trail: local.trail, seen: local.seen })); } catch {
+      try { store.setItem(LOCAL_KEY, JSON.stringify(base)); } catch {}
+    }
+  }
+
+  // ---------- catching up when you take the device ----------
+  // Every state the game passes through is kept until each person at the
+  // device has watched it (`seen`: the last version each one watched). When
+  // someone takes the device, the table turns to their seat as they left it
+  // and replays, with the usual animations, everything since.
+  function record() {
+    const t = local.trail;
+    const s = local.state;
+    // the game record only grows and views show it only once the game is over
+    const { record: _record, ...rest } = s;
+    if (!t.length || t[t.length - 1].version !== s.version) t.push(snap(s.phase === 'over' ? s : rest));
+    pruneTrail();
+  }
+  function pruneTrail() {
+    const t = local.trail;
+    const oldest = Math.min(...local.humans.map((id) => local.seen[id] ?? 0));
+    while (t.length > 1 && (t[1].version <= oldest || t.length > 150)) t.shift();
+  }
+  function markSeen(id, version = local.state.version) {
+    if (!isHuman(id)) return;
+    local.seen[id] = version;
+    pruneTrail();
+  }
+  const trailAt = (version) => Math.max(0, local.trail.findIndex((s) => s.version === version));
+  // The next state worth a step after trail[i]. A run of bids in the same
+  // round lands in one step (the order people bid in is not shown live either).
+  function nextFrame(i) {
+    const t = local.trail;
+    let j = i + 1;
+    if (j >= t.length) return -1;
+    const bids = (s) => s.phase === 'bidding' && s.round === t[i].round;
+    if (bids(t[i])) while (j + 1 < t.length && bids(t[j]) && bids(t[j + 1])) j++;
+    return j;
+  }
+  function stepsAfter(i) {
+    let n = 0;
+    for (let j = nextFrame(i); j >= 0; j = nextFrame(j)) n++;
+    return n;
+  }
+
+  function catchUp() {
+    const id = local.anchor;
+    const from = local.seen[id] ?? 0;
+    let i = 0;
+    local.trail.forEach((s, k) => { if (s.version <= from) i = k; });
+    if (!SPEEDS[speedName] || document.hidden || nextFrame(i) < 0) return renderLocal(false);
+    local.catchup = { id, viewer: local.viewer, at: local.trail[i].version, step: 0, timer: null };
+    drawCatchUp(false); // the table as you left it, from your seat
+    local.catchup.timer = setTimeout(catchUpNext, 900);
+  }
+  function drawCatchUp(animate) {
+    const r = local.catchup;
+    const i = trailAt(r.at);
+    const v = localView(local.trail[i], r.viewer, r.id);
+    v.catchup = { step: r.step, total: r.step + stepsAfter(i) };
+    return draw(v, animate);
+  }
+  function catchUpNext() {
+    const r = local && local.catchup;
+    if (!r) return;
+    const j = nextFrame(trailAt(r.at));
+    if (j < 0) return endCatchUp();
+    r.at = local.trail[j].version;
+    r.step++;
+    markSeen(r.id, r.at);
+    const d = drawCatchUp(true);
+    r.timer = setTimeout(catchUpNext, d ? d + 300 : 0);
+  }
+  function stopCatchUp() {
+    if (local && local.catchup) { clearTimeout(local.catchup.timer); local.catchup = null; }
+  }
+  // Hands over the live table (skip: without animating what is left).
+  function endCatchUp(skip) {
+    if (!local || !local.catchup) return;
+    stopCatchUp();
+    renderLocal(!skip);
+  }
+
   function localStep() {
     const s = local.state;
     clearTimeout(local.timer);
     local.timer = null;
-    store.setItem(LOCAL_KEY, JSON.stringify({ state: s, setup: local.setup, humans: local.humans, anchor: local.anchor }));
+    record();
+    saveLocal();
     if (s.phase === 'over') {
       local.viewer = null; local.curtain = null;
       store.removeItem(LOCAL_KEY);
@@ -213,30 +306,47 @@
   }
 
   let curtainTimer = null;
-  function renderLocal() {
-    const g = Engine.viewFor(local.state, local.viewer);
-    g.me = local.anchor;
-    view = {
-      code: null, local: true, private: !!local.viewer, hostId: local.anchor, me: local.anchor,
-      seats: local.state.players.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, bot: p.isBot ? Bots.known(local.setup.botLevel) : null, online: true })),
+  function localView(state, viewer, anchor) {
+    const g = Engine.viewFor(state, viewer);
+    g.me = anchor;
+    return {
+      code: null, local: true, private: !!viewer, hostId: anchor, me: anchor,
+      seats: state.players.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, bot: p.isBot ? Bots.known(local.setup.botLevel) : null, online: true })),
       game: g,
     };
-    const d = draw(view, true);
-    clearTimeout(curtainTimer);
-    if (!local.curtain) return;
+  }
+
+  function renderLocal(animate = true) {
+    if (local.catchup) return; // a catch-up is playing; it ends on the live table
+    view = localView(local.state, local.viewer, local.anchor);
+    const g = view.game;
     const c = local.curtain;
+    // Behind a curtain that is already up nobody watches the table: update it
+    // without animating; whoever takes the device next catches up on it.
+    const covered = !!c && !!local.curtainUp;
+    const d = draw(view, animate && !covered);
+    if (!covered) markSeen(local.anchor);
+    clearTimeout(curtainTimer);
+    if (!c) { local.curtainUp = null; return; }
     const put = () => {
-      if (!local || local.curtain !== c) return;
+      if (!local || local.curtain !== c || local.catchup) return;
+      local.curtainUp = c;
       $app.insertAdjacentHTML('beforeend', curtainHtml(g, c));
       const go = document.getElementById('curtainGo');
       if (go) go.onclick = () => {
-        local.viewer = local.anchor = local.curtain.id;
-        local.peeking = !!local.curtain.peek;
-        local.curtain = null;
-        renderLocal();
+        local.viewer = local.anchor = c.id;
+        local.peeking = !!c.peek;
+        local.curtain = local.curtainUp = null;
+        catchUp();
       };
       const cancel = document.getElementById('curtainCancel');
-      if (cancel) cancel.onclick = () => { local.curtain = null; renderLocal(); };
+      // cancelling a peek: back to whoever must act now, else to the table
+      if (cancel) cancel.onclick = () => {
+        const next = Engine.waitingOn(local.state).find(isHuman);
+        if (next) { local.curtain = { id: next }; renderLocal(); return; }
+        local.curtain = local.curtainUp = null;
+        catchUp();
+      };
     };
     // let the table finish showing what just happened before hiding it
     if (d) curtainTimer = setTimeout(put, d + 400); else put();
@@ -1605,7 +1715,7 @@
 
   function hiddenHand(g, me, view) {
     const backs = Array.from({ length: me.handCount }, (_, i) => backCard('md', `data-k="hc:${me.id}:${i}" style="--i:${i - (me.handCount - 1) / 2}"`)).join('');
-    const peek = view.local && g.phase !== 'over'
+    const peek = view.local && g.phase !== 'over' && !view.catchup
       ? `<div class="peek">${local.humans.map((id) => `<button class="small ghost" data-peek="${id}">${ICON.eye}<span>${esc(displayName(pname(id)))}</span></button>`).join('')}</div>` : '';
     return `<div class="fan" data-k="hand:${me.id}">${backs || '<span class="empty-zone">Empty</span>'}</div>${peek}`;
   }
@@ -1631,13 +1741,23 @@
     return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">${names.length ? `Waiting for ${list(names)}…` : '…'}</div></div></div>`;
   }
 
+  // Pass-and-play: shown in place of your controls while the table replays
+  // what happened since you last had the device.
+  function catchUpBar(r) {
+    return `<div class="prompt catchup"><div class="prompt-main">
+        <div class="prompt-title">${ICON.history}<span>Catching up <span class="muted">· what happened since you last had the device</span></span></div></div>
+      <div class="catchup-end"><span class="pips" role="img" aria-label="Step ${r.step} of ${r.total}">${Array.from({ length: r.total }, (_, i) => `<i class="${i < r.step ? 'on' : ''}"></i>`).join('')}</span>
+        <button class="small" id="skipCatchUp">Skip</button></div></div>`;
+  }
+
   function dock(g, me, view, canReveal) {
-    const mine = view.local && !view.private ? false
+    const mine = view.catchup || (view.local && !view.private) ? false
       : (g.phase === 'bidding' && g.myBid === null) || (g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(me.id));
     const multi = view.local && local.humans.length > 1;
     const who = esc(displayName(me.name));
+    // (no data-k on the catch-up bar: the animations would re-enter it every round)
     return `<section class="dock ${mine ? 'acting' : ''}" data-k="seat:${me.id}" aria-label="Your area">
-      <div class="dock-prompt" data-k="prompt" aria-live="polite">${g.phase === 'over' ? overBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
+      <div class="dock-prompt" ${view.catchup ? '' : 'data-k="prompt"'} aria-live="polite">${view.catchup ? catchUpBar(view.catchup) : g.phase === 'over' ? overBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
       <div class="dock-me">
         <div class="purse">
           <div class="purse-name"><span class="avatar me">${esc(initial(me.name))}</span><b>${who}</b>${g.prevWinner === me.id ? `<span class="crown" data-k="crown:${me.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</div>
@@ -1646,7 +1766,7 @@
           <div class="purse-bid">${bidSlot(g, me)}</div>
         </div>
         <div class="hand-zone ${canReveal ? 'pick' : ''}">
-          <div class="zone-head"><h3 title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</h3>${view.local && local.peeking ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
+          <div class="zone-head"><h3 title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</h3>${view.local && local.peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
           ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : me.hand === null ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
           <div class="zone-note tip">Secret. You reveal one each time you win; the rest at the end.</div>
         </div>
@@ -1697,7 +1817,7 @@
     const opps = g.players.slice(myIdx + 1).concat(g.players.slice(0, myIdx));
     const focused = document.activeElement && document.activeElement.id === 'bid';
     if (g.phase !== 'over') resultsHidden = false;
-    const privateView = !view.local || view.private;
+    const privateView = (!view.local || view.private) && !view.catchup;
     const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
     const myRps = privateView && g.phase === 'rps' && g.rps.tied.includes(me.id) && !g.rps.myChoice;
     const myBid = privateView && g.phase === 'bidding' && g.myBid === null;
@@ -1805,6 +1925,7 @@
     on('lotHelp', (e) => { e.stopPropagation(); toggleHelp(lotHelpRound !== g.round); });
     on('lotExplainClose', () => toggleHelp(false));
     if (view.local) {
+      on('skipCatchUp', () => endCatchUp(true));
       on('rematch', () => startLocal(local.setup));
       on('exit', () => quitLocal());
       on('hideHand', () => { local.peeking = false; local.viewer = null; localStep(); });
@@ -1910,6 +2031,12 @@
   let spotTimer = null;
   // Redraws what is on screen (after a UI toggle), cutting any animation short.
   function redraw() {
+    if (local && local.catchup) { // keep catching up after the redraw
+      clearTimeout(local.catchup.timer);
+      drawCatchUp(false);
+      local.catchup.timer = setTimeout(catchUpNext, 600);
+      return;
+    }
     if (local) return renderLocal();
     if (shown && shown.game) { draw(shown, false); pump(); }
   }
