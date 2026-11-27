@@ -8,11 +8,13 @@ import * as Room from '../room.ts';
 import { create as createAnim } from './anim.ts';
 import * as Keys from './keys.ts';
 import type { Command, KeyContext, Modal } from './keys.ts';
+import * as Seats from './seats.ts';
+import type { Seat } from './seats.ts';
 import { errorMessage, field, isRecord } from '../util.ts';
 import type { DataConnection, Peer as PeerInstance, PeerOptions } from 'peerjs';
 import type {
   Action, Chart, ChartId, GameState, Gem, GemCounts, InvestSpec, LastAuction, LoanSpec, Lot, Mission, OwnPlayerView, Player, PlayerView, Result,
-  Review, ReviewRound, Room as RoomState, RoomInfo, RoomView, Rps, RpsThrow, SeatView, Snapshot, TreasureSpec, View,
+  Review, ReviewRound, Room as RoomState, RoomInfo, RoomSummary, RoomView, Rps, RpsThrow, SeatView, Snapshot, TreasureSpec, View,
 } from '../types.ts';
 
 /** The element with this id, which must exist and be a `type`. */
@@ -30,15 +32,13 @@ const $$ = (selector: string) => all(selector, HTMLElement);
 const $app = $('app');
 const $roomInfo = $('roomInfo');
 const $toast = $('toast');
-const KEY = 'gemauction.session';
 // Storage can be missing or throw (e.g. in sandboxed frames): fall back to memory.
-const store = ((): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> => {
+const store = ((): Seats.Store => {
   try { localStorage.setItem('_t', '1'); localStorage.removeItem('_t'); return localStorage; } catch {
     const m = new Map<string, string>();
     return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
   }
 })();
-const setUrl = (u: string) => { try { history.replaceState(null, '', u); } catch {} };
 // confirm() is unavailable in some frames: ask for a second click instead.
 function confirmClick(btn: HTMLElement, fn: () => void, label = 'Click again to confirm') {
   if (btn.dataset.armed) return fn();
@@ -48,12 +48,11 @@ function confirmClick(btn: HTMLElement, fn: () => void, label = 'Click again to 
   setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = old; } }, 3000);
 }
 
-// Where this page plays: a server room (with this seat's token), or a
-// peer-to-peer room that this browser hosts or joins.
-type Session =
-  | { mode?: undefined; code: string; token: string; playerId: string }
-  | { mode: 'host'; code: string; playerId: string }
-  | { mode: 'guest'; code: string; playerId: string; name: string };
+// What this tab plays online: the seat this browser holds (seats.ts) in the
+// room the tab's address names. That is a server room (the seat's token signs
+// every request), or a peer-to-peer room this browser hosts or joins.
+// joining: a peer-to-peer join the host has not let in yet, saved once it has.
+type Session = Seat & { code: string; joining?: boolean };
 // What is on screen: a room as this player sees it, or a game on this device.
 interface LocalView {
   local: true; private: boolean; code: null; hostId: string; me: string; seats: SeatView[]; game: GameView; build?: undefined;
@@ -68,7 +67,7 @@ const hasGame = (v: AnyView): v is AnyView & { game: View } => v.game !== null;
 /** An auction card as drawn; the rules illustrations draw cards that are not in a game. */
 type LotFace = (TreasureSpec & { effectiveGems?: number }) | LoanSpec | InvestSpec;
 
-let session: Session | null = JSON.parse(store.getItem(KEY) || 'null');
+let session: Session | null = null;
 let view: AnyView | null = null;
 let es: EventSource | null = null;
 let bidDraft = '';
@@ -267,6 +266,14 @@ function quitLocal(screen: HomeScreen = 'main') {
   resetPacing();
   store.removeItem(LOCAL_KEY);
   goHome(screen);
+}
+
+// Leaves the game on this device for now (the logo, or the address changing
+// to a room). It is saved as it goes: Continue on the home page picks it up.
+function suspendLocal() {
+  if (local) { clearTimeout(local.timer); stopCatchUp(); }
+  local = null; view = null;
+  resetPacing();
 }
 
 function localAct(action: Action) {
@@ -540,6 +547,13 @@ function wireLocalSetup() {
 // One browser hosts: it runs the room (rules, bots) and sends every guest only
 // their own view. Guests send requests. A public PeerJS broker is used only to
 // find each other; game data goes directly between the browsers.
+//
+// Identity: each seat has its own random id, made when the seat is taken and
+// kept with it (seats.ts), rather than one id for the browser. Seats in
+// different rooms then share nothing a host could link, a seat is resumed
+// from its own entry like a server seat, and a guest sends a secret token with
+// its id, since ids are public (room.ts join). Seats saved before this keep
+// the browser-wide id they were taken with.
 const PEER_PREFIX = 'gemauction-v1-';
 const peerOpts = ((): PeerOptions => {
   const p = new URLSearchParams(location.search).get('peer'); // dev: ?peer=localhost:9000
@@ -547,30 +561,26 @@ const peerOpts = ((): PeerOptions => {
   const [host, port] = p.split(':');
   return { host, port: Number(port || 9000), path: '/', secure: false, debug: 0 };
 })();
-const clientId = store.getItem('gemauction.clientId') || (() => {
-  const id = 'p-' + Math.random().toString(36).slice(2, 12);
-  store.setItem('gemauction.clientId', id);
-  return id;
-})();
-const HOST_KEY = 'gemauction.hostroom';
+const newPlayerId = () => 'p-' + Seats.randomId(9);
 
 // Messages between the host's browser and the guests' (PeerJS or the artifact relay).
-type HostMsg = { t: 'view'; view: RoomView } | { t: 'error'; msg: string; fatal?: boolean } | { t: 'kicked' } | { t: 'left' };
+type HostMsg = { t: 'view'; view: RoomView } | { t: 'error'; msg: string; fatal?: boolean } | { t: 'kicked' } | { t: 'left' } | { t: 'closed' };
 interface LobbyBody { op: string; bot?: string; playerId?: string; chart?: string; before?: string }
 /** What this page asks of the room, wherever the room lives. */
 type Req = { t: 'lobby'; body: LobbyBody } | { t: 'act'; action: Action } | { t: 'rematch' };
-type GuestMsg = Req | { t: 'hello'; id: string; name: string } | { t: 'sync' };
+type GuestMsg = Req | { t: 'hello'; id: string; name: string; token?: string } | { t: 'sync' };
 /** A message from the host. The host runs this same code and is trusted: only the kind of message is checked. */
 const isHostMsg = (m: unknown): m is HostMsg => {
   const t = field(m, 't');
-  return t === 'view' ? isRecord(field(m, 'view')) : t === 'error' ? typeof field(m, 'msg') === 'string' : t === 'kicked' || t === 'left';
+  return t === 'view' ? isRecord(field(m, 'view')) : t === 'error' ? typeof field(m, 'msg') === 'string' : t === 'kicked' || t === 'left' || t === 'closed';
 };
-/** The host's end of a connection to one guest. */
+/** The host's end of a connection to one guest's tab (gemId: its seat, once it said hello). */
 interface GuestLink { open: boolean; gemId: string | null; send(msg: HostMsg): void; close(): void }
 /** A guest's end of its connection to the host. */
 interface HostLink { open: boolean; send(msg: GuestMsg): void }
 const peerGuestLink = (dc: DataConnection): GuestLink => ({ get open() { return dc.open; }, gemId: null, send: (m) => dc.send(m), close: () => dc.close() });
-interface HostNet { role: 'host'; room: RoomState; peer: PeerInstance | null; conns: Map<string, GuestLink>; timer?: number; opened: boolean; rt?: ArtifactRoom | null }
+// The host's connections: a seat may have several (one per tab it is open in).
+interface HostNet { role: 'host'; me: string; room: RoomState; peer: PeerInstance | null; conns: Set<GuestLink>; timer?: number; opened: boolean; rt?: ArtifactRoom | null; lock: HostLock }
 interface GuestNet { role: 'guest'; peer?: PeerInstance | null; rt?: ArtifactRoom | null; conn: HostLink | null; retry?: number; gotAny?: boolean }
 let net: HostNet | GuestNet | null = null;
 let netStatus = '';
@@ -584,18 +594,136 @@ function setStatus(s: string) {
 }
 const newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
 const inviteLink = (code: string) => `${location.origin}${location.pathname}?room=${code}`;
-
-function hostRoom(name: string) {
+/** Who is online in a room this browser hosts: the host and every guest with a tab connected. */
+const onlineIds = (me: HostNet) => [me.me, ...[...me.conns].flatMap((c) => (c.gemId ? [c.gemId] : []))];
+/** The room this browser hosts, as last saved (null if missing or unreadable). */
+function savedHostRoom(code: string): RoomState | null {
   try {
-    const room = Room.createRoom(newCode(), { id: clientId, name });
-    saveSession({ mode: 'host', code: room.code, playerId: clientId });
-    if (IN_ARTIFACT) openHostRoom(room); else openHost(room);
+    const r: unknown = JSON.parse(store.getItem(Seats.hostRoomKey(code)) || 'null');
+    return isRoomState(r) && r.code === code ? r : null;
+  } catch { return null; }
+}
+// Our own save: its shape was checked when it was made, so only the outline is checked here.
+const isRoomState = (r: unknown): r is RoomState => isRecord(r) && typeof r.code === 'string' && typeof r.hostId === 'string' && Array.isArray(r.seats);
+
+function hostRoom(name: string, how: 'push' | 'replace' = 'push') {
+  try {
+    let code = newCode();
+    while (Seats.get(store, code)) code = newCode();
+    const room = Room.createRoom(code, { id: newPlayerId(), name });
+    store.setItem(Seats.hostRoomKey(code), JSON.stringify(room));
+    const now = Date.now();
+    Seats.put(store, code, { mode: 'host', playerId: room.hostId, name: room.seats[0].name, joinedAt: now, lastSeen: now });
+    go(code, how);
   } catch (e) { toast(errorMessage(e)); }
 }
 
-function openHost(room: RoomState) {
+// ---------- one tab runs a hosted room ----------
+// A room this browser hosts is run by one tab at a time: two would fight over
+// its PeerJS id (or both answer guests in an artifact). A Web Lock per room
+// says which tab runs it. Another tab that opens the room says so, and runs
+// it itself when the first tab closes or leaves it. Its "Host it here
+// instead" asks the running tab to let go (BroadcastChannel), which saves the
+// room and stops; if that tab does not answer in time (asleep in the
+// background), the lock is taken from it, and it stops when it wakes. The
+// room is read from storage only once the lock is held, so the new tab
+// always starts from the last state the old one saved.
+interface HostLock { release(): void }
+const NO_LOCK: HostLock = { release() {} };
+const lockName = (code: string) => `gemauction-host-${code}`;
+const tabsChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('gemauction') : null;
+/** A room this tab would host but another tab runs: waiting for it (asked: we asked that tab to let go). */
+let hostWait: { code: string; ctl: AbortController; asked: boolean } | null = null;
+
+/**
+ * The room's lock: 'now' only if free, 'wait' until it is free (or `signal`
+ * aborts), 'steal' from whoever has it. Resolves with the lock, or null.
+ * onLost: another tab took the lock while we held it.
+ */
+function hostLock(code: string, how: 'now' | 'wait' | 'steal', onLost: () => void, signal?: AbortSignal): Promise<HostLock | null> {
+  // Web Locks need a secure context and a real origin; without them, host as before.
+  if (!navigator.locks) return Promise.resolve(NO_LOCK);
+  return new Promise((resolve) => {
+    let granted = false;
+    let release = () => {};
+    const held = new Promise<void>((r) => { release = r; });
+    const opts: LockOptions = how === 'now' ? { ifAvailable: true } : how === 'steal' ? { steal: true } : { signal };
+    navigator.locks.request(lockName(code), opts, (lock) => {
+      if (!lock) { resolve(null); return; }
+      granted = true;
+      resolve({ release });
+      return held;
+    }).catch((e) => {
+      if (granted) onLost(); // taken by another tab
+      else if (field(e, 'name') === 'AbortError') resolve(null); // we stopped waiting
+      else resolve(NO_LOCK); // locks refused here (an opaque origin): host without
+    });
+  });
+}
+
+// Opens a room this browser hosts, if no other tab runs it.
+async function openHosted(code: string) {
+  const s = session;
+  const lock = await hostLock(code, 'now', () => lostHosting(code));
+  if (session !== s) { if (lock) lock.release(); return; }
+  if (lock) startHosting(code, lock);
+  else waitToHost(code);
+}
+function startHosting(code: string, lock: HostLock) {
+  const room = savedHostRoom(code);
+  if (!room) { lock.release(); return dropRoom(code, seatFor(code) ? `Room ${code} could not be read on this device.` : `You are no longer in room ${code}.`); }
+  if (IN_ARTIFACT) openHostRoom(room, lock); else openHost(room, lock);
+}
+function waitToHost(code: string) {
+  const s = session;
+  const ctl = new AbortController();
+  const w = { code, ctl, asked: false };
+  hostWait = w;
+  render();
+  hostLock(code, 'wait', () => lostHosting(code), ctl.signal).then((lock) => {
+    if (!lock) return;
+    if (session !== s || hostWait !== w) { lock.release(); return; }
+    hostWait = null;
+    startHosting(code, lock);
+  });
+}
+function takeOverHosting() {
+  const w = hostWait;
+  if (!w || w.asked) return;
+  w.asked = true;
+  render();
+  if (tabsChannel) tabsChannel.postMessage({ t: 'release', code: w.code });
+  setTimeout(async () => {
+    if (hostWait !== w) return; // the other tab let go: the wait got the lock
+    w.ctl.abort();
+    const s = session;
+    const lock = await hostLock(w.code, 'steal', () => lostHosting(w.code));
+    if (!lock) return;
+    if (session !== s || hostWait !== w) { lock.release(); return; }
+    hostWait = null;
+    startHosting(w.code, lock);
+  }, navigator.locks ? 2500 : 0);
+}
+// Another tab runs the room now: stop, and wait to run it again.
+function lostHosting(code: string) {
+  if (!session || session.code !== code || session.mode !== 'host' || hostWait) return;
   closeNet();
-  const me: HostNet = { role: 'host', room, peer: null, conns: new Map(), opened: false };
+  view = null;
+  resetPacing();
+  setStatus('');
+  waitToHost(code);
+}
+if (tabsChannel) tabsChannel.onmessage = (e: MessageEvent) => {
+  if (field(e.data, 't') === 'release' && net && net.role === 'host' && net.room.code === field(e.data, 'code')) lostHosting(net.room.code);
+};
+function cancelHostWait() {
+  if (hostWait) hostWait.ctl.abort();
+  hostWait = null;
+}
+
+function openHost(room: RoomState, lock: HostLock) {
+  closeNet();
+  const me: HostNet = { role: 'host', me: room.hostId, room, peer: null, conns: new Set(), opened: false, lock };
   net = me;
   setStatus('Opening the room…');
   const start = () => {
@@ -608,7 +736,7 @@ function openHost(room: RoomState) {
       dc.on('data', (msg) => net === me && hostHandle(conn, msg));
       dc.on('close', () => {
         if (net !== me) return;
-        for (const [id, c] of me.conns) if (c === conn) me.conns.delete(id);
+        me.conns.delete(conn);
         hostBroadcast();
       });
       dc.on('error', () => {});
@@ -623,9 +751,11 @@ function openHost(room: RoomState) {
       if (e.type === 'unavailable-id') {
         peer.destroy();
         if (!me.opened && !me.room.game && me.room.seats.length === 1) {
-          me.room.code = newCode(); // code collision on a brand-new room
-          if (session) saveSession({ ...session, code: me.room.code });
-          start();
+          // a brand-new room whose code another room has: start again with another code
+          const { code, seats } = me.room;
+          closeGame();
+          Seats.remove(store, code);
+          hostRoom(seats[0].name, 'replace');
         } else {
           setStatus('Reopening the room…'); // the old connection is still being released
           setTimeout(start, 3000);
@@ -648,10 +778,8 @@ function hostHandle(conn: GuestLink, msg: unknown) {
   const t = field(msg, 't');
   try {
     if (t === 'hello') {
-      const seat = Room.join(r, { id: String(field(msg, 'id')), name: field(msg, 'name') });
-      const old = me.conns.get(seat.id);
-      if (old && old !== conn) old.close();
-      me.conns.set(seat.id, conn);
+      const seat = Room.join(r, { id: String(field(msg, 'id')), name: field(msg, 'name'), token: field(msg, 'token') });
+      me.conns.add(conn);
       conn.gemId = seat.id;
     } else {
       const id = conn.gemId;
@@ -659,7 +787,10 @@ function hostHandle(conn: GuestLink, msg: unknown) {
       if (t === 'lobby') Room.lobbyOp(r, id, field(msg, 'body') || {});
       else if (t === 'act') Room.act(r, id, field(msg, 'action'));
       else if (t === 'rematch') Room.rematch(r, id);
-      if (t === 'lobby' && field(field(msg, 'body'), 'op') === 'leave') { conn.send({ t: 'left' }); me.conns.delete(id); }
+      if (t === 'lobby' && field(field(msg, 'body'), 'op') === 'leave') {
+        // every tab of that seat is done (mid-game a bot plays it now)
+        for (const c of me.conns) if (c.gemId === id) { c.send({ t: 'left' }); me.conns.delete(c); }
+      }
     }
   } catch (e) {
     conn.send({ t: 'error', msg: errorMessage(e), fatal: t === 'hello' });
@@ -671,9 +802,9 @@ function hostHandle(conn: GuestLink, msg: unknown) {
 function hostRequest(req: Req) {
   if (!net || net.role !== 'host') return;
   try {
-    if (req.t === 'lobby') Room.lobbyOp(net.room, clientId, req.body);
-    else if (req.t === 'act') Room.act(net.room, clientId, req.action);
-    else Room.rematch(net.room, clientId);
+    if (req.t === 'lobby') Room.lobbyOp(net.room, net.me, req.body);
+    else if (req.t === 'act') Room.act(net.room, net.me, req.action);
+    else Room.rematch(net.room, net.me);
   } catch (e) { toast(errorMessage(e)); }
   hostBroadcast();
 }
@@ -682,13 +813,18 @@ function hostBroadcast() {
   const me = net;
   if (!me || me.role !== 'host') return;
   const r = me.room;
-  for (const [id, c] of me.conns) {
-    if (!r.seats.some((s) => s.id === id)) { try { c.send({ t: 'kicked' }); } catch {} me.conns.delete(id); }
+  for (const c of me.conns) {
+    if (!c.gemId) continue;
+    const seat = r.seats.find((s) => s.id === c.gemId);
+    if (seat && !seat.isBot) continue;
+    try { c.send(seat ? { t: 'left' } : { t: 'kicked' }); } catch {}
+    me.conns.delete(c);
   }
-  const online = [clientId, ...me.conns.keys()];
-  for (const [id, c] of me.conns) if (c.open) c.send({ t: 'view', view: Room.view(r, id, online) });
-  store.setItem(HOST_KEY, JSON.stringify(r));
-  view = Room.view(r, clientId, online);
+  const online = onlineIds(me);
+  for (const c of me.conns) if (c.open && c.gemId) c.send({ t: 'view', view: Room.view(r, c.gemId, online) });
+  // saved while the seat is kept (it may have just been forgotten in another tab)
+  if (Seats.get(store, r.code)) { try { store.setItem(Seats.hostRoomKey(r.code), JSON.stringify(r)); } catch {} }
+  view = Room.view(r, me.me, online);
   render();
   const botId = !me.timer && Room.nextBot(r);
   if (botId) {
@@ -703,12 +839,25 @@ function hostBroadcast() {
   }
 }
 
+// Joining a peer-to-peer room: the address names it at once, and the seat is
+// saved once the host lets us in (a refused join leaves nothing behind).
 function joinRoom(code: string, name: string) {
   code = String(code || '').trim().toUpperCase();
-  if (!/^[A-Z]{4}$/.test(code)) return toast('Enter the 4-letter room code.');
+  if (!Seats.isCode(code)) return toast('Enter the 4-letter room code.');
+  if (seatFor(code)) return go(code); // already seated there: resume, don't join twice
   if (!String(name || '').trim()) return toast('Enter a name.');
-  saveSession({ mode: 'guest', code, playerId: clientId, name: name.trim() });
+  const now = Date.now();
+  closeGame();
+  setAddress(code, 'push');
+  session = { mode: 'guest', code, playerId: newPlayerId(), token: Seats.randomId(18), name: name.trim(), joinedAt: now, lastSeen: now, joining: true };
   if (IN_ARTIFACT) openGuestRoom(); else openGuest();
+  render();
+}
+// A join the host refused, or a room that isn't there.
+function joinFailed(msg: string, roomExists: boolean) {
+  closeGame();
+  if (roomExists) route(); else go(null, 'replace');
+  toast(msg);
 }
 
 function openGuest() {
@@ -726,7 +875,7 @@ function openGuest() {
     const dc = peer.connect(PEER_PREFIX + s.code, { reliable: true });
     const conn: HostLink = { get open() { return dc.open; }, send: (m) => dc.send(m) };
     me.conn = conn;
-    dc.on('open', () => { setStatus(''); conn.send({ t: 'hello', id: clientId, name: s.name }); });
+    dc.on('open', () => { setStatus(''); conn.send({ t: 'hello', id: s.playerId, name: s.name, token: s.token }); });
     dc.on('data', (msg) => net === me && isHostMsg(msg) && guestHandle(msg));
     dc.on('close', () => {
       if (net !== me || me.conn !== conn) return;
@@ -739,8 +888,9 @@ function openGuest() {
   peer.on('error', (e) => {
     if (net !== me) return;
     if (e.type === 'peer-unavailable') {
-      if (!view) return leaveNet('Room not found. Check the code; the host must keep the game open.');
-      setStatus('Host unreachable, retrying…');
+      if (s.joining && !view) return joinFailed('Room not found. Check the code; the host must keep the game open.', false);
+      // a seat we hold: the host may be back later
+      setStatus(view ? 'Host unreachable, retrying…' : 'Waiting for the host to open the room…');
       me.retry = setTimeout(connect, 3000);
     } else {
       setStatus('Connection problem, retrying…');
@@ -750,10 +900,24 @@ function openGuest() {
 }
 
 function guestHandle(msg: HostMsg) {
-  if (msg.t === 'view') { view = msg.view; setStatus(''); render(); }
-  else if (msg.t === 'error') { toast(msg.msg); if (msg.fatal) leaveNet(); }
-  else if (msg.t === 'kicked') leaveNet('You were removed from the room.');
-  else if (msg.t === 'left') leaveNet();
+  const s = session;
+  if (!s || s.mode !== 'guest') return;
+  if (msg.t === 'view') {
+    view = msg.view;
+    setStatus('');
+    if (s.joining) {
+      s.joining = false; // let in: keep the seat
+      Seats.put(store, s.code, { mode: 'guest', playerId: s.playerId, token: s.token, name: s.name, joinedAt: s.joinedAt, lastSeen: s.lastSeen });
+    }
+    noteSummary(s, msg.view);
+    render();
+  } else if (msg.t === 'error') {
+    if (!msg.fatal) toast(msg.msg);
+    else if (s.joining) joinFailed(msg.msg, true);
+    else dropRoom(s.code, msg.msg); // the host no longer knows this seat
+  } else if (msg.t === 'kicked') dropRoom(s.code, 'You were removed from the room.');
+  else if (msg.t === 'left') dropRoom(s.code);
+  else dropRoom(s.code, `The host closed room ${s.code}.`);
 }
 
 function guestSend(msg: GuestMsg) {
@@ -761,25 +925,17 @@ function guestSend(msg: GuestMsg) {
   net.conn.send(msg);
 }
 
-function closeNet() {
-  if (!net) return;
-  if (net.role === 'host') clearTimeout(net.timer);
-  else { clearTimeout(net.retry); clearInterval(net.retry); }
-  try { if (net.peer) net.peer.destroy(); } catch {}
-  try { if (net.rt) net.rt.leave(); } catch {}
+// linger: leave the connections open that long, so a last message gets out.
+function closeNet(linger = 0) {
+  const n = net;
+  if (!n) return;
   net = null;
-}
-
-function leaveNet(msg?: string) {
-  const wasHost = session && session.mode === 'host';
-  closeNet();
-  if (wasHost) store.removeItem(HOST_KEY);
-  view = null;
-  saveSession(null);
-  setStatus('');
-  setUrl(location.pathname);
-  if (msg) toast(msg);
-  render();
+  if (n.role === 'host') { clearTimeout(n.timer); n.lock.release(); } else { clearTimeout(n.retry); clearInterval(n.retry); }
+  const close = () => {
+    try { if (n.peer) n.peer.destroy(); } catch {}
+    try { if (n.rt) n.rt.leave(); } catch {}
+  };
+  if (linger) setTimeout(close, linger); else close();
 }
 
 // Requests from this page, routed to wherever the room lives.
@@ -832,18 +988,25 @@ function chunkReceiver() {
   };
 }
 
-async function openHostRoom(room: RoomState) {
+// Problems opening the artifact room: home, keeping the seat (it may work later).
+function artifactFailed(msg: string) {
+  closeGame();
+  go(null, 'replace');
+  toast(msg);
+}
+
+async function openHostRoom(room: RoomState, lock: HostLock) {
   closeNet();
-  const me: HostNet = { role: 'host', room, peer: null, conns: new Map(), opened: false, rt: null };
+  const me: HostNet = { role: 'host', me: room.hostId, room, peer: null, conns: new Set(), opened: false, rt: null, lock };
   const byPeer = new Map<string, GuestLink>();
   net = me;
   setStatus('Opening the room…');
   hostBroadcast();
   const api = await getRoomApi();
   if (net !== me) return;
-  if (!api) return leaveNet('Online play is not available in this view. Try "Play on this device".');
+  if (!api) return artifactFailed('Online play is not available in this view. Try "Play on this device".');
   let r: ArtifactRoom;
-  try { r = await api.join(roomName(room.code)); } catch (e) { return leaveNet(`Could not open the room (${failure(e)}).`); }
+  try { r = await api.join(roomName(room.code)); } catch (e) { return artifactFailed(`Could not open the room (${failure(e)}).`); }
   if (net !== me) { r.leave(); return; }
   me.rt = r;
   me.opened = true;
@@ -860,7 +1023,7 @@ async function openHostRoom(room: RoomState) {
       conn = c;
     }
     if (d.t === 'sync') {
-      if (conn.gemId) conn.send({ t: 'view', view: Room.view(me.room, conn.gemId, [clientId, ...me.conns.keys()]) });
+      if (conn.gemId) conn.send({ t: 'view', view: Room.view(me.room, conn.gemId, onlineIds(me)) });
       else conn.send({ t: 'error', msg: 'Rejoining…' });
       return;
     }
@@ -870,7 +1033,7 @@ async function openHostRoom(room: RoomState) {
     if (net !== me || !ch.left.length) return;
     for (const p of ch.left) {
       const c = byPeer.get(p.peer);
-      if (c && c.gemId && me.conns.get(c.gemId) === c) me.conns.delete(c.gemId);
+      if (c) me.conns.delete(c);
       byPeer.delete(p.peer);
     }
     hostBroadcast();
@@ -886,14 +1049,14 @@ async function openGuestRoom() {
   setStatus('Connecting to the host…');
   const api = await getRoomApi();
   if (net !== me) return;
-  if (!api) return leaveNet('Online play is not available in this view.');
+  if (!api) return artifactFailed('Online play is not available in this view.');
   let r: ArtifactRoom;
-  try { r = await api.join(roomName(s.code)); } catch (e) { return leaveNet(`Could not join (${failure(e)}).`); }
+  try { r = await api.join(roomName(s.code)); } catch (e) { return artifactFailed(`Could not join (${failure(e)}).`); }
   if (net !== me) { r.leave(); return; }
   me.rt = r;
   const recv = chunkReceiver();
   r.on('view', (msg) => {
-    if (net !== me || field(msg.data, 'to') !== clientId) return;
+    if (net !== me || field(msg.data, 'to') !== s.playerId) return;
     const obj = recv(msg.data);
     if (!isHostMsg(obj)) return;
     if (obj.t === 'view') me.gotAny = true;
@@ -902,11 +1065,11 @@ async function openGuestRoom() {
   });
   const conn: HostLink = {
     open: true,
-    send: (m) => { r.emit('req', { ...m, from: clientId }).catch((e) => toast(field(e, 'code') === 'not_permitted'
+    send: (m) => { r.emit('req', { ...m, from: s.playerId }).catch((e) => toast(field(e, 'code') === 'not_permitted'
       ? 'The owner must share this page with you as a Contributor or Editor.' : 'Could not reach the host.')); },
   };
   me.conn = conn;
-  const hello = () => conn.send({ t: 'hello', id: clientId, name: s.name });
+  const hello = () => conn.send({ t: 'hello', id: s.playerId, name: s.name, token: s.token });
   hello();
   me.retry = setInterval(() => {
     if (net !== me) return;
@@ -915,10 +1078,7 @@ async function openGuestRoom() {
   setTimeout(() => { if (net === me && !me.gotAny) setStatus(`No host answering for ${s.code} yet. Is the host's page open?`); }, 9000);
 }
 
-function saveSession(s: Session | null) {
-  session = s;
-  if (s) store.setItem(KEY, JSON.stringify(s)); else store.removeItem(KEY);
-}
+// ---------- server rooms ----------
 
 let retryTimer: number | undefined;
 let retryDelay = 1000;
@@ -935,6 +1095,7 @@ function connect() {
     const v: OnlineView = JSON.parse(e.data);
     view = v;
     noticeBuild(v.build);
+    noteSummary(s, v);
     render();
   };
   src.onerror = async () => {
@@ -945,8 +1106,13 @@ function connect() {
     // closed for good: leave only if the server says the room or seat is gone;
     // otherwise (server restarting, network down) keep trying
     const r = await fetch(`/api/room/${s.code}/check?token=${encodeURIComponent(s.token)}`).catch(() => null);
-    if (es !== src || session !== s) return;
-    if (r && (r.status === 404 || r.status === 403)) { setStatus(''); return leaveLocal('That room is no longer available.'); }
+    if (es !== src || session !== s) return; // e.g. the seat was given up in another tab
+    if (r && (r.status === 404 || r.status === 403)) {
+      setStatus('');
+      // 403 with the seat still kept here: the host removed it (leaving in
+      // another tab forgets the seat first, and that tab's storage event has come)
+      return dropRoom(s.code, r.status === 404 ? `Room ${s.code} no longer exists.` : `You were removed from room ${s.code}.`);
+    }
     retryDelay = Math.min(retryDelay * 1.5, 8000);
     retryTimer = setTimeout(connect, retryDelay);
   };
@@ -954,8 +1120,8 @@ function connect() {
 
 // After a deploy the server runs newer code than this page: offer a reload
 // (the game itself is kept on the server, so nothing is lost).
-function noticeBuild(build: string | undefined) {
-  if (!build) return;
+function noticeBuild(build: unknown) {
+  if (typeof build !== 'string' || !build) return;
   if (!firstBuild) { firstBuild = build; return; }
   if (build === firstBuild || document.getElementById('updateBar')) return;
   document.body.insertAdjacentHTML('beforeend', '<div class="updatebar" id="updateBar">The game was updated. <button class="small primary" id="updateReload">Reload</button> <button class="small" id="updateLater">Later</button></div>');
@@ -963,13 +1129,105 @@ function noticeBuild(build: string | undefined) {
   $('updateLater').onclick = () => $('updateBar').remove();
 }
 
-function leaveLocal(msg?: string) {
-  if (es) es.close();
+// The room as this player sees it now, kept with the seat for "Your games"
+// (other tabs' lists update from it). A hosted room is summed up from the
+// room itself instead.
+function noteSummary(s: Session, v: RoomView) {
+  if (s.mode !== 'host' && !s.joining) Seats.update(store, s.code, { last: Room.summary(v) });
+}
+
+// ---------- which game this tab shows ----------
+// The tab's address decides: ?room=CODE shows that room, through the seat
+// this browser holds there (or its invite page if none), and the bare
+// address is the home page with "Your games". Going home keeps the seat;
+// only Leave (or the room saying the seat is gone) gives it up. Entering a
+// game adds a history entry, so the browser's Back button returns home.
+
+/** The room this tab shows (from its address; kept here too where history can't be changed, e.g. in some frames). */
+let tabRoom: string | null = roomInAddress();
+function roomInAddress() {
+  const c = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  return Seats.isCode(c) ? c : null;
+}
+// The single-file build has no server: only peer-to-peer seats can be played there.
+const playable = (s: Seat) => !STATIC || s.mode !== undefined;
+const seatFor = (code: string) => { const s = Seats.get(store, code); return s && playable(s) ? s : null; };
+
+/** The address of a room (or of home) in this tab, keeping any other query parameters. */
+function addressFor(code: string | null) {
+  const q = new URLSearchParams(location.search);
+  if (code) q.set('room', code); else q.delete('room');
+  return `${location.pathname}${q.toString() ? `?${q}` : ''}`;
+}
+/** Points the tab's address at a room (or home). */
+function setAddress(code: string | null, how: 'push' | 'replace') {
+  tabRoom = code;
+  homeScreen = 'main';
+  const url = addressFor(code);
+  try {
+    if (how === 'replace' || url === location.pathname + location.search) history.replaceState(null, '', url);
+    else history.pushState(null, '', url);
+  } catch {}
+}
+/** Shows a room (or home) in this tab. */
+function go(code: string | null, how: 'push' | 'replace' = 'push') {
+  setAddress(code, how);
+  route();
+}
+
+// Shows what the tab's address names.
+function route() {
+  const code = tabRoom;
+  const seat = code ? seatFor(code) : null;
+  if (session && code === session.code && !session.joining && seat && seat.playerId === session.playerId) return render();
+  closeGame();
+  if (code && seat) {
+    session = { ...seat, code };
+    Seats.update(store, code, { lastSeen: Date.now() });
+    if (seat.mode === 'host') openHosted(code);
+    else if (seat.mode === 'guest') { if (IN_ARTIFACT) openGuestRoom(); else openGuest(); }
+    else connect();
+  }
+  render();
+}
+
+// Stops showing the current game (its seat stays). linger: see closeNet.
+function closeGame(linger = 0) {
+  if (local) suspendLocal();
+  if (es) { es.close(); es = null; }
   clearTimeout(retryTimer);
-  es = null; view = null;
-  saveSession(null);
-  setUrl('/');
+  retryDelay = 1000;
+  cancelHostWait();
+  closeNet(linger);
+  session = null;
+  view = null;
+  setStatus('');
+  resetPacing();
+  // what was open on that game's table
+  pendingMove = null;
+  drawerOpen = false;
+  resultsHidden = false;
+  lotHelpRound = null;
+  leaveArmedUntil = 0;
+  bidDraft = '';
+  seatDrag = null;
+  if (keysOpen) setKeys(false);
+}
+
+// A room this browser can no longer play (it ended, or the seat is gone):
+// forget the seat, and leave it if this tab shows it.
+function dropRoom(code: string, msg?: string) {
+  Seats.remove(store, code);
+  if (session && session.code === code) { closeGame(); go(null, 'replace'); }
   if (msg) toast(msg);
+}
+
+// Home, keeping the game (the logo in the top bar). A game on this device is
+// saved as it goes, so it can be continued from there too.
+function toHome() {
+  if (tabRoom || session) return go(null);
+  if (local) suspendLocal();
+  if (homeScreen !== 'main') return goHome('main');
   render();
 }
 
@@ -1028,16 +1286,30 @@ function wireRules() {
   if (m) m.onclick = (e) => { if (e.target === m) close(); };
 }
 
-// Leaving an online game: mid-game a bot takes your seat; a peer-to-peer
-// host closes the room. The confirm click survives table redraws.
+// Leaving an online game gives up the seat: mid-game a bot takes it; a
+// peer-to-peer host closes the room. The seat is forgotten here first, so
+// other tabs showing it go home quietly, then the room is told. The confirm
+// click survives table redraws.
 let leaveArmedUntil = 0;
 const leaveArmed = () => Date.now() < leaveArmedUntil;
-async function leaveGame() {
+function leaveGame() {
   leaveArmedUntil = 0;
-  if (session?.mode === 'host') return leaveNet();
-  if (session?.mode === 'guest') { lobby('leave'); setTimeout(() => leaveNet(), 300); return; }
-  await lobby('leave');
-  leaveLocal();
+  const s = session;
+  if (!s) return;
+  if (s.joining) return go(null);
+  Seats.remove(store, s.code);
+  const me = net;
+  if (s.mode === 'host') {
+    if (me && me.role === 'host') for (const c of me.conns) c.send({ t: 'closed' });
+    closeGame(300);
+  } else if (s.mode === 'guest') {
+    if (me && me.role === 'guest' && me.conn && me.conn.open) me.conn.send({ t: 'lobby', body: { op: 'leave' } });
+    closeGame(300);
+  } else {
+    closeGame();
+    post(`/api/room/${s.code}/lobby`, { token: s.token, op: 'leave' }).catch((e) => toast(errorMessage(e)));
+  }
+  go(null, 'replace');
 }
 
 // ---------- home ----------
@@ -1068,8 +1340,15 @@ function leaveSetupUrl() {
   homeScreen = 'main';
   try { history.replaceState(null, '', urlWithoutHash()); } catch {}
 }
+// Back and Forward: between the home page, its setup screen and games.
 window.addEventListener('popstate', () => {
   const screen = location.hash === DEVICE_HASH ? 'device' : 'main';
+  const code = roomInAddress();
+  if (code !== tabRoom) {
+    tabRoom = code;
+    homeScreen = screen;
+    return route();
+  }
   if (screen === homeScreen) return;
   homeScreen = screen;
   if (!session && !local) render();
@@ -1084,19 +1363,166 @@ function savedLocalGame() {
   try { saved = JSON.parse(store.getItem(LOCAL_KEY) || 'null'); } catch {}
   const ps = saved && saved.state && saved.state.players;
   if (!saved || !Array.isArray(ps) || saved.state.phase === 'over') return null;
+  return { who: whoPlays(ps), round: saved.state.round || 0 };
+}
+// "Mia, Theo and 2 bots"
+function whoPlays(ps: { name: string; isBot: boolean }[]) {
   const bots = ps.filter((p) => p.isBot).length;
-  const who = list([...ps.filter((p) => !p.isBot).map((p) => esc(displayName(p.name))), ...(bots ? [`${bots} bot${bots > 1 ? 's' : ''}`] : [])]);
-  return { who, round: saved.state.round || 0 };
+  return list([...ps.filter((p) => !p.isBot).map((p) => esc(displayName(p.name))), ...(bots ? [`${bots} bot${bots > 1 ? 's' : ''}`] : [])]);
+}
+
+// ---------- your games ----------
+// Every game this browser can go back to: the one on this device first, then
+// each online room it holds a seat in, most recently opened first, with how
+// far the game is and whether it waits for you. Rooms on the server are asked
+// about when the list shows and every 20 s (POST /api/seats; a room the
+// server says is gone is dropped); a room this browser hosts is read from its
+// save; a room another browser hosts shows what this player last saw of it.
+// Other tabs' changes come in through the `storage` event.
+interface GameEntry { code: string; seat: Seat; summary: RoomSummary | null }
+function gameEntries(): GameEntry[] {
+  return Seats.list(Seats.read(store)).filter(([, seat]) => playable(seat)).map(([code, seat]) => ({ code, seat, summary: seat.mode === 'host' ? hostedSummary(code, seat.playerId) : seat.last ?? null }));
+}
+function hostedSummary(code: string, me: string) {
+  const room = savedHostRoom(code);
+  try { return room ? Room.summary(Room.view(room, me, [])) : null; } catch { return null; } // a save the rules can't read
+}
+function gameRow(e: GameEntry) {
+  const sum = e.summary;
+  const turn = !!sum && sum.yourMove;
+  const state = !sum ? (e.seat.mode === undefined ? 'Online' : 'Peer-to-peer') : sum.state === 'lobby' ? 'In the lobby'
+    : sum.state === 'over' ? `Finished${sum.won ? ' · you won' : ''}` : `Round ${sum.round}`;
+  // Forgetting gives up the seat without telling the room, which would leave
+  // the others waiting for this player, so it is offered for finished games,
+  // and for rooms another browser hosts: those can't be checked from here and
+  // may be gone for good (if the host is still there, it is as if this
+  // player had closed the page). Otherwise: Resume, then Leave.
+  const forget = (sum && sum.state === 'over') || e.seat.mode === 'guest';
+  const tags = `${turn ? '<span class="tag gold">Your move</span>' : ''}${e.seat.mode === 'host' ? '<span class="tag" title="This browser runs the room: the others can play while one of your tabs has it open">you host</span>' : ''}`;
+  return `<li class="game-row ${turn ? 'turn' : ''}">
+    <span class="chip game-code" aria-label="Room ${[...e.code].join(' ')}">${e.code}</span>
+    <div class="game-text">
+      <div class="game-state">${state ? `<b>${state}</b>` : ''}${tags}</div>
+      ${sum ? `<div class="game-who">${whoPlays(sum.players)}</div>` : ''}
+    </div>
+    <div class="game-actions">
+      ${forget ? `<button class="small ghost" data-forget="${e.code}">Forget</button>` : ''}
+      <a class="btn small ${turn ? 'primary' : ''}" href="${esc(addressFor(e.code))}" data-resume="${e.code}">Resume</a>
+    </div>
+  </li>`;
+}
+function renderGames() {
+  const el = document.getElementById('yourGames');
+  if (!el) return;
+  const entries = gameEntries();
+  const resume = savedLocalGame();
+  el.hidden = !entries.length && !resume;
+  const create = document.getElementById('create');
+  if (create) create.classList.toggle('primary', el.hidden);
+  if (el.hidden) { el.innerHTML = ''; return; }
+  el.innerHTML = `<h2 class="games-title" id="gamesTitle">Your games</h2>
+    <ul class="games">
+      ${resume ? `<li class="game-row local">
+        <span class="chip game-code device" title="On this device">${ICON.device}</span>
+        <div class="game-text"><div class="game-state"><b>On this device${resume.round ? ` · round ${resume.round}` : ''}</b></div><div class="game-who">${resume.who}</div></div>
+        <div class="game-actions"><button class="small ghost" id="discardLocal">Discard</button><button class="small primary" id="resumeLocal">Continue</button></div>
+      </li>` : ''}
+      ${entries.map(gameRow).join('')}
+    </ul>`;
+  if (resume) {
+    $('resumeLocal').onclick = resumeLocal;
+    const d = $('discardLocal');
+    d.onclick = () => confirmClick(d, () => { store.removeItem(LOCAL_KEY); renderGames(); }, 'Really discard?');
+  }
+  for (const a of all('[data-resume]', HTMLAnchorElement, el)) {
+    const code = a.dataset.resume;
+    if (Seats.isCode(code)) a.onclick = sameTabClick(() => go(code));
+  }
+  for (const b of all('[data-forget]', HTMLButtonElement, el)) {
+    const code = b.dataset.forget;
+    if (Seats.isCode(code)) b.onclick = () => confirmClick(b, () => { Seats.remove(store, code); renderGames(); }, 'Really forget?');
+  }
+}
+// A link the page follows itself, unless it is opened elsewhere (a modifier key, or not the main button).
+const sameTabClick = (fn: () => void) => (e: MouseEvent) => {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  fn();
+};
+
+let gamesTimer: number | undefined;
+let gamesAskedAt = -Infinity;
+// Asks the server how its rooms are doing, then redraws the list.
+async function refreshGames() {
+  if (STATIC || performance.now() - gamesAskedAt < 3000) return;
+  const asked = Seats.list(Seats.read(store)).flatMap(([code, s]) => (s.mode === undefined ? [{ code, token: s.token }] : []));
+  if (!asked.length) return;
+  gamesAskedAt = performance.now();
+  let data: unknown = null;
+  try {
+    const r = await fetch('/api/seats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seats: asked }) });
+    if (r.ok) data = await r.json();
+  } catch {}
+  const answers = field(data, 'seats');
+  if (!isRecord(answers)) return;
+  noticeBuild(field(data, 'build'));
+  const gone: { code: string; token: string; why: string }[] = [];
+  for (const a of asked) {
+    const answer = answers[a.code];
+    const summary = Seats.parseSummary(field(answer, 'summary'));
+    const why = field(answer, 'gone');
+    if (summary) Seats.update(store, a.code, { last: summary });
+    else if (why === 'room' || why === 'seat') gone.push({ ...a, why });
+  }
+  const dropped = Seats.prune(store, gone);
+  const one = dropped.length === 1 ? gone.find((g) => g.code === dropped[0]) : null;
+  if (one) toast(one.why === 'room' ? `Room ${one.code} no longer exists.` : `You were removed from room ${one.code}.`, 'ok');
+  else if (dropped.length) toast(`${list(dropped)} are no longer in your games.`, 'ok');
+  renderGames();
+}
+function pollGames() {
+  clearTimeout(gamesTimer);
+  if (!document.getElementById('yourGames')) return;
+  if (!document.hidden) refreshGames();
+  gamesTimer = setTimeout(pollGames, 20000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && document.getElementById('yourGames')) refreshGames(); });
+
+// Other tabs: a seat given up there leaves this tab's game too; the home
+// page's list follows every change.
+window.addEventListener('storage', (e) => {
+  if (e.key !== null && !e.key.startsWith('gemauction.')) return;
+  const seatsChanged = e.key === Seats.KEY || e.key === null;
+  const s = session;
+  if (seatsChanged && s && !s.joining) {
+    const seat = seatFor(s.code);
+    if (!seat) { closeGame(); go(null, 'replace'); toast(`You are no longer in room ${s.code}.`, 'ok'); return; }
+    if (seat.playerId !== s.playerId) return route(); // seated there again, in another tab
+  }
+  if (seatsChanged || e.key === LOCAL_KEY || Seats.codeOfHostKey(e.key)) renderGames();
+});
+
+/** Keeps the seat a server room gave this browser (the answer to create or join), and shows the room. */
+function takeServerSeat(r: Record<string, unknown>, name: string) {
+  const code = String(r.code);
+  const now = Date.now();
+  Seats.put(store, code, { token: String(r.token), playerId: String(r.playerId), name, joinedAt: now, lastSeen: now });
+  go(code);
+}
+// A button that asks the server: off until the answer, so a double click makes one room.
+async function busy(btn: HTMLButtonElement, fn: () => Promise<void>) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try { await fn(); } catch (e) { toast(errorMessage(e)); }
+  if (btn.isConnected) btn.disabled = false;
 }
 
 function renderHome() {
   document.title = 'Gem Auction';
   $roomInfo.innerHTML = rulesTool();
-  const preset = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-  if (/^[A-Z]{4}$/.test(preset)) return renderInvite(preset);
+  if (tabRoom) return renderInvite(tabRoom);
   if (homeScreen === 'device') return renderDeviceSetup();
   const savedName = store.getItem('gemauction.name') || '';
-  const resume = savedLocalGame();
   const next = IN_ARTIFACT ? 'Next, share the room code with friends or add bots.' : 'Next, invite friends with a link or add bots.';
   const artifactNote = IN_ARTIFACT ? '<p class="muted small start-note">Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).</p>' : '';
   $app.innerHTML = `
@@ -1109,15 +1535,11 @@ function renderHome() {
         <p class="hero-more">Play online with friends or pass one device around. Bots fill any empty seat.</p>
       </section>
       <div class="start">
-        ${resume ? `<section class="card resume-card">
-          <div class="resume-text"><div class="eyebrow">Unfinished game${resume.round ? ` · round ${resume.round}` : ''}</div>
-            <p>${resume.who}</p></div>
-          <div class="resume-actions"><button class="small ghost" id="discardLocal">Discard</button><button class="primary" id="resumeLocal">${ICON.play}<span>Continue</span></button></div>
-        </section>` : ''}
+        <section class="card games-card" id="yourGames" aria-labelledby="gamesTitle" hidden></section>
         <section class="card start-card">
           <label class="field"><span class="field-label">Your name</span><input id="name" maxlength="20" value="${esc(savedName)}" autocomplete="nickname" placeholder="e.g. Mia"></label>
           <div class="start-go">
-            <button class="${resume ? '' : 'primary'} wide big" id="create">New game</button>
+            <button class="primary wide big" id="create">New game</button>
             <p class="muted small">${next}</p>
           </div>
           <div class="or"><span>or join with a code</span></div>
@@ -1138,35 +1560,29 @@ function renderHome() {
       </section>
     </div>
     ${rulesOpen ? rulesModal() : ''}`;
+  renderGames();
+  pollGames();
   wireRules();
   const $name = byId('name', HTMLInputElement);
   // Kept as you type, so it carries over to the one-device setup.
   $name.oninput = () => store.setItem('gemauction.name', $name.value.trim());
   const name = () => { const n = $name.value.trim(); store.setItem('gemauction.name', n); return n; };
   $('toDevice').onclick = () => goHome('device');
-  if (resume) {
-    $('resumeLocal').onclick = resumeLocal;
-    const d = $('discardLocal');
-    d.onclick = () => confirmClick(d, () => { store.removeItem(LOCAL_KEY); render(); }, 'Really discard?');
-  }
-  $('create').onclick = async () => {
+  const $create = byId('create', HTMLButtonElement);
+  $create.onclick = () => {
     if (STATIC) return hostRoom(name());
-    try { const r = await post('/api/create', { name: name() }); saveSession(serverSession(r)); setUrl(`/?room=${r.code}`); connect(); }
-    catch (e) { toast(errorMessage(e)); }
+    busy($create, async () => { const n = name(); takeServerSeat(await post('/api/create', { name: n }), n); });
   };
   const $code = byId('code', HTMLInputElement);
-  const join = async () => {
-    if (STATIC) return joinRoom($code.value, name());
-    try {
-      const r = await post('/api/join', { code: $code.value.trim(), name: name() });
-      saveSession(serverSession(r)); setUrl(`/?room=${r.code}`); connect();
-    } catch (e) { toast(errorMessage(e)); }
+  const $join = byId('join', HTMLButtonElement);
+  const join = () => {
+    const code = $code.value.trim().toUpperCase();
+    if (STATIC || seatFor(code)) return joinRoom(code, name()); // a seat there already: resumed
+    busy($join, async () => { const n = name(); takeServerSeat(await post('/api/join', { code, name: n }), n); });
   };
-  $('join').onclick = join;
+  $join.onclick = join;
   $code.onkeydown = (e) => { if (e.key === 'Enter') join(); };
 }
-/** The seat a server room gave this page (the answer to create or join). */
-const serverSession = (r: Record<string, unknown>): Session => ({ code: String(r.code), token: String(r.token), playerId: String(r.playerId) });
 
 // Pass-and-play setup, on its own screen: who is at the device, bots, chart.
 function renderDeviceSetup() {
@@ -1205,18 +1621,16 @@ function renderInvite(code: string) {
   wireRules();
   const $name = byId('name', HTMLInputElement);
   if (!$name.value) $name.focus();
-  const join = async () => {
+  const $join = byId('join', HTMLButtonElement);
+  const join = () => {
     const name = $name.value.trim();
     store.setItem('gemauction.name', name);
-    if (STATIC) return joinRoom(code, name);
-    try {
-      const r = await post('/api/join', { code, name });
-      saveSession(serverSession(r)); setUrl(`/?room=${r.code}`); connect();
-    } catch (e) { toast(errorMessage(e)); }
+    if (STATIC || seatFor(code)) return joinRoom(code, name); // a seat there already: resumed
+    busy($join, async () => takeServerSeat(await post('/api/join', { code, name }), name));
   };
-  $('join').onclick = join;
+  $join.onclick = join;
   $name.onkeydown = (e) => { if (e.key === 'Enter') join(); };
-  $('homeLink').onclick = () => { setUrl(location.pathname); renderHome(); };
+  $('homeLink').onclick = () => go(null);
   if (STATIC) return;
   fetch(`/api/room/${code}/info`).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((info: RoomInfo) => {
     const title = document.getElementById('inviteTitle');
@@ -1303,11 +1717,7 @@ function renderLobby() {
       </section>
     </div>`;
   $('copy').onclick = () => navigator.clipboard.writeText(link).then(() => toast('Copied', 'ok')).catch(() => toast(link, 'ok'));
-  $('leave').onclick = async () => {
-    if (session?.mode === 'host') { confirmClick($('leave'), () => leaveNet()); return; }
-    if (session?.mode === 'guest') { lobby('leave'); setTimeout(() => leaveNet(), 300); return; }
-    await lobby('leave'); leaveLocal();
-  };
+  $('leave').onclick = () => (session?.mode === 'host' ? confirmClick($('leave'), leaveGame, 'Click again to close the room') : leaveGame());
   if (isHost) {
     $('addBot').onclick = () => {
       const kind = byId('botKind', HTMLSelectElement).value;
@@ -2220,7 +2630,8 @@ function renderGame(view: AnyView & { game: View }) {
   const myRps = privateView && g.phase === 'rps' && !!g.rps && g.rps.tied.includes(me.id) && !g.rps.myChoice;
   const myBid = privateView && g.phase === 'bidding' && g.myBid === null;
   spot = canReveal ? 'reveal' : myRps ? 'rps' : '';
-  document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}Gem Auction`;
+  // several games can be open in tabs: name the room in the title
+  document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}${view.local ? '' : `${view.code} · `}Gem Auction`;
 
   // once won, the auction card leaves the slot (it is the winner's now)
   const onAuction = g.lot && !(g.lastAuction && g.lastAuction.round === g.round) ? g.lot : null;
@@ -2589,25 +3000,48 @@ document.addEventListener('visibilitychange', () => pump());
 function render() {
   if (local) return renderLocal();
   if (!session) { resetPacing(); return renderHome(); }
+  if (hostWait && hostWait.code === session.code) return renderHostedElsewhere(hostWait.code, hostWait.asked);
   if (!view) {
     resetPacing();
+    document.title = `Room ${session.code} · Gem Auction`;
     $roomInfo.innerHTML = '';
-    $app.innerHTML = `<div class="connecting"><span class="token wait"><i></i><i></i><i></i></span><span>Connecting…</span><button class="small ghost" id="cancelConn">Cancel</button></div>`;
-    $('cancelConn').onclick = () => (session?.mode ? leaveNet() : leaveLocal());
+    // Cancel: back home; a seat this browser holds stays in Your games
+    $app.innerHTML = `<div class="connecting"><span class="token wait"><i></i><i></i><i></i></span><span>Connecting to room ${esc(session.code)}…</span><button class="small ghost" id="cancelConn">Cancel</button></div>`;
+    $('cancelConn').onclick = () => go(null);
     return;
   }
   const me = view.me;
-  if (!view.seats.some((s) => s.id === me)) return session.mode ? leaveNet('You were removed from the room.') : leaveLocal('You were removed from the room.');
+  if (!view.seats.some((s) => s.id === me)) return dropRoom(session.code, 'You were removed from the room.');
   enqueue(view);
 }
 
-// Joining a different room via link drops the saved session.
-const linkRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-if (session && linkRoom && linkRoom !== session.code) saveSession(null);
-if (session && session.mode === 'host') {
-  const saved: RoomState | null = JSON.parse(store.getItem(HOST_KEY) || 'null');
-  if (saved && saved.code === session.code) (IN_ARTIFACT ? openHostRoom : openHost)(saved); else saveSession(null);
-} else if (session && session.mode === 'guest') (IN_ARTIFACT ? openGuestRoom : openGuest)();
-else if (session && STATIC) saveSession(null);
-else if (session) connect();
-render();
+// A room this browser hosts, open in another tab that runs it (see "one tab runs a hosted room").
+function renderHostedElsewhere(code: string, asked: boolean) {
+  resetPacing();
+  document.title = `Room ${code} · Gem Auction`;
+  $roomInfo.innerHTML = rulesTool();
+  $app.innerHTML = `
+    <div class="invite-page">
+      <section class="card invite-card">
+        <h1>Room <span class="code-inline">${esc(code)}</span> is open in another tab</h1>
+        <p class="muted">You host this room, and only one tab can run it. Play in that tab, or move the room here: the other tab will stop.</p>
+        <button class="primary wide" id="takeOver" ${asked ? 'disabled' : ''}>${asked ? 'Moving the room here…' : 'Host it here instead'}</button>
+      </section>
+      <button class="link muted" id="homeLink">Back to your games</button>
+    </div>
+    ${rulesOpen ? rulesModal() : ''}`;
+  wireRules();
+  $('takeOver').onclick = takeOverHosting;
+  $('homeLink').onclick = () => go(null);
+}
+
+// Start: older pages' single seat joins the map, then the address decides
+// what to show (the bare address is the home page, never a game).
+Seats.migrate(store, Date.now());
+// The logo goes home, keeping the game; with a modifier key it opens home in a new tab.
+const $brand = document.querySelector('.topbar .brand');
+if ($brand instanceof HTMLAnchorElement) {
+  $brand.href = addressFor(null);
+  $brand.onclick = sameTabClick(toHome);
+}
+route();
