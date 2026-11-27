@@ -27,6 +27,7 @@ const post = (url: string, body: unknown): Promise<Answer> => fetch(base + url, 
 const infoOf = (code: string | undefined): Promise<RoomInfo> => fetch(`${base}/api/room/${code}/info`).then(async (r) => JSON.parse(await r.text()));
 
 // Opens a player's event stream and resolves once the first update arrives.
+// rest: everything the stream sends after that, until the server ends it.
 async function connect(code: string | undefined, token: string | undefined) {
   const ctl = new AbortController();
   const res = await fetch(`${base}/api/room/${code}/stream?token=${token}`, { signal: ctl.signal });
@@ -34,8 +35,12 @@ async function connect(code: string | undefined, token: string | undefined) {
   const reader = res.body.getReader();
   let buf = '';
   while (!buf.includes('data:')) buf += new TextDecoder().decode((await reader.read()).value);
-  reader.read().catch(() => {});
-  return ctl;
+  const rest = (async () => {
+    let more = '';
+    try { for (let r = await reader.read(); !r.done; r = await reader.read()) more += new TextDecoder().decode(r.value); } catch {}
+    return more;
+  })();
+  return Object.assign(ctl, { rest });
 }
 
 async function roomWithTwoPlayers() {
@@ -57,12 +62,13 @@ test('a connected player can leave mid-game: the server keeps running and a bot 
   streams.forEach((s) => s.abort());
 });
 
-test('the host can remove a connected player from the lobby', async () => {
+test('the host can remove a connected player from the lobby; their page is told the seat is gone', async () => {
   const { a, b, streams } = await roomWithTwoPlayers();
   const kicked = await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'kick', playerId: b.playerId });
   assert.strictEqual(kicked.status, 200);
   const info = await infoOf(a.code);
   assert.strictEqual(info.players, 2);
+  assert.match(await streams[1].rest, /event: gone\n/, 'the stream ends with a "gone" event');
   streams.forEach((s) => s.abort());
 });
 

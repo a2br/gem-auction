@@ -130,12 +130,14 @@ function roomView(room: ServerRoom, playerId: string): RoomView {
 }
 
 // Ends a player's event stream(s) and forgets them, so nothing writes to a
-// closed stream (that throws and would take the whole server down).
+// closed stream (that throws and would take the whole server down). A last
+// "gone" event tells the page the seat is gone, so it stops instead of
+// reconnecting (which would be refused).
 function dropClients(room: ServerRoom, playerId: unknown) {
   for (const c of [...room.clients]) {
     if (c.playerId !== playerId) continue;
     room.clients.delete(c);
-    c.res.end();
+    if (!c.res.writableEnded && !c.res.destroyed) c.res.end('event: gone\ndata: {}\n\n');
   }
 }
 

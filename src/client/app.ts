@@ -1098,6 +1098,12 @@ function connect() {
     noteSummary(s, v);
     render();
   };
+  // The server ended this seat's stream for good: removed by the host, or
+  // left (in another tab, which forgot the seat first and so has sent us home).
+  src.addEventListener('gone', () => {
+    src.close();
+    if (es === src && session === s) dropRoom(s.code, seatFor(s.code) ? `You were removed from room ${s.code}.` : `You are no longer in room ${s.code}.`);
+  });
   src.onerror = async () => {
     if (es !== src || session !== s) return;
     setStatus(RECONNECTING);
