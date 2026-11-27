@@ -6,7 +6,7 @@ import * as engine from './engine.ts';
 import * as bots from './bots/index.ts';
 import * as C from './config.ts';
 import { isRecord } from './util.ts';
-import type { Room, RoomView, Seat } from './types.ts';
+import type { Room, RoomSummary, RoomView, Seat } from './types.ts';
 
 export class RoomError extends Error {}
 const BOT_NAMES = ['Ada', 'Bix', 'Cleo', 'Dorn', 'Esme', 'Fitz', 'Gus', 'Hana'];
@@ -19,16 +19,26 @@ export function createRoom(code: string, host: { id: string; name: unknown }): R
   return { code, hostId: host.id, chart: 'A', seats: [{ id: host.id, name, isBot: false }], game: null };
 }
 
-/** Seat a person, or find their seat again when they reconnect. */
-export function join(room: Room, who: { id: string; name: unknown }): Seat {
+/**
+ * Seat a guest, or find their seat again when they reconnect. Seat ids are
+ * public (every player sees them), so a seat taken with a token comes back
+ * only with the same token. The host's seat and bots' seats (including the
+ * seat of someone who left mid-game) are never handed to a guest.
+ */
+export function join(room: Room, who: { id: string; name: unknown; token?: unknown }): Seat {
+  const token = typeof who.token === 'string' && who.token ? who.token : undefined;
   const existing = room.seats.find((s) => s.id === who.id);
-  if (existing) return existing;
+  if (existing) {
+    if (existing.isBot) throw new RoomError('You left this game: a bot plays your seat.');
+    if (existing.id === room.hostId || (existing.token !== undefined && existing.token !== token)) throw new RoomError('That seat belongs to someone else.');
+    return existing;
+  }
   const name = cleanName(who.name);
   if (!name) throw new RoomError('Enter a name.');
   if (room.game) throw new RoomError('This game has already started.');
   if (room.seats.length >= 5) throw new RoomError('The room is full (5 players).');
   if (room.seats.some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new RoomError('That name is taken in this room.');
-  const seat = { id: who.id, name, isBot: false };
+  const seat: Seat = token ? { id: who.id, name, isBot: false, token } : { id: who.id, name, isBot: false };
   room.seats.push(seat);
   return seat;
 }
@@ -99,6 +109,7 @@ export function lobbyOp(room: Room, actorId: string, body: unknown): void {
         // Mid-game a bot takes the seat, so the others can finish.
         const name = seat.name.endsWith(' (bot)') ? seat.name : `${seat.name} (bot)`;
         Object.assign(seat, { name, isBot: true, bot: bots.DEFAULT });
+        delete seat.token;
         const p = room.game.players.find((x) => x.id === actorId);
         if (p) Object.assign(p, { name, isBot: true });
       } else {
@@ -139,6 +150,23 @@ export function botMove(room: Room, botId: string): void {
   const seat = room.seats.find((s) => s.id === botId);
   const a = bots.decideFor(room.game, botId, seat && seat.bot);
   if (a) engine.applyAction(room.game, botId, a);
+}
+
+/**
+ * A room in a few words, for the player whose view this is ("Your games").
+ * Made from that view alone, so it can only tell what the player already
+ * sees. Used by server.ts too.
+ */
+export function summary(view: RoomView): RoomSummary {
+  const g = view.game;
+  return {
+    state: !g ? 'lobby' : g.phase === 'over' ? 'over' : 'playing',
+    round: g ? g.round : 0,
+    players: view.seats.map((s) => ({ name: s.name, isBot: s.isBot })),
+    yourMove: !!g && g.phase !== 'over' && g.waitingOn.includes(view.me),
+    host: view.hostId === view.me,
+    won: g && g.result ? g.result.winners.includes(view.me) : null,
+  };
 }
 
 export function view(room: Room, playerId: string, onlineIds: Iterable<string>): RoomView {

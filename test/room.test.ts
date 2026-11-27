@@ -70,3 +70,61 @@ test('peer-to-peer room: chart names inherited from Object.prototype are refused
   }
   assert.strictEqual(room.chart, 'A');
 });
+
+// Guests: seat ids are public (every player's view lists them), so a guest
+// who joined with a token gets the seat back only with that token.
+test('peer-to-peer room: a guest takes their seat back with its token, nobody else can', () => {
+  const room = Room.createRoom('ABCD', { id: 'h', name: 'Host' });
+  const ann = Room.join(room, { id: 'a', name: 'Ann', token: 'secret-a' });
+  assert.strictEqual(Room.join(room, { id: 'a', name: 'Ann', token: 'secret-a' }), ann, 'a reload finds the same seat');
+  assert.throws(() => Room.join(room, { id: 'a', name: 'Mallory', token: 'guess' }), /belongs to someone else/);
+  assert.throws(() => Room.join(room, { id: 'a', name: 'Mallory' }), /belongs to someone else/);
+  assert.throws(() => Room.join(room, { id: 'h', name: 'Mallory' }), /belongs to someone else/, 'nobody joins as the host');
+  // seats taken before guests had tokens still come back by id
+  const old = Room.join(room, { id: 'o', name: 'Old' });
+  assert.strictEqual(old.token, undefined);
+  assert.strictEqual(Room.join(room, { id: 'o', name: 'Old' }), old);
+  // tokens are never in what players see
+  const seen = JSON.stringify(Room.view(room, 'o', ['h', 'a', 'o']));
+  assert.ok(!seen.includes('secret-a'), seen);
+});
+
+test('peer-to-peer room: someone who left mid-game cannot take the bot\'s seat back', () => {
+  const room = Room.createRoom('ABCD', { id: 'h', name: 'Host' });
+  Room.join(room, { id: 'a', name: 'Ann', token: 'ta' });
+  Room.join(room, { id: 'b', name: 'Bo', token: 'tb' });
+  Room.lobbyOp(room, 'h', { op: 'start' });
+  Room.lobbyOp(room, 'a', { op: 'leave' });
+  const seat = room.seats.find((s) => s.id === 'a');
+  assert.ok(seat && seat.isBot && seat.token === undefined);
+  assert.throws(() => Room.join(room, { id: 'a', name: 'Ann', token: 'ta' }), /a bot plays your seat/);
+});
+
+// "Your games": a room in a few words, made from one player's view only.
+test('summary: lobby, playing, whose move, and the end, from each player\'s own view', () => {
+  const room = Room.createRoom('ABCD', { id: 'h', name: 'Host' });
+  Room.join(room, { id: 'a', name: 'Ann', token: 'ta' });
+  const sum = (id: string) => Room.summary(Room.view(room, id, []));
+  assert.deepStrictEqual(sum('h'), { state: 'lobby', round: 0, players: [{ name: 'Host', isBot: false }, { name: 'Ann', isBot: false }], yourMove: false, host: true, won: null });
+  assert.strictEqual(sum('a').host, false);
+  Room.lobbyOp(room, 'h', { op: 'addBot' });
+  Room.lobbyOp(room, 'h', { op: 'start' });
+  assert.deepStrictEqual([sum('h').state, sum('h').round, sum('h').yourMove, sum('a').yourMove], ['playing', 1, true, true]);
+  Room.act(room, 'h', { type: 'bid', amount: 3 });
+  assert.deepStrictEqual([sum('h').yourMove, sum('a').yourMove], [false, true], 'a bid is in: no longer your move');
+  // play it out with bots in every seat
+  const game = gameOf(room);
+  for (const p of game.players) p.isBot = true;
+  room.seats.forEach((s) => { s.isBot = true; });
+  for (let guard = 0; game.phase !== 'over' && guard < 5000; guard++) {
+    const id = Room.nextBot(room);
+    assert.ok(id);
+    Room.botMove(room, id);
+  }
+  const winners = game.result ? game.result.winners : [];
+  for (const id of ['h', 'a']) {
+    const s = sum(id);
+    assert.deepStrictEqual([s.state, s.yourMove, s.won], ['over', false, winners.includes(id)]);
+    assert.strictEqual(s.round, game.round);
+  }
+});
