@@ -43,7 +43,7 @@ function lobbyOp(room, actorId, body) {
       if (room.seats.length >= 5) throw new RoomError('The room is full.');
       const used = new Set(room.seats.map((s) => s.name));
       const name = BOT_NAMES.find((b) => !used.has(`${b} (bot)`)) || 'Bot';
-      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true, bot: bots.names.includes(body.bot) ? body.bot : 'default' });
+      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true, bot: bots.known(body.bot) });
       return;
     }
     case 'kick':
@@ -74,7 +74,7 @@ function lobbyOp(room, actorId, body) {
       if (room.game && room.game.phase !== 'over') {
         // Mid-game a bot takes the seat, so the others can finish.
         const name = seat.name.endsWith(' (bot)') ? seat.name : `${seat.name} (bot)`;
-        Object.assign(seat, { name, isBot: true, bot: 'default' });
+        Object.assign(seat, { name, isBot: true, bot: bots.DEFAULT });
         const p = room.game.players.find((x) => x.id === actorId);
         if (p) Object.assign(p, { name, isBot: true });
       } else {
@@ -122,7 +122,7 @@ function view(room, playerId, onlineIds) {
     hostId: room.hostId,
     chart: room.chart,
     charts: C.VALUE_CHARTS,
-    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, bot: s.isBot ? (s.bot || 'default') : null, online: s.isBot || online.has(s.id) })),
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, bot: s.isBot ? bots.known(s.bot) : null, online: s.isBot || online.has(s.id) })),
     me: playerId,
     game: room.game ? engine.viewFor(room.game, playerId) : null,
   };

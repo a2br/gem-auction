@@ -14,7 +14,7 @@ function runWithBots(s, seed, kinds = null) {
   let guard = 0;
   while (s.phase !== 'over') {
     const pid = E.waitingOn(s)[0];
-    E.applyAction(s, pid, bots.decideFor(s, pid, kinds ? kinds[pid] : 'default', rng));
+    E.applyAction(s, pid, bots.decideFor(s, pid, kinds ? kinds[pid] : bots.DEFAULT, rng));
     if (++guard > 5000) throw new Error('game did not end');
   }
 }
@@ -108,6 +108,9 @@ test('first-auction tie goes to rock-paper-scissors; later ties go clockwise', (
   E.applyAction(s, 'p3', { type: 'bid', amount: 2 });
   assert.strictEqual(s.phase, 'rps');
   assert.throws(() => E.applyAction(s, 'p3', { type: 'rps', choice: 'rock' }), E.RuleError);
+  for (const bogus of ['constructor', 'toString', '__proto__', 'lizard']) {
+    assert.throws(() => E.applyAction(s, 'p0', { type: 'rps', choice: bogus }), E.RuleError);
+  }
   // all three shapes -> replay
   E.applyAction(s, 'p0', { type: 'rps', choice: 'rock' });
   E.applyAction(s, 'p1', { type: 'rps', choice: 'paper' });
@@ -188,11 +191,11 @@ test('view hides other hands and sealed bids', () => {
   assert.ok(!('gemDeck' in v) && !('auctionDeck' in v));
 });
 
-test('the easy bot plays whole games alongside the default one', () => {
+test('every bot level plays whole games alongside the others', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const n = 3 + (seed % 3);
     const s = E.createGame(players(n), { seed, chart: 'ABCDE'[seed % 5] });
-    const kinds = Object.fromEntries(s.players.map((p, i) => [p.id, i % 2 ? 'easy' : 'default']));
+    const kinds = Object.fromEntries(s.players.map((p, i) => [p.id, bots.names[(i + seed) % bots.names.length]]));
     runWithBots(s, seed, kinds);
     const shown = Object.values(s.valueDisplay).reduce((a, b) => a + b, 0);
     const collected = s.players.reduce((a, p) => a + Object.values(p.gems).reduce((x, y) => x + y, 0), 0);
@@ -224,8 +227,10 @@ test('seats name their bot; unknown or missing names play as the default bot', (
   const r = Room.createRoom('ABCD', { id: 'h', name: 'Host' });
   Room.lobbyOp(r, 'h', { op: 'addBot', bot: 'easy' });
   Room.lobbyOp(r, 'h', { op: 'addBot', bot: 'nope' });
-  assert.deepStrictEqual(r.seats.slice(1).map((s) => s.bot), ['easy', 'default']);
-  assert.strictEqual(bots.botFor(undefined), bots.bots.default);
+  Room.lobbyOp(r, 'h', { op: 'addBot', bot: 'constructor' });
+  assert.deepStrictEqual(r.seats.slice(1).map((s) => s.bot), ['easy', bots.DEFAULT, bots.DEFAULT]);
+  assert.strictEqual(bots.botFor(undefined), bots.bots[bots.DEFAULT]);
+  assert.strictEqual(bots.botFor('default'), bots.bots[bots.DEFAULT]); // the default bot of earlier versions
   delete r.seats[2].bot; // a seat saved before bots had names
-  assert.deepStrictEqual(Room.view(r, 'h', ['h']).seats.map((s) => s.bot), [null, 'easy', 'default']);
+  assert.deepStrictEqual(Room.view(r, 'h', ['h']).seats.map((s) => s.bot), [null, 'easy', bots.DEFAULT, bots.DEFAULT]);
 });

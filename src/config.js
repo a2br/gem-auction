@@ -12,14 +12,16 @@ const SETUP_BY_PLAYER_COUNT = {
   5: { coins: 20, handGems: 3 },
 };
 
-// Value charts: index = number of that gem type in the value display (0..6),
+// Value charts: index = number of that gem type in the value display (0..5),
 // value = coins per gem. Only A[4] = 16 is given by the source; the rest is HOUSE.
+// There is no entry for 6: with all six of a colour revealed, nobody can hold
+// that colour, so its value could never score.
 const VALUE_CHARTS = {
-  A: { name: 'Steady',   values: [0, 4, 8, 12, 16, 20, 24] },
-  B: { name: 'Peak',     values: [0, 6, 12, 18, 12, 6, 0] },
-  C: { name: 'Scarcity', values: [20, 16, 12, 8, 4, 2, 0] },
-  D: { name: 'Boom',     values: [0, 2, 4, 8, 16, 24, 32] },
-  E: { name: 'Valley',   values: [16, 8, 4, 0, 4, 8, 16] },
+  A: { name: 'Steady',   values: [0, 4, 8, 12, 16, 20] },
+  B: { name: 'Peak',     values: [0, 6, 12, 18, 12, 6] },
+  C: { name: 'Scarcity', values: [20, 16, 12, 8, 4, 2] },
+  D: { name: 'Boom',     values: [0, 2, 4, 8, 16, 24] },
+  E: { name: 'Valley',   values: [16, 8, 4, 0, 4, 8] },
 };
 
 // Auction deck: 17 treasure, 4 loan, 4 invest (counts from the source).

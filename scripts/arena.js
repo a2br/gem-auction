@@ -1,17 +1,17 @@
 'use strict';
 // Seeded games between any mix of bots, with each bot's win rate.
 //
-//   node scripts/arena.js                          default vs easy vs easy, 200 games
-//   node scripts/arena.js default,default,easy 500
+//   node scripts/arena.js                          expert vs medium vs easy, 200 games
+//   node scripts/arena.js hard,medium,medium,easy 500
 //
 // Seats rotate every game so no bot keeps the same seat, and the value chart
 // cycles through A to E. The same arguments always give the same result.
 const E = require('../src/engine');
 const { names, decideFor } = require('../src/bots');
 
-const lineup = (process.argv[2] || 'default,easy,easy').split(',').map((s) => s.trim());
+const lineup = (process.argv[2] || 'expert,medium,easy').split(',').map((s) => s.trim());
 const games = Number(process.argv[3]) || 200;
-if (lineup.length < 3 || lineup.length > 5) throw new Error('Give 3 to 5 bots, e.g. default,easy,easy');
+if (lineup.length < 3 || lineup.length > 5) throw new Error('Give 3 to 5 bots, e.g. expert,medium,easy');
 for (const k of lineup) if (!names.includes(k)) throw new Error(`Unknown bot "${k}". Bots: ${names.join(', ')}`);
 
 const stats = new Map([...new Set(lineup)].map((k) => [k, { seats: 0, wins: 0, score: 0 }]));
