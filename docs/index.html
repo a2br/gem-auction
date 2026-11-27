@@ -3063,11 +3063,13 @@ function read(store       )        {
 }
 
 // A full storage (or one that throws) loses the change, never the page.
-function write(store       , seats       ) {
+// Returns whether the change was kept.
+function write(store       , seats       )          {
   try {
     if (Object.keys(seats).length) store.setItem(KEY, JSON.stringify(seats));
     else store.removeItem(KEY);
-  } catch {}
+    return true;
+  } catch { return false; }
 }
 
 const get = (store       , code        )              => read(store)[code] ?? null;
@@ -3128,7 +3130,8 @@ function randomId(n = 12)         {
  * (OLD_HOST_KEY), into the map, then removes them. A seat already in the map
  * for that room wins. A host room left behind without its seat (older pages
  * dropped the seat when an invite link to another room was opened) comes back
- * too: it is the only copy of that game. Run on load.
+ * too: it is the only copy of that game. Run on load. The old keys go only
+ * once their contents are kept: with a full storage they stay, for next time.
  */
 function migrate(store       , now        )       {
   const parse = (key        )          => { try { return JSON.parse(store.getItem(key) || 'null'); } catch { return null; } };
@@ -3136,6 +3139,7 @@ function migrate(store       , now        )       {
   const hosted = parse(OLD_HOST_KEY);
   const seats = read(store);
   let changed = false;
+  let hostRoomKept = true;
   const add = (code        , seat      ) => { if (!seats[code]) { seats[code] = seat; changed = true; } };
   const fresh = { joinedAt: now, lastSeen: now };
   if (isRecord(hosted) && isCode(hosted.code) && typeof hosted.hostId === 'string' && hosted.hostId && Array.isArray(hosted.seats)) {
@@ -3143,7 +3147,7 @@ function migrate(store       , now        )       {
     const me = hosted.seats.find((s) => isRecord(s) && s.id === hosted.hostId);
     const name = isRecord(me) && typeof me.name === 'string' ? me.name : '';
     if (!seats[code]) {
-      try { if (store.getItem(hostRoomKey(code)) === null) store.setItem(hostRoomKey(code), JSON.stringify(hosted)); } catch {}
+      try { if (store.getItem(hostRoomKey(code)) === null) store.setItem(hostRoomKey(code), JSON.stringify(hosted)); } catch { hostRoomKept = false; }
       add(code, { mode: 'host', playerId: hosted.hostId, name, ...fresh });
     }
   }
@@ -3153,8 +3157,11 @@ function migrate(store       , now        )       {
     if (old.mode === 'guest') add(old.code, { mode: 'guest', playerId: old.playerId, name, ...fresh });
     else if (old.mode === undefined && typeof old.token === 'string' && old.token) add(old.code, { token: old.token, playerId: old.playerId, name, ...fresh });
   }
-  if (changed) write(store, seats);
-  try { store.removeItem(OLD_KEY); store.removeItem(OLD_HOST_KEY); } catch {}
+  if (changed && !write(store, seats)) return;
+  try {
+    store.removeItem(OLD_KEY);
+    if (hostRoomKept) store.removeItem(OLD_HOST_KEY);
+  } catch {}
 }
 
 return { KEY, OLD_KEY, OLD_HOST_KEY, hostRoomKey, codeOfHostKey, isCode, parseSummary, read, get, put, update, remove, prune, list, randomId, migrate };

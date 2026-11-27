@@ -10,11 +10,13 @@ import type { RoomSummary } from '../src/types.ts';
 function memory(init: Record<string, string> = {}) {
   const m = new Map(Object.entries(init));
   let broken = false;
-  const store: Store & { m: Map<string, string>; break(): void } = {
+  let full = false;
+  const store: Store & { m: Map<string, string>; break(): void; fill(): void } = {
     m,
     break() { broken = true; },
+    fill() { full = true; },
     getItem: (k) => { if (broken) throw new Error('denied'); return m.get(k) ?? null; },
-    setItem: (k, v) => { if (broken) throw new Error('quota'); m.set(k, v); },
+    setItem: (k, v) => { if (broken || full) throw new Error('quota'); m.set(k, v); },
     removeItem: (k) => { if (broken) throw new Error('denied'); m.delete(k); },
   };
   return store;
@@ -151,4 +153,21 @@ test('seats: random ids are url-safe and differ', () => {
   assert.strictEqual(Seats.codeOfHostKey(Seats.hostRoomKey('ABCD')), 'ABCD');
   assert.strictEqual(Seats.codeOfHostKey(Seats.KEY), null);
   assert.strictEqual(Seats.codeOfHostKey(null), null);
+});
+
+test('seats: with a full storage the old keys stay, so the seat moves on a later load', () => {
+  const room = { code: 'JKLM', hostId: 'p-browser', chart: 'A', seats: [{ id: 'p-browser', name: 'Mia', isBot: false }], game: null };
+  const old = JSON.stringify({ code: 'ABCD', token: 'tok', playerId: 'pid' });
+  const s = memory({ [Seats.OLD_KEY]: old, [Seats.OLD_HOST_KEY]: JSON.stringify(room) });
+  s.fill();
+  Seats.migrate(s, 100);
+  assert.strictEqual(s.getItem(Seats.OLD_KEY), old, 'the old seat is not thrown away');
+  assert.ok(s.getItem(Seats.OLD_HOST_KEY), 'nor the only copy of the hosted room');
+  assert.deepStrictEqual(Seats.read(s), {});
+  // room again: the next load moves both
+  const t = memory(Object.fromEntries(s.m));
+  Seats.migrate(t, 200);
+  assert.deepStrictEqual(Object.keys(Seats.read(t)).sort(), ['ABCD', 'JKLM']);
+  assert.strictEqual(t.getItem(Seats.OLD_KEY), null);
+  assert.strictEqual(t.getItem(Seats.OLD_HOST_KEY), null);
 });

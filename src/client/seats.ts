@@ -84,11 +84,13 @@ export function read(store: Store): Seats {
 }
 
 // A full storage (or one that throws) loses the change, never the page.
-function write(store: Store, seats: Seats) {
+// Returns whether the change was kept.
+function write(store: Store, seats: Seats): boolean {
   try {
     if (Object.keys(seats).length) store.setItem(KEY, JSON.stringify(seats));
     else store.removeItem(KEY);
-  } catch {}
+    return true;
+  } catch { return false; }
 }
 
 export const get = (store: Store, code: string): Seat | null => read(store)[code] ?? null;
@@ -149,7 +151,8 @@ export function randomId(n = 12): string {
  * (OLD_HOST_KEY), into the map, then removes them. A seat already in the map
  * for that room wins. A host room left behind without its seat (older pages
  * dropped the seat when an invite link to another room was opened) comes back
- * too: it is the only copy of that game. Run on load.
+ * too: it is the only copy of that game. Run on load. The old keys go only
+ * once their contents are kept: with a full storage they stay, for next time.
  */
 export function migrate(store: Store, now: number): void {
   const parse = (key: string): unknown => { try { return JSON.parse(store.getItem(key) || 'null'); } catch { return null; } };
@@ -157,6 +160,7 @@ export function migrate(store: Store, now: number): void {
   const hosted = parse(OLD_HOST_KEY);
   const seats = read(store);
   let changed = false;
+  let hostRoomKept = true;
   const add = (code: string, seat: Seat) => { if (!seats[code]) { seats[code] = seat; changed = true; } };
   const fresh = { joinedAt: now, lastSeen: now };
   if (isRecord(hosted) && isCode(hosted.code) && typeof hosted.hostId === 'string' && hosted.hostId && Array.isArray(hosted.seats)) {
@@ -164,7 +168,7 @@ export function migrate(store: Store, now: number): void {
     const me = hosted.seats.find((s) => isRecord(s) && s.id === hosted.hostId);
     const name = isRecord(me) && typeof me.name === 'string' ? me.name : '';
     if (!seats[code]) {
-      try { if (store.getItem(hostRoomKey(code)) === null) store.setItem(hostRoomKey(code), JSON.stringify(hosted)); } catch {}
+      try { if (store.getItem(hostRoomKey(code)) === null) store.setItem(hostRoomKey(code), JSON.stringify(hosted)); } catch { hostRoomKept = false; }
       add(code, { mode: 'host', playerId: hosted.hostId, name, ...fresh });
     }
   }
@@ -174,6 +178,9 @@ export function migrate(store: Store, now: number): void {
     if (old.mode === 'guest') add(old.code, { mode: 'guest', playerId: old.playerId, name, ...fresh });
     else if (old.mode === undefined && typeof old.token === 'string' && old.token) add(old.code, { token: old.token, playerId: old.playerId, name, ...fresh });
   }
-  if (changed) write(store, seats);
-  try { store.removeItem(OLD_KEY); store.removeItem(OLD_HOST_KEY); } catch {}
+  if (changed && !write(store, seats)) return;
+  try {
+    store.removeItem(OLD_KEY);
+    if (hostRoomKept) store.removeItem(OLD_HOST_KEY);
+  } catch {}
 }
