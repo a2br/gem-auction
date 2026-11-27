@@ -77,6 +77,19 @@ input, select {
 }
 input::placeholder { color: #66748a; }
 input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+/* Selects are drawn here, not by the platform, so they match the inputs in
+   every browser (Safari ignores most styling on its native popup button). A
+   select has no pseudo-elements, so the chevron is a background image. */
+select {
+  -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 36px;
+  background: var(--ink-1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23b3bfd0' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 13px center / 12px 8px;
+  transition: border-color .15s, background-color .15s;
+}
+select:hover:not(:disabled):not(:focus) { border-color: #4a5f7d; background-color: var(--ink-2); }
+select:disabled { opacity: .45; cursor: default; }
+/* the open list, where the platform draws it with these colours (Windows, Linux, Firefox) */
+select option { color: var(--text); background-color: var(--ink-2); }
+@media (forced-colors: active) { select { appearance: auto; background-image: none; } }
 .tag { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,.08); color: var(--text-2); margin-left: 6px; vertical-align: 2px; }
 .tag.gold { background: var(--gold-soft); color: var(--gold-2); }
 .tag.you { background: rgba(76,201,143,.15); color: var(--good); }
