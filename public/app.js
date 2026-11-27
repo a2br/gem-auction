@@ -847,7 +847,7 @@
         'Scoring',
         'When the last gem is won, hands are revealed. Coins + gem values + missions + investments − loans. Most wins.'],
     ];
-    return `<ol class="howsteps">${steps.map(([ill, title, text], i) => `<li class="howstep"><span class="step-no">${i + 1}</span>${ill}<h3>${title}</h3><p>${text}</p></li>`).join('')}</ol>`;
+    return `<ol class="howsteps">${steps.map(([ill, title, text], i) => `<li class="howstep">${ill}<h3><span class="step-no">${i + 1}</span>${title}</h3><p>${text}</p></li>`).join('')}</ol>`;
   }
 
   function rulesModal() {

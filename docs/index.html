@@ -256,11 +256,15 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .how-foot { display: flex; justify-content: center; }
 .howsteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .howstep { position: relative; background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: grid; gap: 8px; align-content: start; }
-.howstep h3 { font-size: 15px; }
+.howstep h3 { font-size: 15px; display: flex; align-items: center; gap: 8px; }
 .howstep p { font-size: 13.5px; color: var(--text-2); }
-.step-no { position: absolute; top: 12px; left: 12px; width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: var(--gold-ink); font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+/* the step number sits before the title, clear of the illustration's corners */
+.step-no { width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: var(--gold-ink); font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .ill { height: 86px; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px; }
 .ill-lots .pcard:nth-child(1) { transform: rotate(-8deg) translateY(4px); } .ill-lots .pcard:nth-child(3) { transform: rotate(8deg) translateY(4px); }
+/* the three auction cards: big enough for their names (TREASURE is the longest) */
+.ill-lots .pcard.lot { --w: 58px; padding-inline: 3px; }
+.ill-lots .pcard.lot .kind { letter-spacing: .04em; }
 .ill-arrow { color: var(--gold); display: inline-flex; }
 .ill .vcells.mini { display: flex; gap: 3px; padding-bottom: 14px; }
 .ill-bids .token { width: 34px; height: 34px; font-size: 15px; }
@@ -644,9 +648,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .hero-gems .pcard { --w: 46px; }
   .card { padding: 18px 16px; }
   .howsteps, .rules-card .howsteps, .rules-more { grid-template-columns: 1fr; }
-  .howstep { grid-template-columns: 96px 1fr; column-gap: 12px; padding: 14px 14px 14px 12px; }
-  .howstep .ill { grid-row: span 2; height: auto; transform: scale(.8); margin: 0; }
-  .howstep h3 { align-self: end; }
+  .howstep { padding: 14px; gap: 6px; }
   .chart-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
   .chart-opt { padding: 8px 6px 6px; }
   .chart-name { font-size: 12px; }
@@ -3485,7 +3487,7 @@ window.GemConfig = load("config"); window.GemEngine = load("engine"); window.Gem
         'Scoring',
         'When the last gem is won, hands are revealed. Coins + gem values + missions + investments − loans. Most wins.'],
     ];
-    return `<ol class="howsteps">${steps.map(([ill, title, text], i) => `<li class="howstep"><span class="step-no">${i + 1}</span>${ill}<h3>${title}</h3><p>${text}</p></li>`).join('')}</ol>`;
+    return `<ol class="howsteps">${steps.map(([ill, title, text], i) => `<li class="howstep">${ill}<h3><span class="step-no">${i + 1}</span>${title}</h3><p>${text}</p></li>`).join('')}</ol>`;
   }
 
   function rulesModal() {
