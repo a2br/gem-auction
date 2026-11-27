@@ -1,11 +1,10 @@
 'use strict';
 // Gene-driven computer player. Every decision is a small formula over what its
-// own seat can see (via viewFor), and a genome (the numbers listed in GENES)
-// sets the weights. Genomes are evolved by self-play (selfplay/train.js); the
-// difficulty levels in levels.js are genomes picked from that training.
+// own seat can see (its viewFor() view), and a genome (the numbers listed in
+// GENES) sets the weights. Genomes are evolved by self-play (selfplay/train.js);
+// the difficulty levels in levels.js are genomes picked from that training.
 
-const C = require('./config');
-const { viewFor } = require('./engine');
+const C = require('../config');
 
 // [name, low, high, meaning]. Random genomes are drawn from [low, high] and
 // mutations stay inside it.
@@ -157,9 +156,9 @@ function normalize(genes) {
   return P;
 }
 
-/** The move for playerId, or null if it has nothing to do. P: a normalized genome. */
-function decide(state, playerId, rng, P) {
-  const v = viewFor(state, playerId);
+/** The next move for the seat a view belongs to, or null. P: a normalized genome. */
+function decide(v, rng, P) {
+  const playerId = v.me;
   const me = v.players.find((p) => p.id === playerId);
   const opps = v.players.filter((p) => p.id !== playerId);
   const n = v.players.length;

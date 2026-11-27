@@ -8,7 +8,8 @@ No dependencies: Node ≥ 18 only.
 **Hosted version (`docs/index.html`, no server):** open the page on each device.
 - *Play online*: one person creates a room and shares the 4-letter code or link; the others join. The creator's browser hosts the game (keep that tab open); data goes directly between browsers (WebRTC). The free public PeerJS broker is only used so the browsers can find each other.
 - *Play on this device*: pass-and-play on one screen, with a "pass the device to …" screen before every secret move.
-- Bots can fill empty seats in both modes, at four levels: Easy, Medium (the default), Hard and Expert. In a room the host picks each bot's level in the lobby; on one device one level applies to all bots.
+- Bots can fill empty seats in both modes, at four levels: Easy, Medium (the default), Hard and Expert. In a room the host picks the level next to **Add a bot**; on one device one level applies to all bots.
+- In an online game, **Leave** (click twice) hands your seat to a bot so the others can finish. Invite links open a short join screen.
 
 **Node server version:** `npm start` (http://localhost:3000) runs server-hosted rooms instead.
 
@@ -16,6 +17,7 @@ No dependencies: Node ≥ 18 only.
 npm test           # rules engine, bot and replay tests, incl. 380 simulated bot games
 npm run build      # rebuild docs/index.html (single self-contained file)
 node scripts/eval-bot.js expert   # how often simple strategies beat bots of a level
+node scripts/arena.js expert,medium,easy   # seeded games between any mix of levels
 node selfplay/train.js --seed 1   # evolve bots by self-play (see selfplay/README.md)
 ```
 
@@ -29,7 +31,7 @@ When a game ends, the results show everyone's starting hands (which decided the 
 ## Layout
 - `src/engine.js` – pure rules engine; comments cite the rule IDs (AUC-2a, BID-5, …). The server never trusts the client: every move is checked here.
 - `src/config.js` – card data. **Edit this to match the printed cards.**
-- `src/bot.js` – computer player that sees only what its seat could see, at the difficulty level stored on its seat. Its decisions are a formula (`src/policy.js`: exact expected gem values, budget pacing, bidding just above the predicted best rival) whose 22 weights were evolved by self-play; each level in `src/levels.js` is a genome from a different stage of that training.
+- `src/bots/` – computer players. A bot only gets `viewFor()` of its seat, so it sees what that seat could see; room seats name their bot (`bot: 'hard'`), and unknown names play Medium. The bots are the four levels in `levels.js`: genomes for one decision formula (`policy.js`: exact expected gem values, budget pacing, bidding just above the predicted best rival) whose 22 weights were evolved by self-play. `index.js` is the registry.
 - `selfplay/` – the genetic algorithm, rating tournament, level picker and plots that produced the levels; results and charts in `selfplay/README.md` and `selfplay/results/report.html`.
 - `src/room.js` – lobby/room logic run by the hosting browser in peer-to-peer games.
 - `server.js` – HTTP + Server-Sent Events. Rooms are held in memory and saved to `DATA_DIR`, so restarts and deploys don't end games.

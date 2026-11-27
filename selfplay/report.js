@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const { loadRuns } = require('./lib');
-const { GENES } = require('../src/policy');
+const { GENES } = require('../src/bots/policy');
 const { esc } = require('./svg');
 
 const R = path.join(__dirname, 'results');
@@ -160,7 +160,7 @@ ${exploit.map((e) => `<tr><td>${esc(e.name === 'classic' ? 'old bot' : e.name[0]
 <h2>Reproduce</h2>
 <pre>for s in 1 2 3; do node selfplay/train.js --seed $s --gens 400; done   # about 1.5 min each
 node selfplay/rate.js        # 200,000-game rating tournament
-node selfplay/tiers.js       # picks the levels, writes src/levels.js
+node selfplay/tiers.js       # picks the levels, writes src/bots/levels.js
 node selfplay/plot.js        # SVG plots in selfplay/results
 node scripts/eval-bot.js expert > selfplay/results/exploiters-expert.txt
 node selfplay/report.js      # this page</pre>

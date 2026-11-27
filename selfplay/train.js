@@ -1,5 +1,5 @@
 'use strict';
-// Evolves bot genomes (see GENES in src/policy.js) with a genetic algorithm, by
+// Evolves bot genomes (see GENES in src/bots/policy.js) with a genetic algorithm, by
 // self-play only: genomes are scored on games against each other and against a
 // hall of fame of earlier champions. The old hand-tuned bot never plays in
 // training; each generation's champion is measured against it afterwards, only
@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { Pool } = require('./pool');
 const { pairwise, winShare } = require('./agents');
-const { GENES } = require('../src/policy');
+const { GENES } = require('../src/bots/policy');
 const { makeRng } = require('../src/engine');
 
 const arg = (name, def) => {

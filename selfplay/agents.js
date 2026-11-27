@@ -4,7 +4,7 @@
 // (the old hand-tuned bot) or one of the simple baselines below.
 
 const E = require('../src/engine');
-const policy = require('../src/policy');
+const policy = require('../src/bots/policy');
 const classic = require('./classic');
 
 const CLASSIC = { ...classic.DEFAULTS, samples: 100 };
@@ -33,7 +33,7 @@ const BASELINES = {
 function makeAgent(spec) {
   if (spec.kind === 'genes') {
     const P = policy.normalize(spec.genes);
-    return (s, id, rng) => policy.decide(s, id, rng, P);
+    return (s, id, rng) => policy.decide(E.viewFor(s, id), rng, P);
   }
   if (spec.kind === 'classic') return (s, id, rng) => classic.decide(s, id, rng, CLASSIC);
   const bid = BASELINES[spec.kind];

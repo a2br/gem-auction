@@ -4,7 +4,7 @@ The computer players are evolved by a genetic algorithm that only plays against 
 
 ## The bot
 
-`src/policy.js` is a fixed decision formula with 22 numbers in it, the genome (`GENES`, each with a range and a one-line meaning). For a treasure lot the bot:
+`src/bots/policy.js` is a fixed decision formula with 22 numbers in it, the genome (`GENES`, each with a range and a one-line meaning). For a treasure lot the bot:
 
 1. works out what the gems will be worth at the end. Every hand gem ends up in the value display, so the number of each colour hidden in other hands is hypergeometric, and the expected value per colour is computed exactly (no sampling);
 2. adds mission points (with partial credit for half-finished missions) and, optionally, what the lot would give the rival who wants it most;
@@ -24,7 +24,7 @@ Investments, loans and the gem to reveal have their own genes. The bot only read
 
 `rate.js` puts champions from 26 generations of each run, three untrained genomes per run, the old bot and four simple baselines into a 200,000-game tournament at random tables. A Bradley-Terry model fitted on every pair's finishing order gives ratings, with the old bot fixed at 1500 (100 points ≈ 64% odds of finishing ahead).
 
-`tiers.js` picks the levels: Expert is the best-rated genome, and each easier level is the genome rated closest to 100 points below the one above it. It then checks them head to head and against the old bot, records how each level bids, and writes `src/levels.js`, which `src/bot.js` reads.
+`tiers.js` picks the levels: Expert is the best-rated genome, and each easier level is the genome rated closest to 100 points below the one above it. It then checks them head to head and against the old bot, records how each level bids, and writes `src/bots/levels.js`, which the bot registry (`src/bots/index.js`) reads.
 
 ## Results (3 runs × 400 generations)
 

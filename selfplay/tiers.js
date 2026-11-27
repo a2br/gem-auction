@@ -1,8 +1,8 @@
 'use strict';
 // Picks the difficulty levels from the rated snapshots (ratings.json), checks
-// them against each other and the old bot, and writes src/levels.js.
+// them against each other and the old bot, and writes src/bots/levels.js.
 //
-//   node selfplay/tiers.js   -> src/levels.js, selfplay/results/tiers.json
+//   node selfplay/tiers.js   -> src/bots/levels.js, selfplay/results/tiers.json
 //
 // Expert is the best-rated genome. Each easier level is the genome (a
 // generation's champion, or an untrained random one) rated closest to STEP
@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const E = require('../src/engine');
-const policy = require('../src/policy');
+const policy = require('../src/bots/policy');
 const { Pool } = require('./pool');
 const { winShare } = require('./agents');
 
@@ -84,7 +84,7 @@ async function main() {
     while (s.phase !== 'over') {
       const id = E.waitingOn(s)[0];
       const tier = +id.slice(1);
-      const a = policy.decide(s, id, brng, P[tier]);
+      const a = policy.decide(E.viewFor(s, id), brng, P[tier]);
       if (a.type === 'bid' && s.lot.kind === 'treasure') {
         const v = E.viewFor(s, id);
         const me = v.players.find((p) => p.id === id);
@@ -138,7 +138,7 @@ module.exports = ${JSON.stringify(Object.fromEntries(out.tiers.map((t) => [t.key
     name: t.name, rating: Math.round(t.elo), from: `${t.run}, generation ${t.gen}`, genes: genes(t.genes),
   }])), null, 2).replace(/"(\w+)":/g, '$1:').replace(/"/g, '\'')};
 `;
-  fs.writeFileSync(path.join(__dirname, '..', 'src', 'levels.js'), src);
+  fs.writeFileSync(path.join(__dirname, '..', 'src', 'bots', 'levels.js'), src);
   for (const t of out.tiers) console.log(t.name.padEnd(7), Math.round(t.elo), t.label, 'vs old bot', JSON.stringify(t.vsOld), JSON.stringify(style[t.name]));
   console.log('head to head (row alone vs 3x column):');
   console.log('        ' + colNames.map((c) => c.padStart(8)).join(''));

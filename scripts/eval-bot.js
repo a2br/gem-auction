@@ -5,14 +5,16 @@
 //   node scripts/eval-bot.js [level]        GAMES=200 by default
 //
 // Printed: the exploiter's wins / its fair share. Below 1 means the bots beat it.
+// For seeded games between any mix of levels, see scripts/arena.js.
 
 const E = require('../src/engine');
-const bot = require('../src/bot');
+const { bots, names, known } = require('../src/bots');
 const { makeAgent, playGame, winShare } = require('../selfplay/agents');
 
-const level = bot.validLevel(process.argv[2] || 'expert');
+const level = known(process.argv[2] || 'expert');
 const GAMES = +process.env.GAMES || 200;
-const botAgent = makeAgent({ kind: 'genes', genes: bot.LEVELS[level].genes });
+const asAgent = (name) => (s, id, rng) => bots[name].decide(E.viewFor(s, id), rng);
+const botAgent = asAgent(level);
 
 // Fixed bids, as in the old tuning script, with the bots' own reveal choices.
 const fixedBid = (bidFn) => (s, id, rng) => {
@@ -25,9 +27,9 @@ const X = {};
 for (const k of [1, 2, 3, 4, 5, 6, 8, 10]) X[`fixed ${k}`] = fixedBid(() => k);
 X['treasure 6'] = fixedBid((v) => (v.lot.kind === 'treasure' ? 6 * v.lot.effectiveGems : 0));
 for (const kind of ['passive', 'random', 'greedy', 'classic']) X[kind] = makeAgent({ kind });
-for (const k of bot.LEVEL_KEYS) if (k !== level) X[bot.LEVELS[k].name.toLowerCase()] = makeAgent({ kind: 'genes', genes: bot.LEVELS[k].genes });
+for (const k of names) if (k !== level) X[bots[k].label.toLowerCase()] = asAgent(k);
 
-console.log(`one exploiter vs ${bot.LEVELS[level].name} bots; wins / fair share (<1: the bots beat it)`);
+console.log(`one exploiter vs ${bots[level].label} bots; wins / fair share (<1: the bots beat it)`);
 console.log('exploiter      3p    4p    5p');
 let worst = 0;
 for (const [name, agent] of Object.entries(X)) {

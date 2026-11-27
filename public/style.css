@@ -204,8 +204,6 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .field-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .field-row { display: flex; align-items: center; gap: 10px; }
 .field-row select { width: auto; min-width: 72px; }
-.field-row[hidden] { display: none; }
-.seat-row .level-pick { width: auto; min-width: 0; padding: 4px 8px; font-size: 13px; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 13px; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .join-row { display: flex; gap: 8px; }
@@ -905,4 +903,69 @@ main { min-height: calc(100vh - var(--topbar-h)); }
   .rp-nav button { min-width: 0; padding: 9px 14px; }
   .rp-keys { display: none; }
   .rp-pos { font-size: 14px; }
+}
+
+/* invite link */
+.invite-page { min-height: calc(100vh - var(--topbar-h)); display: grid; place-content: center; justify-items: center; gap: 18px; padding: 32px 16px; }
+.invite-card { width: min(400px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; padding: 28px 24px; }
+.invite-card h1 { font: 700 30px/1.15 var(--serif); }
+.invite-card .hero-gems { margin-bottom: 4px; }
+.invite-form { width: 100%; display: grid; gap: 12px; text-align: left; }
+.invite-form .hint { text-align: center; }
+
+/* leave: show the confirm text even where the top bar shows icons only */
+.tools .armed { border-color: var(--bad); color: var(--bad); }
+.tools .armed .lbl { display: inline !important; }
+
+/* =================== shorter desktop windows =================== */
+/* Your area stays in view at the bottom of the window, as on phones. */
+@media (min-width: 721px) {
+  .dock { position: sticky; bottom: 0; z-index: 12; }
+}
+/* Laptops: tighten spacing so the whole table fits without scrolling. */
+@media (min-width: 721px) and (max-height: 860px) {
+  .table { gap: 10px; padding: 10px 14px; }
+  .seat-zone { padding: 8px 10px; gap: 4px; }
+  .seat-status { min-height: 24px; }
+  .seat-coll { min-height: 26px; }
+  .zone { padding: 10px 12px; }
+  .zone-head { margin-bottom: 6px; }
+  .vrows { gap: 2px; }
+  .vrow { padding: 2px 0 12px; }
+  .pcard.mission { min-height: 80px; }
+  .dock { padding: 10px 14px; gap: 14px; }
+  .dock-me > div { padding: 8px 10px; }
+  .dock-me .zone-head { margin-bottom: 4px; }
+  .fan { min-height: 76px; }
+  .prompt { padding: 10px 14px; gap: 8px; }
+}
+@media (min-width: 721px) and (max-height: 720px) {
+  .vslot, .vzero, .pcard.vslot { height: 26px; }
+  .vslot, .pcard.vslot { width: 22px; --w: 22px; }
+  .pcard.vslot .gem { width: 14px; height: 14px; }
+  .vgem > .gem { width: 20px; height: 20px; }
+  .vval b { font-size: 20px; }
+  .vrow { padding: 1px 0 11px; }
+  .pcard.mission { min-height: 68px; padding: 6px 4px; }
+  .dock .pcard.md { --w: 48px; }
+  .fan { min-height: 66px; }
+  .prompt-title { font-size: 17px; }
+}
+
+/* Shorter desktop windows with the value chart: the chart under the tracks
+   repeats each step's value in the same column, so the numbers under the
+   steps go and the chart is flatter, which keeps the table in the window. */
+@media (min-width: 721px) and (max-height: 860px) {
+  .vrow:not(.vplot) { padding-bottom: 3px; }
+  .vrow:not(.vplot) .vslot::after, .vrow:not(.vplot) .vzero::after { display: none; }
+  .vrow.vplot { --bar-max: 26px; padding-top: 4px; }
+}
+/* Laptops this short use narrower steps: the chart's columns (and the 0 column)
+   follow them so each value stays under its step. */
+@media (min-width: 721px) and (max-height: 720px) {
+  .vzero, .vp-col { width: 22px; }
+  .vslot, .vzero, .pcard.vslot { height: 22px; }
+  .vrow.vplot { --bar-max: 18px; padding-top: 2px; margin-top: 0; }
+  .vp-col { height: calc(var(--bar-max) + 58px); }
+  .vp-mark .gem { width: 9px; height: 9px; }
 }

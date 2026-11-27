@@ -5,12 +5,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 const E = require('../src/engine');
 const C = require('../src/config');
-const bot = require('../src/bot');
+const bots = require('../src/bots');
 const Room = require('../src/room');
 
-const seats = (n) => Array.from({ length: n }, (_, i) => ({
-  id: `p${i}`, name: `P${i}`, isBot: true, ...(i % 2 ? { botLevel: bot.LEVEL_KEYS[i % bot.LEVEL_KEYS.length] } : {}),
-}));
+const seats = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: true }));
+// Mix the levels around the table.
+const levelOf = (pid) => bots.names[Number(pid.slice(1)) % bots.names.length];
 
 // A full bot game; onStep(state) is called after every move.
 function botGame(n, chart, seed, onStep = () => {}) {
@@ -19,7 +19,7 @@ function botGame(n, chart, seed, onStep = () => {}) {
   let guard = 0;
   while (s.phase !== 'over') {
     const pid = E.waitingOn(s)[0];
-    E.applyAction(s, pid, bot.decide(s, pid, rng));
+    E.applyAction(s, pid, bots.decideFor(s, pid, levelOf(pid), rng));
     onStep(s);
     if (++guard > 5000) throw new Error('game did not end');
   }
@@ -99,12 +99,34 @@ test('peer-to-peer rooms pass the record on only at the end', () => {
   while (room.game.phase !== 'over') {
     assert.strictEqual(Room.view(room, 'h', ['h']).game.record, null);
     const id = E.waitingOn(room.game)[0];
-    if (id === 'h') Room.act(room, 'h', bot.decide(room.game, 'h', E.makeRng(room.game.version + 1)));
+    if (id === 'h') Room.act(room, 'h', bots.decideFor(room.game, 'h', bots.DEFAULT, E.makeRng(room.game.version + 1)));
     else Room.botMove(room, id);
   }
   const rec = Room.view(room, 'h', ['h']).game.record;
   assert.ok(rec && rec.actions.length > 0);
   assert.deepStrictEqual(E.replay(JSON.parse(JSON.stringify(rec))), room.game);
+});
+
+test('after a player leaves mid-game, the rebuilt game has the same outcome', () => {
+  // Leaving renames the seat "… (bot)" in the live game; the record keeps the
+  // seats as dealt, so only that name differs. (The client compares outcomes
+  // without names for this reason.)
+  const room = Room.createRoom('LEAV', { id: 'h', name: 'Host' });
+  Room.join(room, { id: 'g', name: 'Guest' });
+  Room.lobbyOp(room, 'h', { op: 'addBot', bot: 'hard' });
+  Room.lobbyOp(room, 'h', { op: 'start' });
+  const human = (id) => bots.decideFor(room.game, id, bots.DEFAULT, E.makeRng(room.game.version + 7));
+  while (room.game.phase !== 'over') {
+    if (room.game.round === 4 && !room.seats.find((s) => s.id === 'g').isBot) Room.lobbyOp(room, 'g', { op: 'leave' });
+    const id = E.waitingOn(room.game)[0];
+    if (room.seats.find((s) => s.id === id).isBot) Room.botMove(room, id);
+    else Room.act(room, id, human(id));
+  }
+  assert.strictEqual(room.seats.find((s) => s.id === 'g').bot, bots.DEFAULT);
+  const rebuilt = E.replay(Room.view(room, 'h', ['h']).game.record).result;
+  const strip = (res) => ({ ...res, scores: res.scores.map(({ name, ...rest }) => rest) });
+  assert.deepStrictEqual(strip(rebuilt), strip(room.game.result));
+  assert.notDeepStrictEqual(rebuilt.scores.map((x) => x.name), room.game.result.scores.map((x) => x.name));
 });
 
 test('only the applied move is recorded, normalised, and refused moves are not', () => {
@@ -124,7 +146,7 @@ test('games saved before records existed keep working and simply have none', () 
   delete old.record;
   const loaded = JSON.parse(JSON.stringify(old));
   const rng = E.makeRng(1);
-  while (loaded.phase !== 'over') { const pid = E.waitingOn(loaded)[0]; E.applyAction(loaded, pid, bot.decide(loaded, pid, rng)); }
+  while (loaded.phase !== 'over') { const pid = E.waitingOn(loaded)[0]; E.applyAction(loaded, pid, bots.decideFor(loaded, pid, bots.DEFAULT, rng)); }
   assert.strictEqual(E.viewFor(loaded, null).record, null);
 });
 

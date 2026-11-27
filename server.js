@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const engine = require('./src/engine');
-const bot = require('./src/bot');
+const bots = require('./src/bots');
 const C = require('./src/config');
 const { engineBundle } = require('./scripts/bundle');
 const ENGINE_BUNDLE = engineBundle();
@@ -97,7 +97,7 @@ function roomView(room, playerId) {
     hostId: room.hostId,
     chart: room.chart,
     charts: C.VALUE_CHARTS,
-    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, level: s.isBot ? bot.validLevel(s.level) : null, online: s.isBot || online.has(s.id) })),
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, bot: s.isBot ? bots.known(s.bot) : null, online: s.isBot || online.has(s.id) })),
     me: playerId,
     build: BUILD,
     game: room.game ? engine.viewFor(room.game, playerId) : null,
@@ -120,7 +120,8 @@ function scheduleBots(room) {
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
     if (!room.game || room.game.phase === 'over') return;
-    const act = bot.decide(room.game, botId);
+    const seat = room.seats.find((s) => s.id === botId);
+    const act = bots.decideFor(room.game, botId, seat && seat.bot);
     if (act) {
       try { engine.applyAction(room.game, botId, act); } catch (e) { console.error('bot error', e.message); return; }
     }
@@ -186,6 +187,12 @@ async function api(req, res, parts) {
   if (parts[0] !== 'room' || !parts[1]) throw new HttpError(404, 'Not found');
   const room = getRoom(parts[1]);
 
+  // What an invite link shows before joining (anyone with the code may see it).
+  if (req.method === 'GET' && parts[2] === 'info') {
+    const host = room.seats.find((s) => s.id === room.hostId);
+    return send(res, 200, { code: room.code, host: host ? host.name : null, players: room.seats.length, started: !!room.game, full: room.seats.length >= 5 });
+  }
+
   if (req.method === 'GET' && parts[2] === 'check') {
     seatByToken(room, url.searchParams.get('token'));
     return send(res, 200, { ok: true });
@@ -216,14 +223,7 @@ async function api(req, res, parts) {
         if (room.seats.length >= 5) throw new HttpError(409, 'The room is full.');
         const used = new Set(room.seats.map((s) => s.name));
         const name = BOT_NAMES.find((b) => !used.has(`${b} (bot)`)) || 'Bot';
-        room.seats.push({ id: id(), name: `${name} (bot)`, isBot: true, level: bot.validLevel(body.level) });
-        break;
-      }
-      case 'botLevel': {
-        if (!isHost) throw new HttpError(403, 'Only the host can change a bot.');
-        const b = room.seats.find((s) => s.id === body.playerId && s.isBot);
-        if (!b) throw new HttpError(400, 'No such bot.');
-        b.level = bot.validLevel(body.level);
+        room.seats.push({ id: id(), name: `${name} (bot)`, isBot: true, bot: bots.known(body.bot) });
         break;
       }
       case 'kick': {
@@ -250,12 +250,21 @@ async function api(req, res, parts) {
       case 'start': {
         if (!isHost) throw new HttpError(403, 'Only the host can start.');
         if (room.seats.length < 3) throw new HttpError(409, 'You need at least 3 players (add bots?).');
-        room.game = engine.createGame(room.seats.map(({ id, name, isBot, level }) => ({ id, name, isBot, botLevel: level })), { chart: room.chart });
+        room.game = engine.createGame(room.seats.map(({ id, name, isBot }) => ({ id, name, isBot })), { chart: room.chart });
         break;
       }
       case 'leave': {
-        if (room.game) throw new HttpError(409, 'You cannot leave a game in progress.');
-        room.seats = room.seats.filter((s) => s.id !== seat.id);
+        if (room.game && room.game.phase !== 'over') {
+          // Mid-game a bot takes the seat, so the others can finish.
+          const name = seat.name.endsWith(' (bot)') ? seat.name : `${seat.name} (bot)`;
+          Object.assign(seat, { name, isBot: true, bot: bots.DEFAULT });
+          delete seat.token;
+          const p = room.game.players.find((x) => x.id === seat.id);
+          if (p) Object.assign(p, { name, isBot: true });
+          for (const c of room.clients) if (c.playerId === seat.id) c.res.end();
+        } else {
+          room.seats = room.seats.filter((s) => s.id !== seat.id);
+        }
         if (!room.seats.some((s) => !s.isBot)) { rooms.delete(room.code); scheduleSave(); return send(res, 200, { ok: true }); }
         if (seat.id === room.hostId) room.hostId = room.seats.find((s) => !s.isBot).id;
         break;

@@ -258,7 +258,7 @@ details{margin:18px 0}summary{cursor:pointer;font-weight:600;min-height:44px;dis
 <h2>Reproduce</h2>
 <pre>for s in 1 2 3; do node selfplay/train.js --seed $s --gens 400; done   # about 1.5 min each
 node selfplay/rate.js        # 200,000-game rating tournament
-node selfplay/tiers.js       # picks the levels, writes src/levels.js
+node selfplay/tiers.js       # picks the levels, writes src/bots/levels.js
 node selfplay/plot.js        # SVG plots in selfplay/results
 node scripts/eval-bot.js expert > selfplay/results/exploiters-expert.txt
 node selfplay/report.js      # this page</pre>

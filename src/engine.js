@@ -31,7 +31,7 @@ function shuffle(arr, rng) {
 const emptyGemCounts = () => Object.fromEntries(C.GEM_TYPES.map((g) => [g, 0]));
 
 /**
- * players: [{ id, name, isBot, botLevel? }] in seating (clockwise) order.
+ * players: [{ id, name, isBot }] in seating (clockwise) order.
  * opts: { chart: 'A'..'E', seed }
  */
 function createGame(players, opts = {}) {
@@ -54,7 +54,6 @@ function createGame(players, opts = {}) {
     gemDeck = gemDeck.slice(setup.handGems);
     return {
       id: p.id, name: p.name, isBot: !!p.isBot,
-      ...(p.isBot && p.botLevel ? { botLevel: p.botLevel } : {}),
       coins: setup.coins,
       hand,
       gems: emptyGemCounts(),
@@ -90,7 +89,7 @@ function createGame(players, opts = {}) {
     // (see "game record" below). Secret until the game is over.
     record: {
       v: 1, seed, chart,
-      seats: ps.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, ...(p.botLevel ? { botLevel: p.botLevel } : {}) })),
+      seats: ps.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot })),
       actions: [], // [{ playerId, action }] in the order they were applied
     },
   };
@@ -383,7 +382,7 @@ function viewFor(s, playerId) {
     myBid: s.bids[playerId] ?? null,
     me: playerId,
     players: s.players.map((p) => ({
-      id: p.id, name: p.name, isBot: p.isBot, botLevel: p.botLevel || null,
+      id: p.id, name: p.name, isBot: p.isBot,
       coins: p.coins,
       locked: lockedCoins(p),
       gems: p.gems,
