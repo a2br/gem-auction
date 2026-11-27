@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'gem-test-'));
-const { server } = require('../server');
+const { server, rooms } = require('../server');
 
 let base;
 test.before(() => new Promise((resolve) => server.listen(0, () => { base = `http://localhost:${server.address().port}`; resolve(); })));
@@ -52,5 +52,23 @@ test('the host can remove a connected player from the lobby', async () => {
   assert.strictEqual(kicked.status, 200);
   const info = await fetch(`${base}/api/room/${a.code}/info`).then((r) => r.json());
   assert.strictEqual(info.players, 2);
+  streams.forEach((s) => s.abort());
+});
+
+test('the host can move players into the order they sit in; nobody else can', async () => {
+  const { a, b, streams } = await roomWithTwoPlayers();
+  const c = await post('/api/join', { code: a.code, name: 'Ivy' });
+  const order = () => rooms.get(a.code).seats.map((s) => s.id);
+  const bot = order()[2];
+  const move = (who, playerId, before) => post(`/api/room/${a.code}/lobby`, { token: who.token, op: 'moveSeat', playerId, before });
+  assert.strictEqual((await move(a, c.playerId, b.playerId)).status, 200);
+  assert.deepStrictEqual(order(), [a.playerId, c.playerId, b.playerId, bot]);
+  const notHost = await move(b, b.playerId, c.playerId);
+  assert.strictEqual(notHost.status, 403);
+  assert.match(notHost.error, /Only the host/);
+  assert.strictEqual((await move(a, 'nobody', b.playerId)).status, 409);
+  assert.deepStrictEqual(order(), [a.playerId, c.playerId, b.playerId, bot], 'refused moves change nothing');
+  // the moved seats are the same seats, so their tokens still work
+  assert.strictEqual((await fetch(`${base}/api/room/${a.code}/check?token=${c.token}`)).status, 200);
   streams.forEach((s) => s.abort());
 });

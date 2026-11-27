@@ -32,6 +32,23 @@ function join(room, who) {
   return seat;
 }
 
+/**
+ * The seats in a new order: `playerId` moved to sit just before `before`.
+ * Seats go clockwise and the rules have no first player (ties go clockwise
+ * from the last winner), so only who sits next to whom matters. The move is
+ * said that way: after it, `before` sits on `playerId`'s left. Naming a
+ * neighbour rather than a position keeps a move right when someone joins or
+ * leaves while it is on its way. Used by server.js too.
+ */
+function reseat(seats, playerId, before) {
+  const seat = seats.find((s) => s.id === playerId);
+  if (!seat || !seats.some((s) => s.id === before)) throw new RoomError('That player is no longer in the room.');
+  if (playerId === before) return seats.slice();
+  const rest = seats.filter((s) => s !== seat);
+  rest.splice(rest.findIndex((s) => s.id === before), 0, seat);
+  return rest;
+}
+
 function lobbyOp(room, actorId, body) {
   const isHost = actorId === room.hostId;
   if (!room.seats.some((s) => s.id === actorId)) throw new RoomError('You are not in this room.');
@@ -62,6 +79,10 @@ function lobbyOp(room, actorId, body) {
         const j = Math.floor(Math.random() * (i + 1));
         [room.seats[i], room.seats[j]] = [room.seats[j], room.seats[i]];
       }
+      return;
+    case 'moveSeat':
+      hostOnly();
+      room.seats = reseat(room.seats, body.playerId, body.before);
       return;
     case 'start':
       hostOnly();
@@ -128,4 +149,4 @@ function view(room, playerId, onlineIds) {
   };
 }
 
-module.exports = { RoomError, createRoom, join, lobbyOp, act, rematch, nextBot, botMove, view };
+module.exports = { RoomError, createRoom, join, reseat, lobbyOp, act, rematch, nextBot, botMove, view };

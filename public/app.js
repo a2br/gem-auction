@@ -62,6 +62,7 @@
     star: ic('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', true),
     left: ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
     play: ic('<path d="M7 4.5v15l12.5-7.5z"/>', true),
+    grip: ic('<circle cx="9" cy="6" r=".9"/><circle cx="15" cy="6" r=".9"/><circle cx="9" cy="12" r=".9"/><circle cx="15" cy="12" r=".9"/><circle cx="9" cy="18" r=".9"/><circle cx="15" cy="18" r=".9"/>', true),
   };
   // Names: bots are seated as "Ada (bot)"; show the name and a separate bot tag.
   const isBotName = (n) => / \(bot\)$/.test(n);
@@ -994,12 +995,36 @@
 
   const lobbyInfo = (code) => `<div class="game-meta"><span class="chip room-chip" title="Room code">Room ${esc(code)}</span></div>`;
 
+  // The players are listed clockwise round the table, starting with the host.
+  // Only the circle matters to the rules (there is no first player; ties go
+  // clockwise from the last winner), so starting with the host loses nothing
+  // and gives everyone the same list. Players sitting around one real table
+  // can match it: the host's row stays first and the host drags the others
+  // (or moves them with the arrow keys on their grip) into the order they sit.
+  let seatDrag = null; // a drag in progress; room updates are drawn when it ends
+  const fromHost = (v) => {
+    const h = Math.max(0, v.seats.findIndex((s) => s.id === v.hostId));
+    return v.seats.slice(h).concat(v.seats.slice(0, h));
+  };
+
   function renderLobby() {
+    if (seatDrag) return;
     document.title = `Room ${view.code} · Gem Auction`;
     const isHost = view.hostId === view.me;
     const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
-    const n = view.seats.length;
+    const ring = fromHost(view);
+    const n = ring.length;
+    const canMove = isHost && n >= 3;
     const tags = (s) => [s.isBot ? botTag(s.bot) : '', s.id === view.hostId ? '<span class="tag gold">host</span>' : '', s.id === view.me ? '<span class="tag you">you</span>' : ''].join('');
+    const grip = (s) => (s.id === view.hostId ? '<span class="grip-space"></span>'
+      : `<button class="grip" data-grip="${esc(s.id)}" aria-label="Move ${esc(displayName(s.name))}: drag, or use the up and down arrow keys" title="Drag to change the seating order">${ICON.grip}</button>`);
+    // Who sits either side of you, to check against the real table.
+    const mine = ring.findIndex((s) => s.id === view.me);
+    const left = ring[(mine + 1) % n], right = ring[(mine + n - 1) % n];
+    const sides = `<b>${esc(left.name)}</b> on your left and <b>${esc(right.name)}</b> on your right`;
+    const seatNote = n < 3 || ring.filter((s) => !s.isBot).length < 2 ? ''
+      : `<p class="muted small seat-note">Sitting around one table? ${isHost ? `Drag the players into the order you sit in. You have ${sides}.` : `You should have ${sides}. The host can change the order.`}</p>`;
+    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.grip : null;
     $app.innerHTML = `
       <div class="lobby">
         <section class="card lobby-card">
@@ -1009,16 +1034,18 @@
           </div>
           ${isHost ? '<p class="muted">Share the link or add bots. 3 to 5 players.</p>' : ''}
           <div class="section-head"><h3>Players <span class="muted">${n}/5</span></h3><span class="muted small">clockwise</span></div>
-          <ol class="seat-list">${view.seats.map((s, i) => `
-            <li class="seat-row">
+          <ol class="seat-list">${ring.map((s, i) => `
+            <li class="seat-row" data-seat="${esc(s.id)}">
               <span class="seat-no">${i + 1}</span>
               <span class="avatar ${s.isBot ? 'bot' : ''}">${s.isBot ? ICON.bot : esc(initial(s.name))}</span>
               <span class="seat-who"><b>${esc(displayName(s.name))}</b>${tags(s)}</span>
-              ${s.isBot ? '' : `<span class="presence ${s.online ? 'on' : ''}">${s.online ? 'online' : 'offline'}</span>`}
-              ${isHost && s.id !== view.hostId ? `<button class="small ghost" data-kick="${s.id}" aria-label="Remove ${esc(displayName(s.name))}">Remove</button>` : ''}
+              ${s.isBot ? '' : `<span class="presence ${s.online ? 'on' : ''}"><span class="label">${s.online ? 'online' : 'offline'}</span></span>`}
+              ${isHost && s.id !== view.hostId ? `<button class="small ghost kick" data-kick="${s.id}" aria-label="Remove ${esc(displayName(s.name))}">${ICON.close}<span class="label">Remove</span></button>` : ''}
+              ${canMove ? grip(s) : ''}
             </li>`).join('')}
             ${Array.from({ length: Math.max(0, 3 - n) }, (_, i) => `<li class="seat-row empty"><span class="seat-no">${n + i + 1}</span><span class="avatar empty"></span><span class="muted">Empty seat</span></li>`).join('')}
           </ol>
+          ${seatNote}
           ${isHost ? `<div class="row"><button id="addBot" ${n >= 5 ? 'disabled' : ''}>${ICON.bot}<span>Add a bot</span></button><select id="botKind" aria-label="Bot level" ${n >= 5 ? 'disabled' : ''}>${botOptions(Bots.known(store.getItem('gemauction.botKind')))}</select><button class="ghost" id="shuffle">Shuffle seats</button></div>` : ''}
           <div class="section-head"><h3>Value chart</h3></div>
           ${chartPicker(view.charts, view.chart, 'chart', isHost)}
@@ -1046,7 +1073,89 @@
       document.getElementById('start').onclick = () => lobby('start');
       document.querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => lobby('kick', { playerId: b.dataset.kick })));
       document.querySelectorAll('input[name=chart]').forEach((r) => (r.onchange = () => lobby('chart', { chart: r.value })));
+      if (canMove) wireSeats();
     }
+    // a redraw while moving someone with the keyboard keeps the focus on them
+    const g = focused && [...$app.querySelectorAll('[data-grip]')].find((x) => x.dataset.grip === focused);
+    if (g) g.focus();
+  }
+
+  // Drag (mouse or touch) or arrow keys on a grip move that player among the
+  // rows under the host's.
+  function wireSeats() {
+    const list = $app.querySelector('.seat-list');
+    const rows = [...list.querySelectorAll('.seat-row[data-seat]')].filter((r) => r.dataset.seat !== view.hostId);
+    const ids = rows.map((r) => r.dataset.seat);
+    // Shown at place `to` among those rows, a player sits just before the
+    // next of them, or before the host (the first row) when last.
+    const place = (from, to) => {
+      const order = ids.filter((_, k) => k !== from);
+      order.splice(to, 0, ids[from]);
+      moveSeat(ids[from], order[to + 1] || view.hostId);
+    };
+    rows.forEach((row, from) => {
+      const grip = row.querySelector('.grip');
+      grip.onkeydown = (e) => {
+        const d = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        if (from + d >= 0 && from + d < ids.length) place(from, from + d);
+      };
+      grip.onpointerdown = (e) => {
+        if (e.button !== 0 || seatDrag) return;
+        e.preventDefault();
+        grip.setPointerCapture(e.pointerId);
+        const step = rows.length > 1 ? rows[1].offsetTop - rows[0].offsetTop : 0; // one row and the gap
+        const y0 = e.clientY;
+        seatDrag = { to: from };
+        list.classList.add('sorting');
+        row.classList.add('dragging');
+        const onMove = (ev) => {
+          const dy = Math.max(-from * step, Math.min((rows.length - 1 - from) * step, ev.clientY - y0));
+          row.style.transform = `translateY(${dy}px)`;
+          const to = step ? from + Math.round(dy / step) : from;
+          if (to === seatDrag.to) return;
+          seatDrag.to = to;
+          // the rows it passed slide over by one to make room; seat numbers
+          // stay with the places (the host's row is 1)
+          rows.forEach((r, k) => {
+            const d = r === row ? to - k : k > from && k <= to ? -1 : k < from && k >= to ? 1 : 0;
+            if (r !== row) r.style.transform = d ? `translateY(${d * step}px)` : '';
+            r.querySelector('.seat-no').textContent = k + d + 2;
+          });
+        };
+        const onEnd = (ev) => {
+          for (const t of ['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) grip.removeEventListener(t, t === 'pointermove' ? onMove : onEnd);
+          const to = ev.type === 'pointerup' ? seatDrag.to : from;
+          const settle = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 120;
+          row.classList.add('settling');
+          row.style.transform = `translateY(${(to - from) * step}px)`;
+          setTimeout(() => {
+            seatDrag = null;
+            if (!row.isConnected || !view || view.game) return; // the lobby is gone
+            if (to !== from) place(from, to); else renderLobby();
+          }, settle);
+        };
+        grip.addEventListener('pointermove', onMove);
+        for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) grip.addEventListener(t, onEnd);
+      };
+    });
+  }
+
+  // Shows the move at once, then asks the room for it. In a room on the
+  // server a refused move is taken back (the host's browser runs its own room,
+  // so there the room's answer is drawn straight away).
+  function moveSeat(playerId, before) {
+    const prev = view;
+    let seats;
+    try { seats = Room.reseat(prev.seats, playerId, before); } catch { return renderLobby(); }
+    view = { ...prev, seats };
+    renderLobby();
+    if (session.mode) return lobby('moveSeat', { playerId, before });
+    post(`/api/room/${session.code}/lobby`, { token: session.token, op: 'moveSeat', playerId, before }).catch((e) => {
+      toast(e.message);
+      if (view && view.seats === seats) { view = prev; render(); }
+    });
   }
 
   // ---------- table view ----------
