@@ -953,10 +953,12 @@
     const artifactNote = IN_ARTIFACT ? '<p class="muted small start-note">Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).</p>' : '';
     $app.innerHTML = `
       <div class="home">
+        <div class="home-top">
         <section class="hero">
           ${heroGems()}
           <h1>Gem Auction</h1>
           <p class="lede">A sealed-bid auction card game for 3 to 5 players.</p>
+          <p class="hero-more">Play online with friends or pass one device around. Bots fill any empty seat.</p>
         </section>
         <div class="start">
           ${resume ? `<section class="card resume-card">
@@ -979,6 +981,7 @@
             <span class="device-text"><b id="deviceTitle">Play on this device</b><span class="muted" id="deviceSub">Pass it around for the secret moves</span></span>
             <span class="device-arrow">${ICON.arrow}</span>
           </button>
+        </div>
         </div>
         <section class="how" aria-labelledby="howTitle">
           <div class="how-head"><h2 id="howTitle">How to play</h2></div>

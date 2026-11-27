@@ -199,7 +199,14 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .play-head p { margin-top: 4px; font-size: 14px; }
 .play-icon { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--gold-soft); color: var(--gold-2); }
 .play-icon .ic { width: 22px; height: 22px; }
-.start { width: min(440px, 100%); margin: 0 auto; display: grid; gap: 12px; }
+/* The top spans the same width as How to play below it: the title on the
+   left, starting a game on the right. On phones they stack, both full width. */
+.home-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 440px); gap: 28px 56px; align-items: center; padding: 12px 0 8px; }
+.home-top .hero { text-align: left; justify-items: start; padding-top: 0; }
+.home-top .hero h1 { font-size: 56px; }
+.home-top .hero-gems { margin-bottom: 10px; padding-left: 4px; }
+.hero-more { max-width: 460px; color: var(--text-3); font-size: 15px; }
+.start { width: 100%; display: grid; gap: 12px; }
 .start-card { display: grid; gap: 16px; }
 .start-go { display: grid; gap: 8px; text-align: center; }
 .start-note { text-align: center; }
@@ -589,6 +596,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .prompt .rps { min-width: 330px; }
 }
 @media (max-width: 1100px) {
+  .home-top { gap: 28px 36px; }
+  .home-top .hero h1 { font-size: 48px; }
   .table { grid-template-columns: minmax(0, 1fr) minmax(320px, 360px); grid-template-areas: "opps opps" "stage values" "missions values" "dock dock"; grid-template-rows: auto auto 1fr auto; }
   .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .howsteps { grid-template-columns: repeat(2, 1fr); }
@@ -597,6 +606,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 }
 @media (max-width: 860px) {
   .meter, .meter-label { display: none; }
+  .home-top { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 28px; }
+  .home-top .hero h1 { font-size: 40px; }
+  .home-top .hero-gems { gap: 8px; }
+  .home-top .hero-gems .pcard { --w: 50px; }
 }
 
 /* ---------- phones ---------- */
@@ -613,7 +626,11 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .game-meta { gap: 8px; font-size: 13px; }
   .meter { display: block; width: 44px; }
   .home { padding: 22px 14px 40px; gap: 22px; }
-  .hero h1 { font-size: 36px; }
+  .hero h1, .home-top .hero h1 { font-size: 36px; }
+  .home-top { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 0; }
+  .home-top .hero { text-align: center; justify-items: center; }
+  .home-top .hero-gems { padding-left: 0; }
+  .home-top .hero-gems .pcard { --w: 46px; }
   .lede { font-size: 15.5px; }
   .hero-gems .pcard { --w: 46px; }
   .card { padding: 18px 16px; }
