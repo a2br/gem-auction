@@ -51,7 +51,11 @@ function loadRooms() {
     if (e.code !== 'ENOENT') console.error('could not load rooms:', e.message);
     return;
   }
-  for (const r of data.rooms || []) rooms.set(r.code, { ...r, clients: new Set(), botTimer: null });
+  const knownChart = (c) => typeof c === 'string' && Object.hasOwn(C.VALUE_CHARTS, c);
+  for (const r of data.rooms || []) {
+    if (!knownChart(r.chart) || (r.game && !knownChart(r.game.chart))) { console.error(`skipped saved room ${r.code}: unknown chart`); continue; }
+    rooms.set(r.code, { ...r, clients: new Set(), botTimer: null });
+  }
   console.log(`restored ${rooms.size} room(s)`);
 }
 
@@ -133,10 +137,10 @@ function scheduleBots(room) {
     room.botTimer = null;
     if (!room.game || room.game.phase === 'over') return;
     const seat = room.seats.find((s) => s.id === botId);
-    const act = bots.decideFor(room.game, botId, seat && seat.bot);
-    if (act) {
-      try { engine.applyAction(room.game, botId, act); } catch (e) { console.error('bot error', e.message); return; }
-    }
+    try {
+      const act = bots.decideFor(room.game, botId, seat && seat.bot);
+      if (act) engine.applyAction(room.game, botId, act);
+    } catch (e) { console.error('bot error', e.message); return; }
     broadcast(room);
   }, 500 + Math.random() * 900);
 }
@@ -160,7 +164,8 @@ function send(res, status, obj) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 function serveStatic(req, res) {
-  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let p;
+  try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400); return res.end('Bad request'); }
   if (p === '/' || !path.extname(p)) p = '/index.html';
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
@@ -248,7 +253,7 @@ async function api(req, res, parts) {
       }
       case 'chart': {
         if (!isHost) throw new HttpError(403, 'Only the host can pick the chart.');
-        if (!C.VALUE_CHARTS[body.chart]) throw new HttpError(400, 'Unknown chart.');
+        if (typeof body.chart !== 'string' || !Object.hasOwn(C.VALUE_CHARTS, body.chart)) throw new HttpError(400, 'Unknown chart.');
         room.chart = body.chart;
         break;
       }
@@ -320,7 +325,8 @@ async function api(req, res, parts) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const parts = new URL(req.url, 'http://x').pathname.split('/').filter(Boolean);
+  let parts;
+  try { parts = new URL(req.url, 'http://x').pathname.split('/').filter(Boolean); } catch { res.writeHead(400); return res.end('Bad request'); }
   if (parts[0] === 'engine.bundle.js') {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(ENGINE_BUNDLE);
@@ -349,4 +355,4 @@ if (require.main === module) {
   server.listen(PORT, () => console.log(`Gem Auction ${BUILD} running on http://localhost:${PORT}`));
 }
 
-module.exports = { server, rooms };
+module.exports = { server, rooms, loadRooms };
