@@ -1,3 +1,4 @@
 node_modules/
 *.log
 gem-auction.html
+data/

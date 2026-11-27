@@ -13,6 +13,7 @@ let html = read('public/index.html');
 html = html.replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${read('public/style.css')}\n</style>`);
 html = html.replace('<script src="vendor/peerjs.min.js"></script>', () => `<script>/* PeerJS 1.5.5, MIT licence */\n${safe(read('public/vendor/peerjs.min.js'))}</script>`);
 html = html.replace('<script src="engine.bundle.js"></script>', () => `<script>window.GEM_STATIC = true;\n${safe(engineBundle())}</script>`);
+html = html.replace('<script src="anim.js"></script>', () => `<script>\n${safe(read('public/anim.js'))}\n</script>`);
 html = html.replace('<script src="app.js"></script>', () => `<script>\n${safe(read('public/app.js'))}\n</script>`);
 if (/src="|href="style/.test(html)) throw new Error('build: an asset was not inlined');
 

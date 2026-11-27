@@ -1,0 +1,111 @@
+# Gem Auction: rules
+
+A sealed-bid auction game for 3 to 5 players. You bid coins for gems, loans and investments. The gems players reveal from their secret hands decide what each colour is worth at the end. The richest player wins.
+
+## Components
+
+- **30 gems**: 6 each of blue, green, pink, purple and yellow.
+- **25 auction cards**:
+
+  | Card | Count |
+  |---|---|
+  | Treasure, 1 gem | 12 |
+  | Treasure, 2 gems | 5 |
+  | Loan of 10 | 2 |
+  | Loan of 20 | 2 |
+  | Investment +5 | 2 |
+  | Investment +10 | 2 |
+
+- **30 missions** (see [Missions](#missions)).
+- **5 value charts**, A to E (see [Gem values](#gem-values)).
+- **Coins**, in unlimited supply.
+
+## Setup
+
+1. Pick a value chart. A is best for a first game.
+2. Shuffle the gems face down: this is the gem deck. Deal each player their secret hand and coins:
+
+   | Players | Coins | Gems in hand |
+   |---|---|---|
+   | 3 | 35 | 5 |
+   | 4 | 25 | 4 |
+   | 5 | 20 | 3 |
+
+3. Turn the next two gems face up: this is the offer, a 1st and a 2nd slot.
+4. Shuffle the auction cards face down: the auction deck.
+5. Shuffle the missions and lay 4 face up. The rest are not used.
+6. The value display (one row per colour) starts empty.
+
+Play order is clockwise.
+
+## Where gems go
+
+- **Hand**: secret. Hand gems never score. Each time you win an auction you reveal one into the value display; whatever is left is revealed at the end.
+- **Collection**: the gems you win, face up. They score at the end, at their colour's final value.
+- **Value display**: revealed gems. How many gems of a colour are there sets that colour's value.
+
+## A round
+
+1. **Lot.** Turn over the top auction card. A treasure wins the number of gems shown, but never more than remain in the offer and gem deck together. With one gem left, a 2-gem treasure counts as 1.
+
+2. **Bid.** Everyone secretly picks a bid: a whole number from 0 up to their coins. On a loan you may bid up to your coins plus the loan amount. Reveal all bids at once.
+
+3. **Winner.** The highest bid wins. If several players tie for highest:
+   - **First auction of the game:** the tied players play rock-paper-scissors, all at once. If everyone shows the same shape, or all three shapes appear, play again. If exactly two shapes appear, the players who showed the winning shape continue among themselves until one is left.
+   - **Later auctions:** the tie goes to the tied player sitting closest clockwise after the previous auction's winner. The previous winner, if tied, comes last.
+
+4. **Pay and take the lot.** Only the winner pays.
+   - **Treasure:** pay your bid to the bank. Take gems from the offer into your collection, 1st slot first. Slide the gem left in the offer (if any) to the 1st slot, then refill the offer from the gem deck.
+   - **Loan:** take the card. The bank pays you the loan amount minus your bid. At the end you repay the full loan.
+   - **Investment:** take the card and put your bid on it. Those coins are locked: you can't bid them. At the end they come back to you, plus the bonus.
+
+5. **Reveal.** The winner picks one gem from their hand and puts it face up in the value display. With an empty hand, skip this step.
+
+6. **Missions.** A player whose collection holds every gem shown on a face-up mission takes that mission. The gems stay in the collection. Each mission is taken once; one player may take several. Taken missions are not replaced.
+
+Then the next round starts, unless the game is over.
+
+## End of the game
+
+The game ends after the round in which the last gem is won, once the offer and the gem deck are both empty. Every player then reveals all gems left in their hand into the value display.
+
+## Gem values
+
+For each colour, count its gems in the value display (0 to 6) and read the value per gem on the chart in play:
+
+| Chart | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| A Steady | 0 | 4 | 8 | 12 | 16 | 20 | 24 |
+| B Peak | 0 | 6 | 12 | 18 | 12 | 6 | 0 |
+| C Scarcity | 20 | 16 | 12 | 8 | 4 | 2 | 0 |
+| D Boom | 0 | 2 | 4 | 8 | 16 | 24 | 32 |
+| E Valley | 16 | 8 | 4 | 0 | 4 | 8 | 16 |
+
+Values move during the game as gems are revealed. Only the final values count.
+
+## Scoring
+
+**Total = coins + collection gems × their value + investments (locked coins + bonus) + missions − loans**
+
+Example: Mia ends with 12 coins; 2 pink worth 12 each and 1 blue worth 4 (28); an investment of +10 with 7 coins locked on it (17); a mission worth 5; and a loan of 20. Her total is 12 + 28 + 17 + 5 − 20 = **42**.
+
+The highest total wins. Tied players share the victory. A total can be negative.
+
+## Missions
+
+| Mission | Cards | Reward |
+|---|---|---|
+| 2 gems of one colour | 5 | 5 |
+| 3 gems of one colour | 5 | 10 |
+| 2 gems of two different colours | 10 | 5 |
+| 3 gems of three different colours | 10 | 10 |
+
+## Choices this version makes
+
+The source rules leave some points open. This version settles them as follows; to match a printed copy, edit `src/config.js`.
+
+- **Value charts:** only chart A's value for 4 gems (16) is given. The rest of chart A and charts B to E are this version's own.
+- **Cards:** the split of treasures (12 × 1 gem, 5 × 2 gems), the loan and investment amounts, and the 30 missions above.
+- **Ties:** the clockwise order and the rock-paper-scissors details in step 3.
+- **Missions:** if two players could take the same mission in the same round, the one closest clockwise from the auction winner (starting with the winner) takes it. In practice only the winner gains gems in a round, so this can't happen.
+- **End:** shared victory on a tie; negative totals allowed; unlimited coins (the box has 160). If the auction deck ran out with gems left, the game would end; with these cards it can't.

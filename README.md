@@ -1,6 +1,6 @@
 # Gem Auction (online)
 
-Online multiplayer version of the 3–5 player sealed-bid gem auction game described in the rules spec.
+Online multiplayer version of a 3–5 player sealed-bid gem auction game. The full rules are in [RULES.md](RULES.md).
 No dependencies: Node ≥ 18 only.
 
 ## Playing
@@ -21,28 +21,17 @@ node scripts/eval-bot.js   # how often simple strategies beat the bots
 Create a room, share the link or 4-letter code, add bots to fill seats, pick a value chart, start.
 Bids are sealed and revealed together.
 
-The game screen is a table seen from your seat: opponents around the edge (clockwise starting on your left), shared cards in the middle (missions, gem deck + offer, auction deck + current lot, value display), and your private hand, coins and collection along the bottom. The value chart opens from the value display; the full log is under **History**. Refreshing the page or reconnecting keeps your seat (stored in localStorage).
+The game screen is a table seen from your seat: opponents along the top (clockwise from your left, left to right), the auction in the middle (auction deck, the card on auction, the gems it wins, the gem deck), missions on its left and the value board on its right (one track per colour; the number under the last revealed gem is that colour's current value), and your dock along the bottom: what to do now, coins, secret hand and collection. Whenever the game waits for you (bid, rock-paper-scissors, reveal) the dock turns gold, the tab title says "Your move", and for reveals the rest of the table dims while your hand and the value board light up. Gems differ by shape as well as colour (blue round, green square, pink heart, purple triangle, yellow diamond). On phones the dock sticks to the bottom of the screen. **Rules** opens an illustrated how-to; the full log is under **History**. Refreshing the page or reconnecting keeps your seat (stored in localStorage).
 
 ## Layout
 - `src/engine.js` – pure rules engine; comments cite the rule IDs (AUC-2a, BID-5, …). The server never trusts the client: every move is checked here.
 - `src/config.js` – card data. **Edit this to match the printed cards.**
 - `src/bot.js` – computer player that sees only what its seat could see. It samples possible hidden hands to value gems, paces its cash, and was tuned by simulation (`scripts/tune-bot.js`, `scripts/eval-bot.js`).
 - `src/room.js` – lobby/room logic run by the hosting browser in peer-to-peer games.
-- `server.js` – HTTP + Server-Sent Events, rooms held in memory.
+- `server.js` – HTTP + Server-Sent Events. Rooms are held in memory and saved to `DATA_DIR`, so restarts and deploys don't end games.
+- `Dockerfile`, `fly.toml` – the hosted server on fly.io: one machine with a volume; deploy with `flyctl deploy --ha=false`.
 - `public/` – browser client (vanilla JS); `public/vendor/peerjs.min.js` is PeerJS 1.5.5 (MIT).
 - `docs/` – built single-file version for GitHub Pages (`npm run build`).
 
-## Choices where the spec is silent (HOUSE / UNSPECIFIED)
-| Topic | Choice |
-|---|---|
-| Value charts | Only A[4]=16 is known. A is linear (×4); B–E are invented shapes. |
-| Treasure split | 12 × 1 gem, 5 × 2 gems. |
-| Loan / invest amounts | Loans 10,10,20,20; investments 5,5,10,10. |
-| Mission cards | 30 generated cards: pairs/triples of one colour and of different colours, reward 5 or 10. |
-| BID-5 clockwise tie | Search starts with the player left of the previous winner; the previous winner comes last. |
-| BID-6 rock-paper-scissors | Simultaneous; all-same or all-three-shapes replays; with two shapes the winning group continues. |
-| MISS-5 simultaneous mission | Closest clockwise starting with the auction winner (cannot actually arise: only the winner gains gems in a round). |
-| SCORE-7 tie | Shared victory. |
-| SCORE-8 negative total | Allowed. |
-| Auction deck runs out with gems left | Game ends (cannot happen with the default deck). |
-| Coin supply (160) | Not limited. |
+## Rules
+See [RULES.md](RULES.md), including the choices this version makes where the source rules are silent.

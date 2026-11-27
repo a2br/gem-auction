@@ -2,266 +2,760 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0f15">
   <title>Gem Auction</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M8 1l7 7-7 7-7-7z%22 fill=%22%23f3c04b%22/%3E%3C/svg%3E">
   <style>
+/* Gem Auction: "auction house at night".
+   Ink-navy surfaces, ivory card stock, jewel gems (shape + colour), brass gold
+   for money and for whatever you must do now. System fonts only. */
 :root {
-  --bg: #14161f; --panel: #1e2130; --panel2: #262a3d; --line: #353a52;
-  --text: #e8e9f0; --muted: #9a9fb8; --accent: #f3c04b; --good: #5fd08a; --bad: #ef6b6b;
-  --blue: #4a90ff; --green: #3fc46b; --pink: #ff6fb1; --purple: #a46bff; --yellow: #ffd23f;
+  color-scheme: dark;
+  --bg: #0a0f15;
+  --ink-1: #0e1520;
+  --ink-2: #141d2a;
+  --ink-3: #1b2636;
+  --ink-4: #243246;
+  --line: #273548;
+  --line-2: #364860;
+  --text: #edf1f7;
+  --text-2: #b3bfd0;
+  --text-3: #8795aa;
+  --gold: #f2b84b;
+  --gold-2: #ffd88a;
+  --gold-ink: #2a1d05;
+  --gold-soft: rgba(242, 184, 75, .14);
+  --good: #4cc98f;
+  --bad: #f07272;
+  --ivory: #f8f3e8;
+  --ivory-2: #ebe2cf;
+  --card-ink: #2d261a;
+  /* gems: spaced in lightness too (yellow > pink > green > blue > purple) */
+  --blue: #3d7cf0; --green: #1ea463; --pink: #ff74b1; --purple: #8a4fe0; --yellow: #f7c544;
+  --r-sm: 8px; --r: 12px; --r-lg: 18px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --topbar-h: 56px;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
 * { box-sizing: border-box; }
-body { margin: 0; font: 15px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
-button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; padding: 7px 14px; }
-button:hover:not(:disabled) { border-color: var(--accent); }
-button:disabled { opacity: .45; cursor: default; }
-button.primary { background: var(--accent); color: #1a1a1a; border-color: var(--accent); font-weight: 600; }
-button.small { padding: 3px 9px; font-size: 13px; }
-input, select { font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
-h2, h3 { margin: 0 0 10px; }
-h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.muted { color: var(--muted); }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; font: 15px/1.45 var(--font); color: var(--text);
+  background: radial-gradient(1200px 700px at 50% -10%, #16233a 0%, transparent 70%), var(--bg);
+}
+h1, h2, h3, h4 { margin: 0; line-height: 1.2; }
+h2 { font-size: 20px; font-weight: 650; }
+p { margin: 0; }
+b { font-weight: 650; }
+.muted { color: var(--text-3); }
+.small { font-size: 13px; }
 .hidden { display: none !important; }
-
-.topbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
-.brand { font-weight: 700; font-size: 18px; }
-.logo { color: var(--accent); }
-main { padding: 16px; max-width: 1300px; margin: 0 auto; }
-
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
-.center { max-width: 460px; margin: 40px auto; display: grid; gap: 14px; }
+.num { font-variant-numeric: tabular-nums; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.stack { display: grid; gap: 10px; }
+.row.end { justify-content: flex-end; }
+.stack-sm { display: grid; gap: 8px; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); }
+.ic { width: 18px; height: 18px; flex-shrink: 0; }
+:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; }
 
-/* gems */
-.gem { display: inline-block; width: 22px; height: 22px; transform: rotate(45deg); border-radius: 4px; margin: 3px; box-shadow: inset -3px -3px 0 rgba(0,0,0,.25), inset 3px 3px 0 rgba(255,255,255,.35); vertical-align: middle; }
-.gem.lg { width: 38px; height: 38px; margin: 8px; }
-.gem.sm { width: 13px; height: 13px; margin: 2px; border-radius: 2px; }
-.gem.blue { background: var(--blue); } .gem.green { background: var(--green); } .gem.pink { background: var(--pink); }
-.gem.purple { background: var(--purple); } .gem.yellow { background: var(--yellow); }
-.gem.empty { background: transparent; border: 2px dashed var(--line); box-shadow: none; }
-.c-blue { color: var(--blue); } .c-green { color: var(--green); } .c-pink { color: var(--pink); } .c-purple { color: var(--purple); } .c-yellow { color: var(--yellow); }
-
-/* layout */
-.board { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; }
-.main-col, .side-col { display: grid; gap: 14px; align-content: start; }
-@media (max-width: 900px) { .board { grid-template-columns: 1fr; } }
-.top-row { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; }
-@media (max-width: 700px) { .top-row { grid-template-columns: 1fr; } }
-
-.lot { display: flex; gap: 14px; align-items: center; }
-.lotcard { width: 110px; height: 150px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; text-align: center; padding: 8px; border: 2px solid rgba(255,255,255,.2); flex-shrink: 0; }
-.lotcard.treasure { background: linear-gradient(160deg, #3b2f6b, #1f2a52); }
-.lotcard.loan { background: linear-gradient(160deg, #6b2f2f, #3d1d1d); }
-.lotcard.invest { background: linear-gradient(160deg, #2f6b46, #1b3d28); }
-.lotcard .big { font-size: 34px; }
-.lotcard .kind { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; opacity: .8; }
-
-.offer { display: flex; gap: 18px; align-items: center; }
-.slot { text-align: center; font-size: 12px; color: var(--muted); }
-
-.action { border-color: var(--accent); }
-.action.idle { border-color: var(--line); }
-.bidrow input { width: 110px; font-size: 18px; }
-
-.chart { width: 100%; border-collapse: collapse; font-size: 13px; }
-.chart td, .chart th { padding: 4px 6px; text-align: center; border-bottom: 1px solid var(--line); }
-.chart th { color: var(--muted); font-weight: 500; }
-.chart td.cur { background: rgba(243,192,75,.18); font-weight: 700; color: var(--accent); border-radius: 4px; }
-.chart td.lbl { text-align: left; white-space: nowrap; }
-
-.missions { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
-.mission { background: var(--panel2); border-radius: 8px; padding: 8px; text-align: center; border: 1px solid var(--line); }
-.mission .reward { font-weight: 700; color: var(--accent); }
-.mission.done { opacity: .85; border-color: var(--good); }
-
-.players { display: grid; gap: 10px; }
-.player { background: var(--panel2); border-radius: 10px; padding: 10px; border: 1px solid var(--line); }
-.player.me { border-color: #6a74b5; }
-.player.turn { box-shadow: 0 0 0 2px var(--accent); }
-.player .name { font-weight: 600; display: flex; justify-content: space-between; gap: 6px; }
-.badge { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--line); color: var(--muted); font-weight: 500; white-space: nowrap; }
-.badge.ok { background: rgba(95,208,138,.2); color: var(--good); }
-.badge.wait { background: rgba(243,192,75,.2); color: var(--accent); }
-.stats { display: flex; gap: 12px; font-size: 13px; color: var(--muted); flex-wrap: wrap; margin: 4px 0; }
-.stats b { color: var(--text); }
-.chips { font-size: 12px; display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
-.chip { background: var(--bg); border-radius: 6px; padding: 1px 6px; }
-
-.hand { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.hand button.gembtn { padding: 6px 10px; }
-
-.log { max-height: 280px; overflow-y: auto; font-size: 13px; display: flex; flex-direction: column-reverse; }
-.log div { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
-.log .r { color: var(--muted); font-size: 11px; margin-right: 6px; }
-
-.seats { display: grid; gap: 6px; }
-.seat { display: flex; justify-content: space-between; align-items: center; background: var(--panel2); padding: 8px 10px; border-radius: 8px; }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 6px; }
-.dot.on { background: var(--good); }
-.code { font-family: ui-monospace, monospace; font-size: 26px; letter-spacing: .2em; color: var(--accent); }
-
-.scores { width: 100%; border-collapse: collapse; }
-.scores th, .scores td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; }
-.scores th:first-child, .scores td:first-child { text-align: left; }
-.scores tr.win td { color: var(--accent); font-weight: 700; }
-
-.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bad); color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 10; }
-.rules { font-size: 13px; color: var(--muted); }
-.rules li { margin: 3px 0; }
-
-/* =================== table view =================== */
-.topbar #roomInfo { display: flex; gap: 8px; align-items: center; }
-main:has(.table) { max-width: none; padding: 10px; }
-.small { font-size: 12px; }
-button.link { background: none; border: none; padding: 0 4px; color: var(--accent); text-decoration: underline dotted; font-size: inherit; }
-
-.table {
-  --cw: clamp(46px, 4.4vw, 66px);
-  height: calc(100vh - 72px); min-height: 640px;
-  display: grid; gap: 10px; padding: 12px;
-  grid-template-columns: minmax(160px, 1fr) minmax(0, 3.2fr) minmax(160px, 1fr);
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas: ". top ." "left mid right" "me me me";
-  background: radial-gradient(ellipse at center, #24503f 0%, #183829 70%, #11281e 100%);
-  border-radius: 22px; box-shadow: inset 0 0 0 6px #0d1f17, inset 0 0 60px rgba(0,0,0,.5);
+/* ---------- controls ---------- */
+button {
+  font: inherit; font-weight: 600; cursor: pointer; color: var(--text); background: var(--ink-3);
+  border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 16px; min-height: 40px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  transition: background .15s, border-color .15s, transform .1s;
 }
-.seats-top { grid-area: top; display: flex; justify-content: center; gap: 14px; }
-.seats-left { grid-area: left; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
-.seats-right { grid-area: right; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
-.mid-area { grid-area: mid; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-width: 0; }
-.me-zone { grid-area: me; display: grid; gap: 8px; justify-items: center; }
+button:hover:not(:disabled) { background: var(--ink-4); border-color: #4a5f7d; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+button.primary:hover:not(:disabled) { background: var(--gold-2); border-color: var(--gold-2); }
+button.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+button.ghost:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: transparent; color: var(--text); }
+button.small { padding: 5px 11px; min-height: 32px; font-size: 13px; border-radius: 8px; }
+button.big { font-size: 17px; padding: 12px 24px; min-height: 50px; border-radius: 12px; }
+button.wide { width: 100%; }
+button.icon { padding: 6px 10px; }
+button.link { background: none; border: 0; padding: 0; min-height: 0; color: var(--gold); font-size: 12px; font-weight: 600; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+input, select {
+  font: inherit; color: var(--text); background: var(--ink-1); border: 1px solid var(--line-2); border-radius: 10px;
+  padding: 9px 12px; min-height: 42px; width: 100%;
+}
+input::placeholder { color: #66748a; }
+input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+.tag { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,.08); color: var(--text-2); margin-left: 6px; vertical-align: 2px; }
+.tag.gold { background: var(--gold-soft); color: var(--gold-2); }
+.tag.you { background: rgba(76,201,143,.15); color: var(--good); }
 
-.zone { position: relative; border: 1.5px dashed rgba(255,255,255,.16); border-radius: 12px; padding: 18px 10px 10px; }
-.zone-label { position: absolute; top: 3px; left: 10px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.55); display: flex; gap: 4px; align-items: center; }
-.empty-zone { font-size: 12px; color: rgba(255,255,255,.35); font-style: italic; }
+/* ---------- top bar ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 25; height: var(--topbar-h); display: flex; align-items: center; gap: 16px;
+  justify-content: space-between; padding: 0 18px; background: rgba(10,15,21,.88); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 9px; font: 700 19px/1 var(--serif); letter-spacing: .01em; white-space: nowrap; }
+.logo { width: 22px; height: 22px; }
+#roomInfo { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; justify-content: flex-end; }
+.game-meta { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-2); font-size: 14px; }
+.chip { font: 600 13px/1 var(--mono); letter-spacing: .12em; padding: 6px 9px; border-radius: 8px; background: var(--ink-3); border: 1px solid var(--line-2); color: var(--gold-2); }
+.round { font-weight: 650; color: var(--text); white-space: nowrap; }
+.meter { width: 90px; height: 6px; border-radius: 99px; background: var(--ink-4); overflow: hidden; }
+.meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-2)); border-radius: inherit; }
+.meter-label { white-space: nowrap; color: var(--text-3); font-size: 13px; }
+.tools { display: flex; gap: 2px; margin-left: auto; }
 
-/* cards */
-.pcard { --w: var(--cw); width: var(--w); height: calc(var(--w) * 1.4); border-radius: calc(var(--w) * .11);
-  background: #f5f0e4; border: 1px solid rgba(0,0,0,.25); box-shadow: 0 2px 4px rgba(0,0,0,.35);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; color: #222; position: relative; }
-.pcard.sm { --w: calc(var(--cw) * .66); }
-.pcard.xs { --w: calc(var(--cw) * .42); }
-.pcard .gem { width: calc(var(--w) * .4); height: calc(var(--w) * .4); margin: 0; }
-.pcard.slot-empty { background: transparent; border: 1.5px dashed rgba(255,255,255,.25); box-shadow: none; }
-.pcard.back { background: #2d5bb8 repeating-linear-gradient(45deg, rgba(255,255,255,.12) 0 4px, transparent 4px 9px); border: 2px solid #f5f0e4; }
-.pcard.back.aucback { background-color: #b8352d; }
-.pcard.lot { color: #fff; font-weight: 700; text-align: center; gap: 2px; border: 2px solid #f5f0e4; }
-.pcard.lot .kind { font-size: calc(var(--w) * .15); text-transform: uppercase; letter-spacing: .05em; opacity: .85; }
-.pcard.lot .pips { font-size: calc(var(--w) * .3); line-height: 1; }
-.pcard.lot .amt { font-size: calc(var(--w) * .34); line-height: 1; }
-.pcard.lot .sub { font-size: calc(var(--w) * .12); }
-.pcard.lot .locked { position: absolute; bottom: -6px; right: -8px; }
-.pcard.treasure { background: linear-gradient(160deg, #5b48a8, #2a2f6b); }
-.pcard.loan { background: linear-gradient(160deg, #b8352d, #6b1f1a); }
-.pcard.invest { background: linear-gradient(160deg, #2f8a52, #1a4d2e); }
-.pcard.mission { background: #e4f2e2; justify-content: space-between; padding: calc(var(--w) * .1) 2px; }
-.pcard.mission .req { display: flex; flex-wrap: wrap; justify-content: center; }
-.pcard.mission .req .gem { width: calc(var(--w) * .2); height: calc(var(--w) * .2); margin: 2px; }
-.pcard.mission .reward { font-weight: 800; font-size: calc(var(--w) * .26); color: #8a6200; }
+main { min-height: calc(100vh - var(--topbar-h)); }
 
-.deck { position: relative; width: calc(var(--cw) + 6px); height: calc(var(--cw) * 1.4 + 6px); }
-.deck .pcard { position: absolute; }
+/* ---------- gems ---------- */
+.gem { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.22em; flex-shrink: 0; }
+.gem.blue { color: var(--blue); } .gem.green { color: var(--green); } .gem.pink { color: var(--pink); }
+.gem.purple { color: var(--purple); } .gem.yellow { color: var(--yellow); }
+.gem.empty { border: 1.5px dashed var(--line-2); border-radius: 4px; }
+.gname { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
+.gname .gem { width: 1.1em; height: 1.1em; }
+
+/* ---------- cards ---------- */
+.pcard {
+  --w: 60px; width: var(--w); height: calc(var(--w) * 1.4); border-radius: calc(var(--w) * .12);
+  position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--card-ink); background: linear-gradient(170deg, var(--ivory) 0%, var(--ivory-2) 100%);
+  border: 1px solid rgba(60,40,10,.35);
+  box-shadow: inset 0 0 0 calc(var(--w) * .045) var(--ivory), inset 0 0 0 calc(var(--w) * .06) rgba(150,115,50,.28), 0 2px 5px rgba(0,0,0,.35);
+  padding: 0; font: inherit;
+}
+.pcard.hero { --w: 64px; }
+.pcard.lg { --w: 86px; }
+.pcard.md { --w: 58px; }
+.pcard.sm { --w: 42px; }
+.pcard.xs { --w: 16px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.pcard .gem { width: calc(var(--w) * .52); height: calc(var(--w) * .52); filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.pcard.xs .gem { width: 11px; height: 11px; }
+.pcard.slot-empty { background: rgba(255,255,255,.025); border: 1.5px dashed rgba(255,255,255,.16); box-shadow: none; }
+/* card backs: white-bordered, lattice, a gem mark in the middle */
+.pcard.back {
+  background-color: #1d2d52; border: calc(var(--w) * .06 + 1px) solid var(--ivory);
+  background-image: repeating-linear-gradient(45deg, rgba(242,184,75,.22) 0 1.5px, transparent 1.5px 7px), repeating-linear-gradient(-45deg, rgba(242,184,75,.22) 0 1.5px, transparent 1.5px 7px);
+  box-shadow: 0 2px 5px rgba(0,0,0,.4);
+}
+.pcard.back::after { content: ''; width: 34%; height: 24%; background: var(--gold); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); opacity: .9; }
+.pcard.back.aucback { background-color: #5c1f2c; }
+.pcard.back.xs { border-width: 1.5px; background-image: none; }
+.pcard.back.xs::after { width: 50%; height: 30%; }
+/* auction cards */
+.pcard.lot { color: #fff; border: 0; text-align: center; gap: calc(var(--w) * .05); padding: calc(var(--w) * .1) 4px; overflow: visible;
+  box-shadow: inset 0 0 0 calc(var(--w) * .035) rgba(255,255,255,.75), inset 0 0 0 calc(var(--w) * .055) rgba(0,0,0,.25), 0 4px 12px rgba(0,0,0,.45); }
+.pcard.lot .kind { font-size: max(8px, calc(var(--w) * .14)); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-2); }
+.pcard.lot .amt { font: 700 calc(var(--w) * .4)/1 var(--serif); font-variant-numeric: tabular-nums; }
+.pcard.lot .amt-label { font-size: max(7px, calc(var(--w) * .115)); line-height: 1.15; opacity: .85; padding: 0 2px; }
+.pcard.lot .pips { display: flex; gap: calc(var(--w) * .06); margin: calc(var(--w) * .06) 0; }
+.pcard.lot .pips i { width: calc(var(--w) * .26); height: calc(var(--w) * .26); background: linear-gradient(135deg, var(--gold-2), var(--gold)); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.pcard.lot.sm .amt-label { display: none; }
+.pcard.treasure { background: radial-gradient(circle at 50% 30%, #3a3577, #1d1d48 75%); }
+.pcard.loan { background: radial-gradient(circle at 50% 30%, #8a2d3c, #4a1520 75%); }
+.pcard.invest { background: radial-gradient(circle at 50% 30%, #18756b, #0b3f3a 75%); }
+.pcard.lot-empty { --w: 86px; }
+.stage .pcard.lg, .stage .pcard.lot-empty { --w: clamp(80px, 10.5vh, 108px); }
+.stage .deck, .stage .deck .pcard { --w: clamp(48px, 6.4vh, 62px); }
+
+/* decks */
+.deck-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.deck { --w: 50px; position: relative; width: calc(var(--w) + 6px); height: calc(var(--w) * 1.4 + 6px); }
+.deck .pcard { --w: 50px; position: absolute; }
 .deck .pcard:nth-child(1) { top: 6px; left: 0; } .deck .pcard:nth-child(2) { top: 3px; left: 3px; } .deck .pcard:nth-child(3) { top: 0; left: 6px; }
-.deck .count { position: absolute; bottom: -8px; right: -8px; background: #0d1f17; border-radius: 99px; font-size: 11px; padding: 1px 7px; z-index: 2; }
+.deck .count { position: absolute; bottom: -7px; right: -9px; z-index: 2; min-width: 24px; padding: 2px 6px; border-radius: 99px; text-align: center;
+  font: 700 12px/1.2 var(--font); font-variant-numeric: tabular-nums; background: var(--ink-1); border: 1px solid var(--line-2); color: var(--text); }
 
-/* overlapping stacks */
-.cstack { display: flex; position: relative; }
-.cstack > .pcard + .pcard { margin-left: calc(var(--w) * -.72); }
-.cstack .badge-n { position: absolute; top: -6px; right: -6px; background: #0d1f17; color: #fff; border-radius: 99px; font-size: 10px; padding: 0 5px; z-index: 2; }
-.vstack { flex-direction: column; }
-.vstack > .pcard + .pcard { margin-left: 0; margin-top: calc(var(--w) * -1.15); }
-
-/* market + value display */
-.middle { display: flex; gap: 18px; align-items: stretch; flex-wrap: wrap; justify-content: center; }
-.market { display: grid; gap: 14px; }
-.market-row { display: flex; gap: 12px; align-items: center; }
-.offer-slot { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: rgba(255,255,255,.5); text-transform: uppercase; letter-spacing: .06em; }
-.offer-slot.live .pcard { box-shadow: 0 0 0 3px var(--accent), 0 0 18px rgba(243,192,75,.5); }
-.last { font-size: 12px; color: rgba(255,255,255,.7); max-width: 150px; }
-.last .gem { margin: 1px; }
-.vd { display: flex; gap: 10px; align-items: flex-start; height: 100%; }
-.vd-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.vd-val { font-weight: 800; font-size: 15px; text-shadow: 0 1px 2px #000; }
-.missions-zone .cards { display: flex; gap: 8px; }
-
-/* coins & bid tokens */
-.coins { display: inline-flex; align-items: center; gap: 4px; }
-.coin { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe58a, #d49b17); box-shadow: 0 0 0 1px #8a6200, 0 2px 0 #8a6200; }
-.coins.big .coin { width: 30px; height: 30px; box-shadow: 0 0 0 1px #8a6200, 0 3px 0 #8a6200, 0 6px 0 #d49b17, 0 7px 0 #8a6200; }
-.coins.big b { font-size: 24px; }
-.coins.tiny .coin { width: 11px; height: 11px; } .coins.tiny b { font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; }
-.token { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; }
-.token.down { background: #0d1f17; border: 2px solid #d49b17; color: #d49b17; }
-.token.wait { border: 2px dashed rgba(255,255,255,.35); color: rgba(255,255,255,.5); }
-.token.up { background: radial-gradient(circle at 35% 35%, #ffe58a, #d49b17); color: #3a2a00; }
-.token.won { box-shadow: 0 0 0 3px #fff, 0 0 14px #ffe58a; }
+/* coins and bid tokens */
+.coins { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.coins b { font-weight: 700; }
+.coin { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; background: radial-gradient(circle at 35% 30%, #fff1b8, #f2b84b 45%, #b9801d); box-shadow: 0 0 0 1px #8a5d10, 0 1.5px 0 #8a5d10; }
+.coins.big { gap: 10px; }
+.coins.big .coin { width: 30px; height: 30px; box-shadow: 0 0 0 1px #8a5d10, 0 3px 0 #b9801d, 0 4px 0 #8a5d10, 0 7px 0 #b9801d, 0 8px 0 #8a5d10; margin-bottom: 6px; }
+.coins.big b { font: 700 32px/1 var(--serif); }
+.token { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 800 13px/1 var(--font); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.token.down { background: #17734a; color: #fff; font-size: 15px; box-shadow: 0 0 0 2px var(--good), 0 2px 6px rgba(0,0,0,.4); }
+.token.wait { gap: 3px; border: 1.5px dashed #5d6f89; }
+.token.wait i { width: 4px; height: 4px; border-radius: 50%; background: var(--text-2); animation: dots 1.2s infinite ease-in-out; }
+.token.wait i:nth-child(2) { animation-delay: .15s; } .token.wait i:nth-child(3) { animation-delay: .3s; }
+@keyframes dots { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+.token.up { background: radial-gradient(circle at 35% 30%, #fff1b8, #f2b84b 50%, #c88b22); color: var(--gold-ink); box-shadow: 0 0 0 1px #8a5d10, 0 2px 5px rgba(0,0,0,.4); }
+.token.won { box-shadow: 0 0 0 3px #fff, 0 0 16px 2px var(--gold-2); }
 .token.tied { box-shadow: 0 0 0 3px var(--bad); }
-.crown { color: var(--accent); }
+.bidslot { display: inline-flex; width: 28px; height: 28px; flex-shrink: 0; align-items: center; justify-content: center; }
+.bidlabel { font-size: 12.5px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.crown { color: var(--gold); display: inline-flex; margin-left: 6px; vertical-align: -3px; }
+.crown .ic { width: 16px; height: 16px; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  font-weight: 700; font-size: 14px; color: var(--text); background: var(--ink-4); border: 1px solid var(--line-2); }
+.avatar.bot { color: var(--text-2); background: #1e2a3b; border-style: dashed; }
+.avatar.me { background: var(--gold-soft); border-color: rgba(242,184,75,.5); color: var(--gold-2); }
+.avatar .ic { width: 16px; height: 16px; }
+.empty-zone { font-size: 13px; color: var(--text-3); font-style: italic; }
 
-/* opponent seats */
-.seat-zone { background: rgba(0,0,0,.18); border: 1.5px dashed rgba(255,255,255,.18); border-radius: 12px; padding: 8px 10px; display: grid; gap: 6px; min-width: 0; }
-.seat-zone.acting { border: 1.5px solid var(--accent); box-shadow: 0 0 14px rgba(243,192,75,.3); }
-.seat-head { display: flex; align-items: center; gap: 8px; }
-.seat-name { font-weight: 700; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.seat-hand { display: flex; min-height: calc(var(--cw) * .42 * 1.4); }
-.seat-hand .pcard + .pcard { margin-left: calc(var(--w) * -.45); }
-.seat-coll { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* ---------- home ---------- */
+.home { max-width: 1060px; margin: 0 auto; padding: 36px 20px 60px; display: grid; gap: 28px; }
+.hero { text-align: center; display: grid; gap: 12px; justify-items: center; padding-top: 6px; }
+.hero h1 { font: 700 46px/1.05 var(--serif); letter-spacing: -.01em; }
+.lede { max-width: 560px; color: var(--text-2); font-size: 17px; }
+.hero-gems { display: flex; gap: 10px; margin-bottom: 6px; }
+.hero-gems .pcard { transform: rotate(calc(var(--i) * 4deg)) translateY(calc(var(--i) * var(--i) * 3px)); }
+.play-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.card { background: linear-gradient(180deg, var(--ink-2), #111925); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.play-card { display: grid; gap: 14px; }
+.play-head { display: flex; gap: 14px; align-items: flex-start; }
+.play-head p { margin-top: 4px; font-size: 14px; }
+.play-icon { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--gold-soft); color: var(--gold-2); }
+.play-icon .ic { width: 22px; height: 22px; }
+.field { display: grid; gap: 6px; }
+.field-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.field-row { display: flex; align-items: center; gap: 10px; }
+.field-row select { width: auto; min-width: 72px; }
+.or { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 13px; }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.join-row { display: flex; gap: 8px; }
+.code-input { font: 700 18px/1 var(--mono); letter-spacing: .3em; text-transform: uppercase; text-align: center; }
+.invite { padding: 10px 12px; border-radius: 10px; background: var(--gold-soft); color: var(--gold-2); }
+.code-inline { font-family: var(--mono); letter-spacing: .15em; }
+#humans .row { flex-wrap: nowrap; }
+.how { display: grid; gap: 16px; }
+.how-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.how-head h2 { font: 700 26px/1.1 var(--serif); }
+.how-foot { display: flex; justify-content: center; }
+.howsteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.howstep { position: relative; background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: grid; gap: 8px; align-content: start; }
+.howstep h3 { font-size: 15px; }
+.howstep p { font-size: 13.5px; color: var(--text-2); }
+.step-no { position: absolute; top: 12px; left: 12px; width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: var(--gold-ink); font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.ill { height: 86px; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px; }
+.ill-lots .pcard:nth-child(1) { transform: rotate(-8deg) translateY(4px); } .ill-lots .pcard:nth-child(3) { transform: rotate(8deg) translateY(4px); }
+.ill-arrow { color: var(--gold); display: inline-flex; }
+.ill .vcells.mini { display: flex; gap: 3px; padding-bottom: 14px; }
+.ill-bids .token { width: 34px; height: 34px; font-size: 15px; }
 
-/* your side */
-.prompt { background: rgba(0,0,0,.35); border-radius: 18px; padding: 6px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; min-height: 40px; }
-.prompt.active { background: rgba(243,192,75,.14); box-shadow: 0 0 0 1.5px var(--accent); }
-.bidbox { display: flex; gap: 4px; align-items: center; }
-.bidbox input { width: 70px; text-align: center; font-size: 18px; font-weight: 700; padding: 4px; }
-.bidbox .step { width: 34px; padding: 4px 0; font-size: 18px; }
-.me-row { display: flex; gap: 14px; align-items: stretch; justify-content: center; width: 100%; }
-.me-zone.acting .hand-zone, .me-zone.acting .purse { border-color: rgba(243,192,75,.6); }
-.hand-zone { min-width: 260px; display: flex; align-items: flex-end; justify-content: center; }
-.fan { display: flex; padding: 6px 10px 14px; }
-.fan .pcard { transform: rotate(calc(var(--i) * 7deg)) translateY(calc(var(--i) * var(--i) * 2px)); transform-origin: 50% 150%; transition: transform .15s; }
-.fan .pcard + .pcard { margin-left: calc(var(--w) * -.28); }
-.fan.pick .pcard { cursor: pointer; box-shadow: 0 0 0 2px var(--accent), 0 2px 6px rgba(0,0,0,.4); }
-.fan.pick .pcard:hover { transform: rotate(calc(var(--i) * 7deg)) translateY(-14px); z-index: 2; }
-.purse { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-width: 120px; padding-top: 22px; }
-.coll-zone { min-width: 240px; display: flex; align-items: center; }
-.coll-zone .seat-coll { gap: 10px; }
+/* value chart picker (lobby and local setup) */
+.chart-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.chart-opt { position: relative; display: grid; gap: 6px; padding: 10px 10px 8px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--ink-1); cursor: pointer; transition: border-color .15s, background .15s; }
+.chart-opt.readonly { cursor: default; opacity: .65; }
+.chart-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.chart-opt:has(input:focus-visible) { outline: 2px solid var(--gold-2); outline-offset: 2px; }
+.chart-opt.on, .chart-opt:has(input:checked) { border-color: var(--gold); background: var(--gold-soft); opacity: 1; }
+.chart-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-name .tag { display: none; }
+.chart-nums { font-size: 10.5px; line-height: 1.3; color: var(--text-3); font-variant-numeric: tabular-nums; word-spacing: 1px; }
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 34px; }
+.bars i { flex: 1; background: var(--text-3); border-radius: 2px 2px 0 0; min-height: 2px; }
+.chart-opt.on .bars i, .chart-opt:has(input:checked) .bars i { background: var(--gold); }
 
-/* overlays */
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; background: var(--panel); border-left: 1px solid var(--line); padding: 14px; transform: translateX(100%); transition: transform .2s; z-index: 20; display: flex; flex-direction: column; }
+/* ---------- lobby ---------- */
+.lobby { max-width: 680px; margin: 0 auto; padding: 32px 18px 60px; }
+.lobby-card { display: grid; gap: 16px; }
+.room-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.code { font: 700 40px/1.1 var(--mono); letter-spacing: .22em; color: var(--gold-2); }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.section-head h3, .zone-head h3 { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-2); }
+.seat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.seat-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--ink-1); border: 1px solid var(--line); min-height: 52px; }
+.seat-row.empty { border-style: dashed; background: transparent; }
+.avatar.empty { border-style: dashed; background: transparent; }
+.seat-no { width: 18px; text-align: center; font-size: 12px; font-weight: 700; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.seat-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presence { font-size: 12px; color: var(--text-3); display: inline-flex; align-items: center; gap: 6px; }
+.presence::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: transparent; border: 1.5px solid var(--text-3); }
+.presence.on { color: var(--good); }
+.presence.on::before { background: var(--good); border-color: var(--good); }
+.lobby-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; }
+.waiting { display: inline-flex; align-items: center; gap: 10px; color: var(--text-2); }
+.hint { padding: 10px 12px; border-radius: 10px; background: var(--gold-soft); color: var(--gold-2); font-size: 14px; }
+.connecting { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 80px 20px; color: var(--text-2); }
+
+/* =================== the table =================== */
+.table {
+  position: relative; display: grid; gap: 14px; padding: 14px 16px 16px;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(340px, 380px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "opps opps opps" "missions stage values" "dock dock dock";
+  min-height: calc(100vh - var(--topbar-h));
+  overflow-x: clip;
+}
+.zone { position: relative; background: rgba(255,255,255,.022); border: 1px solid rgba(255,255,255,.06); border-radius: 16px; padding: 12px 14px; min-width: 0; }
+.zone-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; min-height: 22px; }
+.zone-head h3 { display: inline-flex; align-items: center; gap: 6px; }
+.zone-head h3 .ic { width: 14px; height: 14px; }
+.zone-head h3 .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.zone-note { font-size: 12px; color: var(--text-3); margin-top: 8px; }
+
+/* opponents */
+.opps { grid-area: opps; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 12px; }
+.n1 .opps { --n: 1; grid-template-columns: minmax(0, 460px); justify-content: center; }
+.n2 .opps { --n: 2; grid-template-columns: repeat(2, minmax(0, 460px)); justify-content: center; }
+.n3 .opps { --n: 3; } .n4 .opps { --n: 4; }
+.seat-zone {
+  display: grid; gap: 8px; align-content: start; min-width: 0; padding: 10px 12px; border-radius: 14px;
+  background: linear-gradient(180deg, var(--ink-2), #111925); border: 1px solid var(--line); transition: box-shadow .2s, border-color .2s;
+}
+.seat-zone.acting { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px rgba(242,184,75,.25); }
+.seat-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.seat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.seat-head .coins { font-size: 16px; }
+.seat-status { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.seat-zone.has-bid .bidlabel { color: var(--good); }
+.seat-zone.acting .bidlabel { color: var(--gold-2); }
+.seat-hand { margin-left: auto; display: inline-flex; align-items: center; }
+.seat-hand .pcard + .pcard { margin-left: -6px; }
+.revealed { display: inline-flex; gap: 2px; align-items: center; opacity: .6; }
+.fan .revealed { align-self: center; gap: 4px; }
+.fan .revealed .gem { width: 22px; height: 22px; }
+.hand-n { margin-left: 6px; font-size: 12px; font-weight: 700; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.seat-coll { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 32px; }
+
+/* collection chips */
+.gchip { position: relative; display: inline-flex; }
+.pcard.tile { --w: 24px; height: 30px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--ivory), inset 0 0 0 2.2px rgba(150,115,50,.28), 0 1px 3px rgba(0,0,0,.35); }
+.pcard.tile .gem { width: 17px; height: 17px; }
+.gchip .badge-n { position: absolute; right: -9px; bottom: -6px; z-index: 2; padding: 1px 5px; border-radius: 99px; font: 800 11px/1.25 var(--font); font-variant-numeric: tabular-nums; background: var(--ink-1); color: var(--text); border: 1px solid var(--line-2); }
+.gchip .badge-n::before { content: '×'; font-weight: 600; opacity: .7; }
+.gchip:has(.badge-n) { margin-right: 8px; }
+.pcard.lchip, .pcard.mchip { --w: auto; width: auto; height: 30px; flex-direction: row; gap: 5px; padding: 0 8px; border-radius: 7px; border: 0; color: #fff; font-size: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.35); white-space: nowrap; }
+.pcard.lchip .k { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
+.pcard.lchip b { font-variant-numeric: tabular-nums; }
+.pcard.lchip .lk { font-size: 11px; opacity: .8; }
+.pcard.lchip.loan { background: #6a2230; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.pcard.lchip.invest { background: #105a52; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.pcard.mchip { background: linear-gradient(170deg, var(--ivory), var(--ivory-2)); color: var(--card-ink); }
+.pcard.mchip .ic { width: 14px; height: 14px; color: #b9801d; }
+
+/* missions */
+.missions-zone { grid-area: missions; }
+.mission-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pcard.mission { --w: auto; width: auto; height: auto; min-height: 92px; padding: 10px 6px 8px; justify-content: space-between; gap: 6px; border-radius: 10px;
+  box-shadow: inset 0 0 0 3px var(--ivory), inset 0 0 0 4px rgba(150,115,50,.28), 0 2px 5px rgba(0,0,0,.35); }
+.pcard.mission .req { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+.pcard.mission .req .gem { width: 20px; height: 20px; }
+.pcard.mission .reward { font: 700 19px/1 var(--serif); color: #8a5d10; font-variant-numeric: tabular-nums; }
+.pcard.mission .prog { position: absolute; top: -8px; right: -6px; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: var(--good); color: #062014; }
+
+/* the auction */
+.stage { grid-area: stage; display: flex; flex-direction: column; }
+.stage-row { flex: 1; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 0 4px; }
+.lot-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.lot-slot.live .pcard.lot { box-shadow: inset 0 0 0 3px rgba(255,255,255,.75), inset 0 0 0 4.7px rgba(0,0,0,.25), 0 0 0 3px var(--gold), 0 0 30px rgba(242,184,75,.35); }
+.lot-wrap { position: relative; }
+.stage-arrow { color: var(--gold); display: inline-flex; }
+.stage-arrow.off { visibility: hidden; }
+.stage-arrow .ic { width: 26px; height: 26px; }
+.offer { display: flex; gap: 12px; }
+.offer.idle { opacity: .6; }
+.offer-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.offer-slot.stake .pcard { box-shadow: inset 0 0 0 4px var(--ivory), inset 0 0 0 5px rgba(150,115,50,.28), 0 0 0 3px var(--gold), 0 0 22px rgba(242,184,75,.3); }
+.slot-label { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
+.offer-slot.stake .slot-label { color: var(--gold-2); }
+.bid-count { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.bid-count .pips { display: inline-flex; gap: 4px; }
+.bid-count .pips i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--text-3); }
+.bid-count .pips i.on { background: var(--good); border-color: var(--good); }
+.bid-count.hot { color: var(--gold-2); }
+.last { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.06); font-size: 13.5px; color: var(--text-2); min-height: 32px; }
+
+/* loan / investment explainer */
+.lot-help { position: absolute; top: -10px; right: -10px; z-index: 3; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%;
+  background: var(--gold); color: var(--gold-ink); border: 2px solid var(--ink-1); font-weight: 800; font-size: 14px; }
+.lot-help:hover:not(:disabled) { background: var(--gold-2); border-color: var(--ink-1); transform: scale(1.08); }
+.lot-explain { position: absolute; left: calc(100% + 16px); top: -20px; width: min(320px, 86vw); z-index: 16; display: grid; gap: 8px;
+  background: var(--ink-2); border: 1px solid var(--gold); border-radius: 14px; padding: 14px 16px; font-size: 13.5px; line-height: 1.5; text-align: left; color: var(--text);
+  box-shadow: 0 16px 40px rgba(0,0,0,.6); }
+.lot-explain h4 { font-size: 15px; }
+.lot-explain .ex { background: var(--gold-soft); border-radius: 10px; padding: 8px 10px; }
+.lot-explain button { justify-self: end; }
+
+/* value board */
+.values { grid-area: values; transition: box-shadow .3s, border-color .3s; }
+.vrows { display: grid; gap: 4px; }
+.vrow { display: grid; grid-template-columns: 74px 1fr 46px; align-items: center; gap: 8px; padding: 4px 0 13px; }
+.vgem { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.vgem > .gem { width: 24px; height: 24px; }
+.vname { display: grid; font-size: 13px; font-weight: 600; text-transform: capitalize; line-height: 1.15; }
+.vtrack { display: flex; align-items: center; gap: 3px; }
+.vcells { display: flex; gap: 3px; }
+.vslot, .vzero { position: relative; width: 26px; height: 32px; border-radius: 6px; flex-shrink: 0; }
+.vslot { border: 1.5px dashed rgba(255,255,255,.14); }
+.vzero { width: 12px; border: 0; }
+.pcard.vslot { --w: 26px; height: 32px; border: 1px solid rgba(60,40,10,.35); border-radius: 6px; box-shadow: inset 0 0 0 2px var(--ivory), inset 0 0 0 2.8px rgba(150,115,50,.25), 0 1px 3px rgba(0,0,0,.35); }
+.pcard.vslot .gem { width: 17px; height: 17px; }
+.vslot::after, .vzero::after { content: attr(data-v); position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); font-size: 10.5px; font-weight: 600; color: #67768d; font-variant-numeric: tabular-nums; }
+.vslot.cur::after, .vzero.cur::after { color: var(--gold-2); font-weight: 800; }
+.pcard.vslot.cur { box-shadow: inset 0 0 0 2px var(--ivory), 0 0 0 2px var(--gold), 0 1px 3px rgba(0,0,0,.35); }
+.vslot.next { border-color: rgba(242,184,75,.45); }
+.vslot.next::after { color: var(--text-3); }
+.vval { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.vval b { font: 700 24px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.values .zone-note, .missions-zone .zone-note { margin-top: 12px; line-height: 1.45; }
+.table.spot-reveal .values .zone-note { display: none; }
+
+/* your dock */
+.dock {
+  grid-area: dock; position: relative; z-index: 2; display: grid; grid-template-columns: minmax(360px, 1.25fr) minmax(0, 2fr); gap: 18px;
+  padding: 14px 16px; border-radius: 18px; background: linear-gradient(180deg, #172233, #121b28); border: 1px solid var(--line-2);
+  box-shadow: 0 -6px 24px rgba(0,0,0,.25); transition: border-color .25s, box-shadow .25s;
+}
+.dock.acting { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 34px rgba(242,184,75,.18); }
+.dock-me { display: grid; grid-template-columns: auto minmax(180px, 1fr) minmax(200px, 1.1fr); gap: 14px; align-items: stretch; }
+.dock-me > div { background: rgba(0,0,0,.16); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.dock-me .zone-head { margin-bottom: 8px; }
+.purse { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 128px; }
+.purse-name { display: flex; align-items: center; gap: 8px; font-size: 15px; max-width: 160px; }
+.purse-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.purse-name .crown { margin-left: 0; }
+.purse-bid { display: flex; align-items: center; gap: 8px; }
+.hand-zone { display: flex; flex-direction: column; }
+.fan { display: flex; justify-content: center; align-items: flex-end; padding: 4px 6px 6px; flex: 1; min-height: 90px; }
+.fan .pcard { transform: rotate(calc(var(--i) * 6deg)) translateY(calc(var(--i) * var(--i) * 2px)); transform-origin: 50% 140%; transition: transform .18s var(--ease-out), box-shadow .18s; }
+.fan .pcard + .pcard { margin-left: calc(var(--w) * -.22); }
+.hand-zone .zone-note { text-align: center; margin-top: 2px; }
+.coll-zone .seat-coll { gap: 8px 10px; }
+.peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+
+/* prompt: what to do now */
+.dock-prompt { display: flex; min-width: 0; }
+.prompt { flex: 1; display: grid; gap: 12px; align-content: center; padding: 14px 16px; border-radius: 14px; background: rgba(0,0,0,.18); border: 1px solid transparent; }
+.prompt-main { display: grid; gap: 4px; }
+.prompt-title { font-size: 19px; font-weight: 650; line-height: 1.35; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.prompt-title .muted { font-weight: 500; }
+.prompt-title .num { font: 700 22px/1 var(--serif); }
+.prompt-sub { font-size: 13.5px; color: var(--text-2); }
+.prompt.done .eyebrow { color: var(--good); }
+.prompt.active { background: linear-gradient(180deg, rgba(242,184,75,.16), rgba(242,184,75,.06)); border-color: rgba(242,184,75,.55); }
+.prompt.active .eyebrow { color: var(--gold-2); display: flex; align-items: center; gap: 8px; }
+.your-move { display: inline-block; padding: 3px 10px; border-radius: 99px; background: var(--gold); color: var(--gold-ink); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; animation: nudge 2.4s ease-in-out infinite; }
+@keyframes nudge { 0%, 70%, 100% { transform: none; } 80% { transform: scale(1.08); } 90% { transform: scale(.98); } }
+.bidrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bidbox { display: flex; align-items: center; background: var(--ink-1); border: 1px solid var(--line-2); border-radius: 12px; padding: 3px; }
+.bidbox input { width: 76px; min-height: 44px; border: 0; background: transparent; text-align: center; font: 700 24px/1 var(--serif); font-variant-numeric: tabular-nums; padding: 0; -moz-appearance: textfield; appearance: textfield; }
+.bidbox input::-webkit-outer-spin-button, .bidbox input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.bidbox input:focus { box-shadow: none; }
+.bidbox:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+.stepbtn { width: 44px; height: 44px; min-height: 0; padding: 0; font-size: 22px; border-radius: 9px; background: var(--ink-3); border-color: transparent; }
+#bidBtn { min-height: 50px; padding: 0 24px; font-size: 16px; border-radius: 12px; }
+.bid-cap { font-size: 13px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.rps-btn { flex-direction: column; gap: 2px; min-height: 76px; border-radius: 14px; background: var(--ink-1); border-color: var(--gold); font-size: 14px; }
+.rps-btn .emo { font-size: 30px; line-height: 1; }
+.rps-btn:hover:not(:disabled) { background: var(--gold-soft); border-color: var(--gold-2); }
+.prompt.reveal { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.point-down { display: flex; align-items: center; color: var(--gold-2); }
+.point-down .ic { width: 30px; height: 30px; animation: bob 1.1s ease-in-out infinite; }
+.point-down .ic.side { animation-name: nudge-x; }
+.point-down .ic:not(.side) { display: none; }
+@keyframes bob { 50% { transform: translateY(5px); } }
+@keyframes nudge-x { 50% { transform: translateX(5px); } }
+
+/* tips on demand: hidden unless switched on with a "?" */
+.tip { display: none; }
+.table.tips-on .tip { display: block; }
+.tip-btn { width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 13px; font-weight: 800; background: transparent; border: 1.5px solid var(--line-2); color: var(--text-3); }
+.tip-btn:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: var(--text-3); color: var(--text); }
+.tip-btn.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
+.firstbar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px 0; color: var(--text-2); font-size: 14px; }
+.firstbar + .table { min-height: calc(100vh - var(--topbar-h) - 46px); }
+
+/* ---------- "your move" spotlights ----------
+   Reveal: the rest of the table dims; your hand lifts and glows, each card
+   shows what it would do; the value board is lit as the destination.
+   Rock-paper-scissors: the table dims around the prompt. Bidding stays
+   undimmed (you need the table to decide) but the dock and prompt are gold. */
+.table > .opps, .table > .missions-zone, .table > .stage, .table > .values, .dock-me > .purse, .dock-me > .coll-zone { transition: opacity .35s, filter .35s; }
+.table.spot-on.spot-reveal > .opps, .table.spot-on.spot-reveal > .missions-zone, .table.spot-on.spot-reveal > .stage,
+.table.spot-on.spot-rps > .opps, .table.spot-on.spot-rps > .missions-zone, .table.spot-on.spot-rps > .values,
+.table.spot-on .dock-me > .purse, .table.spot-on .dock-me > .coll-zone { opacity: .32; filter: saturate(.5); }
+.table.spot-on.spot-rps .dock-me > .hand-zone { opacity: .32; filter: saturate(.5); }
+.table.spot-on.spot-rps > .stage { opacity: .75; }
+.table.spot-reveal > .values.target { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 32px rgba(242,184,75,.22); }
+.vslot.next.aim { border: 2px solid var(--gold); background: var(--gold-soft); animation: glow 1.6s ease-in-out infinite; }
+.vslot.next.aim::after { color: var(--gold-2); font-weight: 800; }
+@keyframes glow { 50% { box-shadow: 0 0 12px rgba(242,184,75,.6); } }
+.hand-zone.pick { background: var(--gold-soft) !important; box-shadow: inset 0 0 0 1.5px var(--gold); }
+.fan.pick { gap: 12px; padding-bottom: 20px; }
+.fan.pick .pcard + .pcard { margin-left: 0; }
+.fan.pick .pcard { cursor: pointer; transform: none; box-shadow: inset 0 0 0 calc(var(--w) * .045) var(--ivory), 0 0 0 3px var(--gold), 0 8px 18px rgba(0,0,0,.45); animation: lift 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * .15s + .3s); }
+.fan.pick .pcard:hover, .fan.pick .pcard:focus-visible { animation: none; transform: translateY(-12px) scale(1.06); box-shadow: inset 0 0 0 calc(var(--w) * .045) var(--ivory), 0 0 0 3px var(--gold-2), 0 0 26px rgba(242,184,75,.55); outline: none; }
+@keyframes lift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.pcard .effect { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); padding: 2px 7px; border-radius: 99px; background: var(--ink-1); border: 1px solid var(--gold); color: var(--gold-2); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.sent { pointer-events: none; opacity: .55; transition: opacity .15s; }
+
+/* ---------- overlays ---------- */
+.modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4,7,12,.66); backdrop-filter: blur(3px); }
+.modal-card { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: 16px; padding: 22px; border-radius: 20px; background: var(--ink-2); border: 1px solid var(--line-2); box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.modal-card.wide { width: min(820px, 100%); }
+.modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.modal-head h2 { font: 700 24px/1.15 var(--serif); }
+.bigchart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 220px; align-items: end; padding: 0 4px; }
+.bc-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.bc-col b { font-size: 15px; }
+.bc-bar { width: 100%; max-width: 46px; border-radius: 6px 6px 0 0; background: linear-gradient(180deg, var(--gold-2), var(--gold)); }
+.bc-i { font-size: 12px; font-weight: 700; color: var(--text-3); padding-top: 4px; border-top: 1px solid var(--line-2); width: 100%; text-align: center; }
+.bc-gems { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-height: 22px; }
+.bc-gems .gem { width: 18px; height: 18px; }
+.rules-card .howsteps { grid-template-columns: repeat(2, 1fr); }
+.rules-more { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+.rules-more h3 { font-size: 14px; margin-bottom: 4px; color: var(--gold-2); }
+.rules-more p { font-size: 13.5px; color: var(--text-2); }
+.rules-more .ic { width: 13px; height: 13px; vertical-align: -1px; }
+
+/* results */
+.results { gap: 18px; }
+.results h2 { font: 700 30px/1.15 var(--serif); }
+.results h2 .muted { font: 500 17px var(--font); }
+.final-values { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.fv { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border-radius: 12px; background: var(--ink-1); border: 1px solid var(--line); }
+.fv .gem { width: 28px; height: 28px; }
+.fv b { font: 700 22px/1.1 var(--serif); }
+.ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ranking li { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(60px, 160px) 58px; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--ink-1); border: 1px solid var(--line); }
+.ranking li.win { border-color: var(--gold); background: linear-gradient(90deg, rgba(242,184,75,.14), var(--ink-1) 70%); }
+.rank { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; background: var(--ink-4); color: var(--text-2); }
+.ranking li.win .rank { background: var(--gold); color: var(--gold-ink); }
+.who b { font-size: 16px; }
+.breakdown { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.gem-detail { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.rg { display: inline-flex; align-items: center; gap: 3px; }
+.rg .gem { width: 14px; height: 14px; }
+.bar { height: 8px; border-radius: 99px; background: var(--ink-4); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--text-3); }
+.ranking li.win .bar i { background: var(--gold); }
+.total { font: 700 26px/1 var(--serif); text-align: right; }
+
+/* history */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 28; width: min(380px, 92vw); display: flex; flex-direction: column; background: var(--ink-2); border-left: 1px solid var(--line-2); box-shadow: -20px 0 40px rgba(0,0,0,.4); transform: translateX(105%); transition: transform .22s var(--ease-out); }
 .drawer.open { transform: none; }
-.drawer .log { max-height: none; flex: 1; }
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 30; }
-.modal-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 12px; max-width: 520px; }
-.modal-card.wide { max-width: 680px; width: 92vw; }
+.drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.drawer-head h2 { font: 700 22px/1 var(--serif); }
+.log { flex: 1; overflow-y: auto; padding: 6px 16px 20px; }
+.log section { padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.log h4 { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--gold-2); margin-bottom: 4px; }
+.log p { font-size: 13.5px; color: var(--text-2); padding: 2px 0; }
 
+/* pass-and-play curtain */
+.curtain { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(6,10,16,.94); backdrop-filter: blur(16px); }
+.curtain-card { text-align: center; display: grid; gap: 14px; justify-items: center; max-width: 460px; }
+.curtain-lock { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--gold-soft); color: var(--gold-2); }
+.curtain-lock .ic { width: 26px; height: 26px; }
+.curtain-name { font: 700 48px/1.05 var(--serif); color: var(--gold-2); }
+.curtain-task { font-size: 17px; }
+.recap { width: 100%; display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line); }
+
+/* bars and toasts */
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 60; max-width: calc(100vw - 32px); padding: 11px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.5); background: #5a1d24; border: 1px solid var(--bad); color: #fff; }
+.toast.ok { background: #123b2a; border-color: var(--good); }
+.netbar { position: fixed; top: calc(var(--topbar-h) + 10px); left: 50%; transform: translateX(-50%); z-index: 50; padding: 7px 16px; border-radius: 99px; font-size: 13px; font-weight: 600; background: #3a2c0d; color: var(--gold-2); border: 1px solid var(--gold); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.updatebar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 16px; border-radius: 99px; font-size: 14px; background: var(--ink-2); border: 1px solid var(--gold); box-shadow: 0 8px 26px rgba(0,0,0,.5); }
+
+/* table animations (anim.js) */
+.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
+.fx-fly { position: absolute; perspective: 700px; will-change: transform; }
+.fx-flipper { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.fx-flipper > * { position: absolute !important; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.fx-flipper > .fx-back { transform: rotateY(180deg) !important; }
+.fx-fly .pcard { box-shadow: 0 12px 26px rgba(0,0,0,.5); animation: none !important; }
+.fx-coin { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1b8, #f2b84b 45%, #b9801d); box-shadow: 0 0 0 1px #8a5d10, 0 2px 0 #8a5d10; }
+.fx-token { position: absolute; width: 28px; height: 28px; perspective: 300px; }
+.fx-token .fx-flipper > .token { width: 28px; height: 28px; }
+.fx-banner { position: absolute; padding: 9px 20px; border-radius: 99px; font-size: 15px; font-weight: 500; white-space: nowrap; color: #fff;
+  background: rgba(14,21,32,.96); border: 1px solid var(--gold); box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+.fx-banner .gem { margin: 0 2px; }
+.fx-bubble { position: absolute; padding: 2px 10px; border-radius: 14px; font-size: 28px; line-height: 1.3; background: #fff; color: #111; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+
+/* ---------- medium screens ---------- */
+@media (max-width: 1280px) {
+  .dock { grid-template-columns: 1fr; gap: 12px; }
+  .prompt { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .prompt .rps { min-width: 330px; }
+}
+@media (max-width: 1100px) {
+  .table { grid-template-columns: minmax(0, 1fr) minmax(320px, 360px); grid-template-areas: "opps opps" "stage values" "missions values" "dock dock"; grid-template-rows: auto auto 1fr auto; }
+  .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .howsteps { grid-template-columns: repeat(2, 1fr); }
+  .chart-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .lot-explain { left: 50%; top: calc(100% + 14px); transform: translateX(-50%); }
+}
 @media (max-width: 860px) {
-  .table { height: auto; min-height: 0; grid-template-columns: 1fr; grid-template-rows: auto;
-    grid-template-areas: "top" "left" "right" "mid" "me"; }
-  .seats-top, .seats-left, .seats-right { flex-direction: row; flex-wrap: wrap; justify-content: center; }
-  .me-row { flex-wrap: wrap; }
+  .play-grid { grid-template-columns: 1fr; }
+  .meter, .meter-label { display: none; }
 }
 
-.pcard.xs .locked { display: none; }
-.vd-val { min-height: 20px; }
+/* ---------- phones ---------- */
+@media (max-width: 720px) {
+  :root { --topbar-h: 50px; }
+  body { font-size: 15px; }
+  .topbar { padding: 0 10px; gap: 8px; }
+  .brand { font-size: 17px; }
+  .brand-name { display: none; }
+  #roomInfo { gap: 6px; justify-content: space-between; }
+  .tools .lbl { display: none; }
+  .tools button.icon { width: 40px; height: 40px; padding: 0; }
+  .tools .ic { width: 20px; height: 20px; }
+  .game-meta { gap: 8px; font-size: 13px; }
+  .meter { display: block; width: 44px; }
+  .home { padding: 22px 14px 40px; gap: 22px; }
+  .hero h1 { font-size: 36px; }
+  .lede { font-size: 15.5px; }
+  .hero-gems .pcard { --w: 46px; }
+  .card { padding: 18px 16px; }
+  .howsteps, .rules-card .howsteps, .rules-more { grid-template-columns: 1fr; }
+  .howstep { grid-template-columns: 96px 1fr; column-gap: 12px; padding: 14px 14px 14px 12px; }
+  .howstep .ill { grid-row: span 2; height: auto; transform: scale(.8); margin: 0; }
+  .howstep h3 { align-self: end; }
+  .chart-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .chart-opt { padding: 8px 6px 6px; }
+  .chart-name { font-size: 12px; }
+  .chart-name b { display: block; font-size: 14px; }
+  .chart-nums { display: none; }
+  .bars { height: 26px; gap: 1.5px; }
+  .lobby { padding: 16px 12px 40px; }
+  .code { font-size: 34px; }
 
-/* pass-and-play */
-.hand-zone { flex-direction: column; align-items: center; }
-.peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
-.curtain { position: fixed; inset: 0; z-index: 40; background: rgba(10,14,12,.92); backdrop-filter: blur(14px); display: flex; align-items: center; justify-content: center; padding: 20px; }
-.curtain-card { text-align: center; display: grid; gap: 14px; max-width: 460px; }
-.curtain-name { font-size: 40px; font-weight: 800; color: var(--accent); }
-.recap { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: grid; gap: 4px; }
-button.big { font-size: 18px; padding: 12px 20px; }
-#localCard select { max-width: 100%; }
+  .table { grid-template-columns: minmax(0, 1fr); grid-template-areas: "opps" "stage" "values" "missions" "dock"; grid-template-rows: none; gap: 10px; padding: 8px 8px 0; min-height: calc(100vh - var(--topbar-h)); align-content: start; }
+  .zone { padding: 10px; border-radius: 14px; }
+  .zone-head { margin-bottom: 6px; }
+  .opps, .n1 .opps, .n2 .opps { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(118px, 1fr); overflow-x: auto; gap: 8px; scrollbar-width: none; }
+  .opps::-webkit-scrollbar { display: none; }
+  .seat-zone { padding: 8px 9px; gap: 5px; border-radius: 12px; }
+  .seat-head { gap: 6px; }
+  .seat-head .avatar { display: none; }
+  .seat-name { font-size: 14px; }
+  .seat-name .tag { display: none; }
+  .seat-head .coins { font-size: 14px; }
+  .seat-head .coin { width: 13px; height: 13px; }
+  .seat-status { gap: 6px; min-height: 26px; }
+  .bidlabel { font-size: 11.5px; }
+  .seat-coll { gap: 4px 5px; min-height: 22px; }
+  .seat-coll .pcard.tile { --w: 18px; height: 22px; }
+  .seat-coll .pcard.tile .gem { width: 13px; height: 13px; }
+  .seat-coll .gchip .badge-n { font-size: 10px; right: -8px; bottom: -5px; padding: 0 4px; }
+  .seat-coll .pcard.lchip, .seat-coll .pcard.mchip { height: 22px; padding: 0 5px; font-size: 11px; }
+  .seat-coll .pcard.lchip .k, .seat-coll .pcard.lchip .lk { display: none; }
+  .seat-zone .seat-coll .empty-zone { font-size: 11.5px; }
 
-.netbar { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); background: #3a2f10; color: var(--accent); border: 1px solid var(--accent); padding: 6px 14px; border-radius: 99px; font-size: 13px; z-index: 50; }
+  .stage-row { gap: 8px; padding: 2px 0 0; }
+  .pcard.lg, .pcard.lot-empty { --w: 64px; }
+  .deck, .deck .pcard { --w: 34px; }
+  .deck-label { font-size: 10px; }
+  .deck .count { font-size: 11px; right: -7px; min-width: 20px; padding: 1px 4px; }
+  .offer { gap: 8px; }
+  .stage-arrow .ic { width: 18px; height: 18px; }
+  .slot-label { font-size: 9.5px; letter-spacing: .04em; }
+  .last { font-size: 12.5px; margin-top: 8px; padding-top: 8px; }
+  .lot-explain { position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; transform: none; z-index: 30; }
+
+  .vrow { grid-template-columns: 62px 1fr 38px; gap: 6px; padding: 2px 0 12px; }
+  .vgem > .gem { width: 20px; height: 20px; }
+  .vname { font-size: 12px; }
+  .vslot, .vzero, .pcard.vslot { width: 29px; height: 30px; }
+  .pcard.vslot { --w: 29px; }
+  .vzero { width: 10px; }
+  .vval b { font-size: 20px; }
+
+  .missions-zone { padding-bottom: 14px; }
+  .values .zone-note, .missions-zone .zone-note { display: none; }
+  .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .pcard.mission { min-height: 74px; padding: 8px 3px 6px; }
+  .pcard.mission .req .gem { width: 15px; height: 15px; }
+  .pcard.mission .reward { font-size: 16px; }
+
+  /* the dock sticks to the bottom: what to do + your hand are always in reach */
+  .dock { position: sticky; bottom: 0; z-index: 12; margin: 0 -8px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); gap: 8px; border-radius: 18px 18px 0 0; border-bottom: 0; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
+  .dock.acting { box-shadow: 0 0 0 1px var(--gold), 0 -10px 30px rgba(0,0,0,.5); }
+  .prompt { grid-template-columns: 1fr; padding: 10px 12px; gap: 8px; }
+  .prompt-title { font-size: 16.5px; }
+  .prompt-sub { font-size: 12.5px; }
+  .prompt .rps { min-width: 0; }
+  .rps-btn { min-height: 62px; }
+  .bidrow { flex-wrap: nowrap; }
+  .bidbox { flex: 1; justify-content: space-between; }
+  .bidrow .bid-cap { display: none; }
+  .tip-btn { width: 30px; height: 30px; }
+  .bidbox input { flex: 1; min-width: 0; }
+  #bidBtn { flex-shrink: 0; padding: 0 22px; }
+  .prompt.reveal { grid-template-columns: minmax(0, 1fr) auto; }
+  .dock-me { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "purse hand" "coll coll"; gap: 8px; }
+  .dock-me > div { padding: 8px 10px; }
+  .purse { grid-area: purse; min-width: 84px; gap: 4px; }
+  .purse-name { font-size: 13px; max-width: 96px; }
+  .purse-name .avatar { display: none; }
+  .coins.big .coin { width: 22px; height: 22px; margin-bottom: 5px; }
+  .coins.big b { font-size: 26px; }
+  .hand-zone { grid-area: hand; }
+  .coll-zone { grid-area: coll; }
+  .coll-zone .zone-head { display: none; }
+  .coll-zone .seat-coll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 8px 4px 0; }
+  .coll-zone::before { content: 'Collection'; display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); margin-bottom: 2px; }
+  .dock-me .zone-head h3 { font-size: 10.5px; }
+  .fan { min-height: 0; padding: 2px 4px 4px; }
+  .pcard.md { --w: 44px; }
+  .fan.pick { gap: 10px; padding-bottom: 14px; }
+  .fan.pick .pcard.md { --w: 50px; }
+  .modal { padding: 0; align-items: flex-end; }
+  .modal-card, .modal-card.wide { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .final-values { gap: 5px; }
+  .fv { padding: 8px 2px; }
+  .ranking li { grid-template-columns: 30px minmax(0, 1fr) 48px; gap: 10px; }
+  .ranking .bar { display: none; }
+  .results h2 { font-size: 25px; }
+  .curtain-name { font-size: 40px; }
+  .fx-banner { white-space: normal; width: 88vw; text-align: center; border-radius: 16px; }
+}
+
+@media (max-width: 1280px) {
+  .point-down .ic.side { display: none; }
+  .point-down .ic:not(.side) { display: inline; }
+}
+@media (max-width: 720px) {
+  .stage .pcard.lg, .stage .pcard.lot-empty { --w: 62px; }
+  .stage .deck, .stage .deck .pcard { --w: 32px; }
+  /* compact seats: name + coins / bid status / hand count + collection */
+  .seat-zone { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head head" "slot label" "hand coll"; column-gap: 6px; row-gap: 5px; align-items: center; }
+  .seat-head { grid-area: head; }
+  .seat-status { display: contents; }
+  .seat-zone .bidslot { grid-area: slot; width: 24px; height: 24px; }
+  .seat-zone .bidslot .token { width: 24px; height: 24px; font-size: 12px; }
+  .seat-zone .bidlabel { grid-area: label; overflow: hidden; text-overflow: ellipsis; }
+  .seat-hand { grid-area: hand; margin-left: 0; align-self: center; }
+  .seat-hand .pcard:nth-child(n+2) { display: none; }
+  .hand-n { margin-left: 3px; }
+  .seat-zone .seat-coll { grid-area: coll; }
+  .seat-zone .seat-coll .empty-zone { display: none; }
+
+  /* compact dock: one row of coins / hand / collection under the prompt */
+  .dock-me { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "purse hand coll"; align-items: stretch; }
+  .purse { min-width: 0; padding: 6px 8px !important; }
+  .purse-name { display: none; }
+  .purse .muted.small { font-size: 11px; }
+  .purse-bid .bidlabel { display: none; }
+  .hand-zone .zone-head h3 .muted { display: none; }
+  .fan .pcard + .pcard { margin-left: calc(var(--w) * -.3); }
+  .pcard.md { --w: 38px; }
+  .coll-zone .seat-coll { flex-wrap: wrap; overflow: visible; gap: 6px 8px; padding: 2px 0; }
+  .coll-zone .pcard.tile { --w: 20px; height: 25px; }
+  .coll-zone .pcard.tile .gem { width: 14px; height: 14px; }
+  .coll-zone .pcard.lchip, .coll-zone .pcard.mchip { height: 25px; padding: 0 6px; font-size: 11px; }
+  .coll-zone .pcard.lchip .lk { display: none; }
+  .coll-zone .empty-zone { font-size: 12px; }
+  /* your reveal: the hand takes the whole row */
+  .table.spot-reveal .dock-me > .purse, .table.spot-reveal .dock-me > .coll-zone { display: none; }
+  .table.spot-reveal .dock-me { grid-template-columns: 1fr; grid-template-areas: "hand"; }
+  .fan.pick .pcard.md { --w: 52px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .your-move, .fan.pick .pcard, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
+}
 
 </style>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="logo">◆</span> Gem Auction</div>
+    <div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 23 12 12 23 1 12z" fill="#f2b84b"/><path d="M12 5.2 5.2 12h13.6z" fill="#fff" opacity=".45"/></svg><span class="brand-name">Gem Auction</span></div>
     <div id="roomInfo"></div>
   </header>
   <main id="app"></main>
@@ -568,7 +1062,8 @@ function awardLot(s, seat, bid, tieBreak) {
     : tieBreak === 'rps' ? ' (won at rock-paper-scissors)' : '';
   const what = lot.kind === 'treasure' ? `, taking ${taken.join(' + ') || 'nothing'}` : '';
   log(s, `${p.name} wins ${describeLot(lot)} for ${bid}${why}${what}.`);
-  s.lastAuction = { round: s.round, lot, winner: p.id, bid, bids: { ...s.bids }, taken, tieBreak, revealed: null };
+  s.lastAuction = { round: s.round, lot, winner: p.id, bid, bids: { ...s.bids }, taken, tieBreak, revealed: null,
+    rpsHistory: s.rps ? s.rps.history.slice() : null };
   s.prevWinner = seat;
   s.rps = null;
 
@@ -709,8 +1204,11 @@ function viewFor(s, playerId) {
       locked: lockedCoins(p),
       gems: p.gems,
       loans: p.loans, invests: p.invests, missions: p.missions,
-      handCount: p.hand.length,
-      hand: p.id === playerId || over ? p.hand.slice().sort() : null, // ZONE: hand is private
+      // At the end every hand goes face up into the value display (END-2): the
+      // hands are then empty on the table; endReveal says what each one held.
+      handCount: over ? 0 : p.hand.length,
+      hand: over ? [] : p.id === playerId ? p.hand.slice().sort() : null, // ZONE: hand is private
+      endReveal: over ? p.hand.slice().sort() : null,
       hasBid: s.bids[p.id] !== undefined,
       bidCap: s.phase === 'bidding' ? bidCap(s, p) : null,
     })),
@@ -990,6 +1488,535 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
 </script>
   <script>
 'use strict';
+// Table animations. The page redraws the whole table on every update, so this
+// compares the previous and the next game view and replays what happened in
+// between over the new table: bids flip face up, gems and cards fly to where
+// they now are, coins are counted, and a short caption says what is going on.
+//
+// Elements are found by their data-k keys (see app.js). Before a redraw the
+// caller captures where every key was; a card that moves is drawn by a
+// temporary clone flying from its old place, while the real card in the new
+// table stays hidden until the clone lands.
+(function () {
+  const EMOJI = { rock: '✊', paper: '✋', scissors: '✌️' };
+
+  function create(T) { // T: { esc, lotCard }
+    let speed = 1;
+    let layer = null;
+    let gen = 0;
+    let timers = [];
+    let anims = [];
+    let cleanups = [];
+    let stacks = new Map();
+    let endAt = 0;
+    let curBanner = null;
+
+    const ms = (s) => s * 1000 * speed;
+    const $ = (k) => document.querySelector(`#app [data-k="${k}"]`);
+    const div = (cls) => { const d = document.createElement('div'); d.className = cls; return d; };
+    const fromHtml = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
+    const track = (a) => { anims.push(a); return a; };
+    const at = (t, fn) => { const g = gen; timers.push(setTimeout(() => g === gen && fn(), ms(t))); };
+    const isRect = (x) => x && typeof x.left === 'number' && !(x instanceof Element);
+    const rectOf = (x) => (!x ? null : isRect(x) ? x : x.getBoundingClientRect());
+
+    function hide(el) {
+      if (!el) return;
+      el.style.visibility = 'hidden';
+      cleanups.push(() => { el.style.visibility = ''; });
+    }
+    const show = (el) => { if (el) el.style.visibility = ''; };
+
+    function pulse(el, k = 1.3) {
+      if (!el || !speed) return;
+      track(el.animate([{ transform: 'scale(1)' }, { transform: `scale(${k})` }, { transform: 'scale(1)' }], { duration: ms(0.32) }));
+    }
+
+    // Fades/scales an element in at time t (invisible until then).
+    function enter(t, el, dur = 0.35, from = 'scale(.6)') {
+      if (!el) return;
+      track(el.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }],
+        { duration: ms(dur), delay: ms(t), fill: 'backwards', easing: 'cubic-bezier(.3,1.3,.5,1)' }));
+    }
+
+    // Number in `el` counts from `from` to `to` starting at time t.
+    function count(t, el, from, to, dur = 0.6) {
+      if (!el || from === to) return;
+      const final = el.textContent;
+      el.textContent = from;
+      cleanups.push(() => { el.textContent = final; });
+      at(t, () => {
+        const g = gen;
+        const t0 = performance.now();
+        const D = Math.max(1, ms(dur));
+        const step = (now) => {
+          if (g !== gen) return;
+          const k = Math.min(1, (now - t0) / D);
+          el.textContent = Math.round(from + (to - from) * k);
+          if (k < 1) requestAnimationFrame(step); else el.textContent = final;
+        };
+        requestAnimationFrame(step);
+        pulse(el.parentElement, 1.15);
+      });
+    }
+
+    function cardFace(el, w) {
+      el.removeAttribute('id');
+      el.removeAttribute('data-k');
+      el.querySelectorAll('[id],[data-k]').forEach((x) => { x.removeAttribute('id'); x.removeAttribute('data-k'); });
+      Object.assign(el.style, { visibility: '', margin: '0', width: '100%', height: '100%', transform: 'none', position: 'relative' });
+      el.style.setProperty('--w', `${w}px`);
+      return el;
+    }
+
+    // A card travels from `from` (a rect captured on the old table, or an
+    // element) to the element `to`, along a small arc, optionally turning over
+    // (o.back = the back's class). With o.hold the card already sits at its
+    // starting place until it leaves, so things still look where they were.
+    function fly(t, from, to, o = {}) {
+      from = rectOf(from);
+      if (!from || !from.width || !to || !layer) { if (o.land) at(t, o.land); return; }
+      const hideTarget = o.hideTarget !== false;
+      if (hideTarget) hide(to);
+      const dur = o.dur || 0.7;
+      const g = gen;
+      const delay = o.hold ? ms(t) : 0;
+      const start = () => {
+        if (g !== gen) return;
+        const r = rectOf(o.toRect || to);
+        if (!r || !r.width) { if (hideTarget) show(to); if (o.land) o.land(); return; }
+        const box = div('fx-fly');
+        Object.assign(box.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+        const face = cardFace(o.html ? fromHtml(o.html) : to.cloneNode(true), from.width);
+        if (o.back) {
+          const fl = div('fx-flipper');
+          const back = cardFace(fromHtml(`<div class="pcard back ${o.back}"></div>`), from.width);
+          back.classList.add('fx-back');
+          fl.append(face, back);
+          box.appendChild(fl);
+          track(fl.animate([
+            { transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.2 },
+            { transform: 'rotateY(0deg)', offset: 0.8 }, { transform: 'rotateY(0deg)' },
+          ], { duration: ms(dur), delay, fill: 'both' }));
+        } else box.appendChild(face);
+        layer.appendChild(box);
+        const dx = r.left + r.width / 2 - (from.left + from.width / 2);
+        const dy = r.top + r.height / 2 - (from.top + from.height / 2);
+        const s1 = o.vanish ? 0.35 : r.width / from.width;
+        const lift = Math.min(70, 14 + Math.hypot(dx, dy) * 0.12);
+        const rot = dx >= 0 ? 7 : -7;
+        const mid = Math.max(1, (1 + s1) / 2) * 1.1;
+        const a = track(box.animate([
+          { transform: 'translate(0,0) scale(1)', opacity: 1 },
+          { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - lift}px) scale(${mid}) rotate(${rot}deg)`, opacity: 1, offset: 0.5 },
+          { transform: `translate(${dx}px, ${dy}px) scale(${s1})`, opacity: o.vanish ? 0 : 1 },
+        ], { duration: ms(dur), delay, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'both' }));
+        a.onfinish = () => {
+          box.remove();
+          if (g !== gen) return;
+          if (hideTarget) show(to);
+          if (o.land) o.land();
+        };
+      };
+      if (o.hold) start(); else at(t, start);
+    }
+
+    // A few coins hop from one place to another.
+    function coinRain(t, from, to, n) {
+      for (let i = 0; i < n; i++) at(t + i * 0.08, () => {
+        const a = rectOf(from), b = rectOf(to);
+        if (!a || !b || !layer) return;
+        const c = div('fx-coin');
+        const x0 = a.left + a.width / 2 - 8, y0 = a.top + a.height / 2 - 8;
+        const dx = b.left + b.width / 2 - 8 - x0, dy = b.top + b.height / 2 - 8 - y0;
+        Object.assign(c.style, { left: `${x0}px`, top: `${y0}px` });
+        layer.appendChild(c);
+        const lift = 30 + Math.random() * 25;
+        track(c.animate([
+          { transform: 'translate(0,0) scale(.6)', opacity: 0 },
+          { transform: `translate(${dx / 2}px, ${dy / 2 - lift}px) scale(1.1)`, opacity: 1, offset: 0.45 },
+          { transform: `translate(${dx}px, ${dy}px) scale(.9)`, opacity: 1, offset: 0.9 },
+          { transform: `translate(${dx}px, ${dy}px) scale(.5)`, opacity: 0 },
+        ], { duration: ms(0.65), easing: 'ease-in-out' })).onfinish = () => c.remove();
+      });
+    }
+
+    // Caption along the bottom of the auction area, one at a time.
+    function banner(t, html, dur = 1.8) {
+      at(t, () => {
+        const ref = $('market') || $('mid');
+        if (!ref || !layer) return;
+        if (curBanner) curBanner.remove();
+        const r = ref.getBoundingClientRect();
+        const b = div('fx-banner');
+        b.innerHTML = html;
+        layer.appendChild(b);
+        const h = b.offsetHeight || 40;
+        Object.assign(b.style, { left: `${r.left + r.width / 2}px`, top: `${Math.max(8, Math.min(window.innerHeight - h - 12, r.bottom - h - 14))}px` });
+        curBanner = b;
+        const base = 'translate(-50%,0)';
+        track(b.animate([
+          { opacity: 0, transform: `${base} translateY(10px) scale(.95)` },
+          { opacity: 1, transform: base, offset: 0.12 },
+          { opacity: 1, transform: base, offset: 0.86 },
+          { opacity: 0, transform: `${base} translateY(-6px)` },
+        ], { duration: ms(dur), easing: 'ease-out', fill: 'both' })).onfinish = () => b.remove();
+      });
+    }
+
+    // Speech-bubble over an element (rock-paper-scissors throws).
+    function bubble(t, el, text, dur = 1.6) {
+      at(t, () => {
+        if (!el || !layer) return;
+        const r = el.getBoundingClientRect();
+        const b = div('fx-bubble');
+        b.textContent = text;
+        Object.assign(b.style, { left: `${r.left + r.width / 2}px`, top: `${r.top - 4}px` });
+        layer.appendChild(b);
+        const base = 'translate(-50%,-100%)';
+        track(b.animate([
+          { opacity: 0, transform: `${base} scale(.3)` },
+          { opacity: 1, transform: `${base} scale(1.1)`, offset: 0.15 },
+          { opacity: 1, transform: base, offset: 0.25 },
+          { opacity: 1, transform: base, offset: 0.85 },
+          { opacity: 0, transform: base },
+        ], { duration: ms(dur), fill: 'both' })).onfinish = () => b.remove();
+      });
+    }
+
+    // A stack drawn with its final count, receiving cards one by one: the new
+    // cards stay hidden and the badge shows the old count until each lands.
+    function stack(key, oldN, cap, onCount) {
+      if (stacks.has(key)) return stacks.get(key);
+      const el = $(key);
+      let s = { next: () => null, land: () => {} };
+      if (el) {
+        const cards = [...el.children].filter((c) => c.classList.contains('pcard') && !c.classList.contains('slot-empty'));
+        const badge = el.querySelector('.badge-n');
+        const hidden = cards.slice(Math.min(oldN, cap));
+        hidden.forEach(hide);
+        let n = oldN, i = 0, j = 0;
+        const setBadge = () => { if (badge) { badge.textContent = n; badge.style.visibility = n > 1 ? '' : 'hidden'; } };
+        if (badge) { const final = badge.textContent; cleanups.push(() => { badge.textContent = final; badge.style.visibility = ''; }); }
+        setBadge();
+        if (onCount) onCount(n, false);
+        s = {
+          next: () => hidden[i++] || cards[cards.length - 1] || el,
+          land: () => { show(hidden[j++]); n++; setBadge(); pulse(badge); if (onCount) onCount(n, true); },
+        };
+      }
+      stacks.set(key, s);
+      return s;
+    }
+
+    // ---------- what happened between two views ----------
+
+    function play(P, N, rects) {
+      finish();
+      layer = document.querySelector('#app .fx-layer');
+      if (!speed || !layer || !N) return 0;
+      gen++;
+      stacks = new Map();
+      const g = gen;
+      const ctx = {
+        P, N,
+        old: (k) => rects.get(k) || null,
+        cur: (k) => { const e = $(k); return e ? e.getBoundingClientRect() : null; },
+        name: (id) => { const p = N.players.find((x) => x.id === id); return p ? `<b>${T.esc(p.name)}</b>` : '?'; },
+      };
+      let t = 0;
+      if (!P) t = N.version === 0 && N.round === 1 ? deal(ctx) : 0;
+      else if (sameGame(P, N)) t = transition(ctx);
+      if (!t) return 0;
+      endAt = performance.now() + ms(t);
+      at(t, () => { if (g === gen) cleanups = []; });
+      return ms(t);
+    }
+
+    const sameGame = (P, N) => P.players.length === N.players.length
+      && P.players.every((p, i) => p.id === N.players[i].id)
+      && N.version > P.version && N.round >= P.round;
+
+    const lotName = (lot) => (lot.kind === 'treasure'
+      ? `the treasure (${lot.effectiveGems ?? lot.gems} gem${(lot.effectiveGems ?? lot.gems) > 1 ? 's' : ''})`
+      : lot.kind === 'loan' ? `the loan of ${lot.amount}` : `the investment (+${lot.amount})`);
+    const lotTitle = (lot) => (lot.kind === 'treasure'
+      ? `Treasure, ${lot.effectiveGems} gem${lot.effectiveGems > 1 ? 's' : ''}`
+      : lot.kind === 'loan' ? `Loan of ${lot.amount}` : `Investment +${lot.amount}`);
+
+    function transition(c) {
+      const { P, N } = c;
+      let t = 0;
+      const la = N.lastAuction;
+      const fresh = !!la && (!P.lastAuction || P.lastAuction.round !== la.round);
+
+      // Someone placed a bid: a coin goes from their purse onto their bid spot.
+      if (N.phase === 'bidding' && P.phase === 'bidding' && N.round === P.round) {
+        for (const p of N.players) {
+          const q = P.players.find((x) => x.id === p.id);
+          if (!p.hasBid || q.hasBid) continue;
+          const slot = $(`bid:${p.id}`);
+          coinRain(0, $(`coins:${p.id}`), slot, 1);
+          enter(0.35, slot && slot.firstElementChild, 0.35, 'scale(.3) rotate(-30deg)');
+          t = 0.8;
+        }
+      }
+
+      // All bids in, and a tie in the first auction: rock-paper-scissors.
+      if (N.phase === 'rps' && P.phase === 'bidding' && N.revealedBids) {
+        revealBids(0, N.revealedBids, null, N.rps.tied);
+        const max = Math.max(...Object.values(N.revealedBids));
+        banner(1.2, `Tie at <b>${max}</b>: rock, paper, scissors!`, 2.4);
+        t = 3.2;
+      }
+      // A rock-paper-scissors throw that did not settle it.
+      if (N.phase === 'rps' && P.phase === 'rps' && N.rps.history.length > P.rps.history.length) {
+        throws(0, N.rps.history[N.rps.history.length - 1], N.players);
+        const fewer = N.rps.tied.length < P.rps.tied.length;
+        banner(0.9, fewer ? `${N.rps.tied.map(c.name).join(' and ')} play on` : 'Same again: play another round!', 1.8);
+        t = 2.6;
+      }
+
+      if (fresh) {
+        if (P.phase === 'bidding') {
+          revealBids(t, la.bids, la.winner, null);
+          const why = la.tieBreak === 'tie-clockwise' ? ' (tie, closest clockwise)' : '';
+          banner(t + 1.3, `${c.name(la.winner)} wins ${lotName(la.lot)} for <b>${la.bid}</b>${why}`, 2.6);
+          t += 2.3;
+        } else if (P.phase === 'rps') {
+          if (la.rpsHistory && la.rpsHistory.length) throws(t, la.rpsHistory[la.rpsHistory.length - 1], N.players);
+          banner(t + 0.9, `${c.name(la.winner)} wins ${lotName(la.lot)} for <b>${la.bid}</b> at rock-paper-scissors`, 2.6);
+          t += 2.0;
+        }
+        enter(t, $('last'), 0.4, 'translateY(6px)');
+        enter(t, $(`crown:${la.winner}`), 0.4, 'scale(.2)');
+        t = award(t, c, la);
+      }
+
+      if (la && la.revealed && (fresh || (P.lastAuction && !P.lastAuction.revealed))) t = reveal(t, c, la);
+      t = missions(t, c);
+      if (N.phase === 'over' && P.phase !== 'over') t = finale(t, c);
+      else if (N.round > P.round) t = newLot(t, c);
+      // the prompt waits for the table only when it asks for something new
+      // (not when someone else just placed a bid: the bid box stays put)
+      if (t && (N.phase !== P.phase || N.round !== P.round)) enter(t, $('prompt'), 0.4, 'translateY(8px)');
+      return t;
+    }
+
+    // Bid tokens flip over together; the winner's lights up.
+    function revealBids(t, bids, winner, tied) {
+      Object.keys(bids).forEach((pid, i) => at(t, () => {
+        const slot = $(`bid:${pid}`);
+        if (!slot || !layer) return;
+        const r = slot.getBoundingClientRect();
+        const tok = div('fx-token');
+        Object.assign(tok.style, { left: `${r.left + r.width / 2 - 14}px`, top: `${r.top + r.height / 2 - 14}px` });
+        tok.innerHTML = `<div class="fx-flipper"><div class="token up">${bids[pid]}</div><div class="token down fx-back">✓</div></div>`;
+        layer.appendChild(tok);
+        const under = slot.firstElementChild;
+        if (under) { under.style.visibility = 'hidden'; cleanups.push(() => { under.style.visibility = ''; }); }
+        track(tok.firstElementChild.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }],
+          { duration: ms(0.45), delay: ms(0.3 + i * 0.14), fill: 'both', easing: 'ease-in-out' }));
+        const up = tok.querySelector('.token.up');
+        const mark = pid === winner ? 'won' : tied && tied.includes(pid) ? 'tied' : null;
+        at(t + 1.2, () => { if (mark) { up.classList.add(mark); pulse(tok, 1.4); } });
+        track(tok.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms(0.3), delay: ms(3.4), fill: 'forwards' }))
+          .onfinish = () => { tok.remove(); show(under); };
+      }));
+    }
+
+    function throws(t, picks, players) {
+      (picks || []).forEach((pk, i) => {
+        const p = players.find((x) => x.name === pk.name);
+        if (p) bubble(t + i * 0.08, $(`bid:${p.id}`) || $(`seat:${p.id}`), EMOJI[pk.choice] || '?');
+      });
+    }
+
+    // The lot goes to the winner, coins change hands, gems leave the offer and
+    // the offer is refilled from the gem deck.
+    function award(t, c, la) {
+      const { P, N } = c;
+      const w = la.winner;
+      const lot = la.lot;
+      const pw = P.players.find((p) => p.id === w);
+      const nw = N.players.find((p) => p.id === w);
+      const coinsEl = $(`coins:${w}`);
+      const bank = c.old('lot') || c.cur('lot');
+
+      if (lot.kind === 'treasure') {
+        fly(t, bank, $(`seat:${w}`), { html: T.lotCard(lot), vanish: true, hold: true, hideTarget: false, dur: 0.8 });
+      } else {
+        fly(t, bank, $(`lc:${w}:${lot.id}`), { html: T.lotCard(lot), hold: true, dur: 0.85 });
+      }
+      const delta = nw.coins - pw.coins;
+      if (delta && coinsEl) {
+        const n = Math.min(6, Math.max(2, Math.round(Math.abs(delta) / 3)));
+        const sink = lot.kind === 'invest' ? $(`lc:${w}:${lot.id}`) : bank;
+        if (delta < 0) coinRain(t + 0.3, coinsEl, sink, n); else coinRain(t + 0.3, bank, coinsEl, n);
+        count(t + 0.4, coinsEl.querySelector('b'), pw.coins, nw.coins, 0.7);
+      }
+
+      if (lot.kind !== 'treasure') return t + 1.5;
+      // which offer slot each taken gem came from (first slot first)
+      const offer = P.gemOffer.slice();
+      const from = la.taken.map(() => { const i = offer[0] ? 0 : 1; offer[i] = null; return i; });
+      la.taken.forEach((gm, k) => {
+        const st = stack(`cg:${w}:${gm}`, pw.gems[gm], 4);
+        fly(t + 0.45 + k * 0.25, c.old(`offer:${from[k]}`), st.next(), { hold: true, hideTarget: false, dur: 0.8, land: st.land });
+      });
+      // what is left slides to the first slot, then the deck fills the gaps
+      let tr = t + 0.45 + la.taken.length * 0.25 + 0.6;
+      const left = [0, 1].filter((i) => offer[i]);
+      left.forEach((oldI, k) => { if (oldI !== k) fly(tr, c.old(`offer:${oldI}`), $(`offer:${k}`), { hold: true, dur: 0.5 }); });
+      if (left.some((oldI, k) => oldI !== k)) tr += 0.4;
+      let drawn = 0;
+      for (let k = left.length; k < 2; k++) {
+        if (!N.gemOffer[k]) continue;
+        fly(tr + drawn * 0.22, c.old('gemdeck') || c.cur('gemdeck'), $(`offer:${k}`), { back: 'gemback', dur: 0.75 });
+        drawn++;
+      }
+      const deckCount = $('gemdeck') && $('gemdeck').querySelector('.count');
+      count(tr, deckCount, P.gemDeckCount, N.gemDeckCount, 0.3);
+      return tr + (drawn ? 0.9 + drawn * 0.22 : 0.3);
+    }
+
+    // The winner turns a gem from their hand face up into the value display.
+    function reveal(t, c, la) {
+      const { P, N } = c;
+      const w = la.winner, gm = la.revealed;
+      const pw = P.players.find((p) => p.id === w);
+      let i = pw.hand ? pw.hand.indexOf(gm) : pw.handCount - 1;
+      if (i < 0) i = Math.max(0, pw.handCount - 1);
+      banner(t, `${c.name(w)} reveals a <b class="c-${gm}">${gm}</b> gem to the value display`, 2.2);
+      const st = stack(`vd:${gm}`, P.valueDisplay[gm], Infinity, valueCounter(c, gm));
+      fly(t + 0.35, c.old(`hc:${w}:${i}`) || c.old(`hand:${w}`), st.next(),
+        { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: st.land });
+      return t + 1.8;
+    }
+
+    function valueCounter(c, gm) {
+      const el = $(`vv:${gm}`);
+      const vals = c.N.chart.values;
+      return (n, landed) => {
+        if (!el) return;
+        el.textContent = vals[Math.min(n, vals.length - 1)];
+        if (landed) pulse(el, 1.6);
+      };
+    }
+
+    function missions(t, c) {
+      const { P, N } = c;
+      const gone = P.missions.filter((m) => !N.missions.some((x) => x.id === m.id));
+      let k = 0;
+      for (const m of gone) {
+        const owner = N.players.find((p) => p.missions.some((x) => x.id === m.id));
+        if (!owner) continue;
+        if (!k) banner(t, `${c.name(owner.id)} completes a mission: <b>+${m.reward}</b> at the end`, 2.2);
+        fly(t + 0.4 + k * 0.35, c.old(`m:${m.id}`), $(`m:${m.id}`), { hold: true, dur: 0.9 });
+        k++;
+      }
+      return k ? t + 1.6 + k * 0.35 : t;
+    }
+
+    // The next auction card is turned over from the auction deck.
+    function newLot(t, c) {
+      const { P, N } = c;
+      if (!N.lot) return t;
+      banner(t, `Round ${N.round}: ${lotTitle(N.lot)} is up for auction`, 2.0);
+      fly(t + 0.2, c.old('aucdeck') || c.cur('aucdeck'), $('lot'), { back: 'aucback', dur: 0.9 });
+      const deckCount = $('aucdeck') && $('aucdeck').querySelector('.count');
+      if (P) count(t + 0.2, deckCount, P.auctionDeckCount, N.auctionDeckCount, 0.3);
+      for (const p of N.players) { const s = $(`bid:${p.id}`); enter(t + 1.0, s && s.firstElementChild, 0.3); }
+      return t + 1.4;
+    }
+
+    // Game end: every hand is turned face up into the value display.
+    function finale(t, c) {
+      const { P, N } = c;
+      banner(t, 'Game over: every hand is revealed into the value display', 2.6);
+      const flights = [];
+      for (const p of N.players) {
+        const q = P.players.find((x) => x.id === p.id);
+        const used = new Set();
+        (p.endReveal || p.hand || []).forEach((gm, i) => {
+          let oi = i;
+          if (q.hand) { oi = q.hand.findIndex((h, j) => h === gm && !used.has(j)); if (oi < 0) oi = i; used.add(oi); }
+          flights.push({ pid: p.id, gm, oi, faceUp: !!q.hand });
+        });
+      }
+      flights.forEach((f, k) => {
+        const st = stack(`vd:${f.gm}`, P.valueDisplay[f.gm], Infinity, valueCounter(c, f.gm));
+        fly(t + 0.6 + k * 0.14, c.old(`hc:${f.pid}:${f.oi}`) || c.old(`hand:${f.pid}`), st.next(),
+          { hold: true, back: f.faceUp ? null : 'gemback', hideTarget: false, dur: 0.85, land: st.land });
+      });
+      t += 0.6 + flights.length * 0.14 + 1.1;
+      enter(t, $('results'), 0.45, 'scale(.96)');
+      return t + 0.5;
+    }
+
+    // First look at a new game: coins counted out, hands dealt one card at a
+    // time around the table, the gem offer and missions laid out, first lot.
+    function deal(c) {
+      const { N } = c;
+      banner(0, 'Dealing the cards', 1.8);
+      const deck = c.cur('gemdeck');
+      let k = 0;
+      const t0 = 0.4;
+      const maxH = Math.max(...N.players.map((p) => p.handCount));
+      for (let i = 0; i < maxH; i++) {
+        for (const p of N.players) {
+          if (i >= p.handCount) continue;
+          fly(t0 + k * 0.08, deck, $(`hc:${p.id}:${i}`), { back: p.hand ? 'gemback' : null, dur: 0.6 });
+          k++;
+        }
+      }
+      let t = t0 + k * 0.08 + 0.5;
+      for (const p of N.players) { const el = $(`coins:${p.id}`); count(t0, el && el.querySelector('b'), 0, p.coins, t - t0); }
+      [0, 1].forEach((i) => { if (N.gemOffer[i]) fly(t + i * 0.22, deck, $(`offer:${i}`), { back: 'gemback', dur: 0.7 }); });
+      const deckCount = $('gemdeck') && $('gemdeck').querySelector('.count');
+      count(t0, deckCount, N.gemDeckCount + k + 2, N.gemDeckCount, t - t0 + 0.4);
+      t += 1.0;
+      N.missions.forEach((m, i) => enter(t + i * 0.14, $(`m:${m.id}`), 0.4, 'translateY(-24px) scale(.8)'));
+      t += N.missions.length * 0.14 + 0.4;
+      t = newLot(t, { ...c, P: null });
+      enter(t, $('prompt'), 0.4, 'translateY(8px)');
+      return t;
+    }
+
+    // Stops everything at once and leaves the table in its final state.
+    function finish() {
+      gen++;
+      timers.forEach(clearTimeout);
+      timers = [];
+      anims.forEach((a) => { try { a.cancel(); } catch {} });
+      anims = [];
+      cleanups.splice(0).forEach((f) => f());
+      if (layer) layer.textContent = '';
+      curBanner = null;
+      endAt = 0;
+    }
+
+    function capture() {
+      const m = new Map();
+      document.querySelectorAll('#app [data-k]').forEach((e) => m.set(e.dataset.k, e.getBoundingClientRect()));
+      return m;
+    }
+
+    return {
+      capture,
+      finish,
+      play,
+      remaining: () => Math.max(0, endAt - performance.now()),
+      setSpeed: (s) => { speed = s; if (!s) finish(); },
+    };
+  }
+
+  window.GemAnim = { create };
+})();
+
+</script>
+  <script>
+'use strict';
 (() => {
   const $app = document.getElementById('app');
   const $roomInfo = document.getElementById('roomInfo');
@@ -1019,22 +2046,89 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
   let bidDraftRound = -1;
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const gem = (g, cls = '') => `<span class="gem ${g || 'empty'} ${cls}" title="${g || 'empty'}"></span>`;
+  // Gems differ by shape as well as colour (colour-blind players, grayscale):
+  // blue = round, green = square (emerald cut), pink = heart, purple = triangle,
+  // yellow = diamond. Drawn once as SVG symbols and referenced with <use>.
+  const GEM_SHAPES = {
+    blue: ['M12 2.2a9.8 9.8 0 1 0 0 19.6a9.8 9.8 0 1 0 0-19.6z', 'M12 5.6a6.4 6.4 0 0 0-6.1 4.5h12.2A6.4 6.4 0 0 0 12 5.6z'],
+    green: ['M6.6 2.8h10.8l3.8 3.8v10.8l-3.8 3.8H6.6l-3.8-3.8V6.6z', 'M7.7 6.2h8.6l1.4 1.4v3.1H6.3V7.6z'],
+    pink: ['M12 21.2 3.5 12.8C1 10.3 1.3 6.3 4.2 4.6c2.4-1.4 5.5-.8 7.8 1.9 2.3-2.7 5.4-3.3 7.8-1.9 2.9 1.7 3.2 5.7.7 8.2z', 'M5.3 6.6c1.6-.9 3.7-.5 5.2 1.3L12 9.6l1.5-1.7c1.5-1.8 3.6-2.2 5.2-1.3.9.5 1.4 1.4 1.5 2.4H3.8c.1-1 .6-1.9 1.5-2.4z'],
+    purple: ['M12 1.8 23 21.2H1z', 'M12 7.4 7.2 15.6h9.6z'],
+    yellow: ['M12 1 23 12 12 23 1 12z', 'M12 5.2 5.2 12h13.6z'],
+  };
+  document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>${Object.entries(GEM_SHAPES).map(([g, [d, hi]]) => `
+    <symbol id="gem-${g}" viewBox="0 0 24 24"><path d="${d}" fill="currentColor" stroke="rgba(20,14,4,.55)" stroke-width="1.3" stroke-linejoin="round"/><path d="${hi}" fill="#fff" opacity=".42"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".7" stroke-linejoin="round" transform="translate(12 12) scale(.8) translate(-12 -12)"/></symbol>`).join('')}</defs></svg>`);
+  const gem = (g, cls = '') => (g
+    ? `<svg class="gem ${g} ${cls}" viewBox="0 0 24 24" role="img" aria-label="${g} gem"><title>${g}</title><use href="#gem-${g}"/></svg>`
+    : `<span class="gem empty ${cls}"></span>`);
+  const ic = (p, fill = false) => `<svg class="ic" viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const ICON = {
+    lock: ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+    globe: ic('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
+    device: ic('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>'),
+    history: ic('<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'),
+    help: ic('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 4M12 17.2v.1"/>'),
+    speed: ic('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
+    close: ic('<path d="M6 6l12 12M18 6 6 18"/>'),
+    crown: ic('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>', true),
+    copy: ic('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
+    exit: ic('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/>'),
+    bot: ic('<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.5 13v.5M14.5 13v.5"/>'),
+    arrow: ic('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+    down: ic('<path d="M12 4v16M6 14l6 6 6-6"/>'),
+    eye: ic('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    star: ic('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', true),
+  };
+  // Names: bots are seated as "Ada (bot)"; show the name and a separate bot tag.
+  const isBotName = (n) => / \(bot\)$/.test(n);
+  const displayName = (n) => String(n).replace(/ \(bot\)$/, '');
+  const initial = (n) => (displayName(n).trim()[0] || '?').toUpperCase();
+  const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const lotPhrase = (lot) => (lot.kind === 'treasure'
+    ? `the treasure (${lot.effectiveGems ?? lot.gems} gem${(lot.effectiveGems ?? lot.gems) > 1 ? 's' : ''})`
+    : lot.kind === 'loan' ? `the loan of ${lot.amount}` : `the investment (+${lot.amount})`);
+  const MAX_CHART = Math.max(...Object.values(window.GemConfig.VALUE_CHARTS).flatMap((c) => c.values));
+  const bars = (vals) => `<span class="bars" aria-hidden="true">${vals.map((v) => `<i style="height:${Math.max(6, (v / MAX_CHART) * 100)}%"></i>`).join('')}</span>`;
+  function chartPicker(charts, selected, name, editable) {
+    return `<div class="chart-picker" role="radiogroup" aria-label="Value chart">${Object.entries(charts).map(([id, c]) => `
+      <label class="chart-opt ${selected === id ? 'on' : ''} ${editable ? '' : 'readonly'}" title="${esc(c.name)}: ${c.values.join(', ')} coins per gem with 0 to 6 revealed">
+        ${editable ? `<input type="radio" name="${name}" value="${id}" ${selected === id ? 'checked' : ''}>` : ''}
+        <span class="chart-name"><b>${id}</b> ${esc(c.name)}</span>
+        ${bars(c.values)}
+        <span class="chart-nums">${c.values.join(' ')}</span>
+      </label>`).join('')}</div>`;
+  }
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-  function toast(msg) {
+  function toast(msg, kind = 'err') {
     $toast.textContent = msg;
-    $toast.classList.remove('hidden');
+    $toast.className = `toast ${kind}`;
+    if (kind === 'err') {
+      document.querySelectorAll('#app .sent').forEach((e) => e.classList.remove('sent'));
+      if (pendingMove) { pendingMove = null; if (shown && shown.game) redraw(); }
+    }
     clearTimeout(toast.t);
     toast.t = setTimeout(() => $toast.classList.add('hidden'), 3500);
   }
 
+  // While the server restarts (a deploy), requests fail for a few seconds:
+  // keep retrying those instead of giving up.
   async function post(url, body) {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || 'Request failed');
-    return data;
+    for (let i = 0; ; i++) {
+      let r = null;
+      try { r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch {}
+      if (r && ![502, 503, 504].includes(r.status)) {
+        if (netStatus === RECONNECTING) setStatus('');
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || 'Request failed');
+        return data;
+      }
+      if (i >= 30) throw new Error('Cannot reach the server. Check your connection.');
+      setStatus(RECONNECTING);
+      await new Promise((res) => setTimeout(res, 1000));
+    }
   }
+  const RECONNECTING = 'Reconnecting to the server…';
   const act = (action) => (local ? localAct(action) : request('act', action));
   const postAct = (action) => post(`/api/room/${session.code}/action`, { token: session.token, action }).catch((e) => toast(e.message));
   const lobby = (op, extra = {}) => request('lobby', { op, ...extra });
@@ -1073,6 +2167,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
   function quitLocal() {
     if (local) clearTimeout(local.timer);
     local = null; view = null;
+    resetPacing();
     store.removeItem(LOCAL_KEY);
     render();
   }
@@ -1107,18 +2202,19 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       local.viewer = null;
       local.curtain = null;
     }
+    renderLocal();
     const botId = waiting.find((id) => !isHuman(id));
     if (botId) {
-      const delay = s.phase === 'bidding' ? 300 + Math.random() * 500 : 900 + Math.random() * 700;
+      const delay = (s.phase === 'bidding' ? 300 + Math.random() * 500 : 900 + Math.random() * 700) + lag();
       local.timer = setTimeout(() => {
         const a = Bot.decide(s, botId);
         if (a) Engine.applyAction(s, botId, a);
         localStep();
       }, delay);
     }
-    renderLocal();
   }
 
+  let curtainTimer = null;
   function renderLocal() {
     const g = Engine.viewFor(local.state, local.viewer);
     g.me = local.anchor;
@@ -1127,60 +2223,73 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       seats: local.state.players.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, online: true })),
       game: g,
     };
-    renderGame();
-    if (local.curtain) $app.insertAdjacentHTML('beforeend', curtainHtml(g, local.curtain));
-    const go = document.getElementById('curtainGo');
-    if (go) go.onclick = () => {
-      local.viewer = local.anchor = local.curtain.id;
-      local.peeking = !!local.curtain.peek;
-      local.curtain = null;
-      renderLocal();
+    const d = draw(view, true);
+    clearTimeout(curtainTimer);
+    if (!local.curtain) return;
+    const c = local.curtain;
+    const put = () => {
+      if (!local || local.curtain !== c) return;
+      $app.insertAdjacentHTML('beforeend', curtainHtml(g, c));
+      const go = document.getElementById('curtainGo');
+      if (go) go.onclick = () => {
+        local.viewer = local.anchor = local.curtain.id;
+        local.peeking = !!local.curtain.peek;
+        local.curtain = null;
+        renderLocal();
+      };
+      const cancel = document.getElementById('curtainCancel');
+      if (cancel) cancel.onclick = () => { local.curtain = null; renderLocal(); };
     };
-    const cancel = document.getElementById('curtainCancel');
-    if (cancel) cancel.onclick = () => { local.curtain = null; renderLocal(); };
+    // let the table finish showing what just happened before hiding it
+    if (d) curtainTimer = setTimeout(put, d + 400); else put();
   }
 
   function curtainHtml(g, c) {
-    const name = esc(pname(c.id));
+    const name = esc(displayName(pname(c.id)));
     const la = g.lastAuction;
-    const who = (id) => esc(pname(id));
+    const who = (id) => esc(displayName(pname(id)));
     let task = '';
-    if (c.peek) task = 'Take a look at your hand.';
-    else if (g.phase === 'bidding') task = `Your secret bid on the ${g.lot.kind === 'treasure' ? `treasure (${g.lot.effectiveGems} gem${g.lot.effectiveGems > 1 ? 's' : ''})` : g.lot.kind === 'loan' ? `loan of ${g.lot.amount}` : `investment of +${g.lot.amount}`}.`;
-    else if (g.phase === 'reveal') task = 'You won the auction: reveal a gem from your hand.';
-    else if (g.phase === 'rps') task = 'Tie! Play rock, paper, scissors.';
+    if (c.peek) task = 'Look at your hand.';
+    else if (g.phase === 'bidding') task = `Your bid on ${lotPhrase(g.lot)}.`;
+    else if (g.phase === 'reveal') task = 'You won. Reveal a gem from your hand.';
+    else if (g.phase === 'rps') task = 'Tie: rock, paper, scissors.';
     let recap = '';
     if (g.phase === 'rps' && g.revealedBids) {
-      recap = `<div class="recap">Bids: ${Object.entries(g.revealedBids).map(([id, b]) => `${who(id)} <b>${b}</b>`).join(' · ')}</div>`;
+      recap = `<div class="recap"><div class="eyebrow">Bids</div><div>${Object.entries(g.revealedBids).map(([id, b]) => `${who(id)} <b class="num">${b}</b>`).join(' · ')}</div></div>`;
     } else if (la && !c.peek && la.round >= g.round - 1) {
-      const kind = la.lot.kind === 'treasure' ? 'the treasure' : la.lot.kind === 'loan' ? `the loan of ${la.lot.amount}` : `the investment of +${la.lot.amount}`;
-      recap = `<div class="recap"><div>${who(la.winner)} won ${kind} for <b>${la.bid}</b>${la.taken.length ? ` ${la.taken.map((x) => gem(x, 'sm')).join('')}` : ''}${la.revealed ? ` · revealed ${gem(la.revealed, 'sm')}` : ''}</div>
+      recap = `<div class="recap"><div class="eyebrow">${la.round === g.round ? 'This round' : 'Last round'}</div>
+        <div>${who(la.winner)} won ${lotPhrase(la.lot)} for <b class="num">${la.bid}</b>${la.taken.length ? ` ${la.taken.map((x) => gem(x)).join('')}` : ''}${la.revealed ? ` · revealed ${gem(la.revealed)}` : ''}</div>
         <div class="muted small">Bids: ${Object.entries(la.bids).map(([id, b]) => `${who(id)} ${b}`).join(' · ')}</div></div>`;
     }
-    return `<div class="curtain"><div class="curtain-card">
-      <div class="muted">Pass the device to</div>
+    return `<div class="curtain" role="dialog" aria-modal="true" aria-label="Pass the device"><div class="curtain-card">
+      <div class="curtain-lock" aria-hidden="true">${ICON.lock}</div>
+      <div class="eyebrow">Pass the device to</div>
       <div class="curtain-name">${name}</div>
       ${recap}
-      <div>${task}</div>
+      <p class="curtain-task">${task}</p>
       <button class="primary big" id="curtainGo">I'm ${name}, show my cards</button>
-      ${c.peek ? '<button id="curtainCancel">Cancel</button>' : ''}
+      ${c.peek ? '<button class="ghost" id="curtainCancel">Cancel</button>' : ''}
     </div></div>`;
   }
+
+  const humanRow = (n, i) => `<div class="row"><input class="hname" maxlength="16" placeholder="Player ${i + 1}" value="${esc(n)}" aria-label="Player ${i + 1} name">${i > 0 ? '<button class="small ghost rm" aria-label="Remove this person">×</button>' : ''}</div>`;
 
   function renderLocalSetup() {
     const charts = window.GemConfig.VALUE_CHARTS;
     const saved = JSON.parse(store.getItem('gemauction.localsetup') || 'null') || { names: ['', ''], bots: 2, chart: 'A' };
     const hasSaved = !!store.getItem(LOCAL_KEY);
-    return `<div class="card stack" id="localCard">
-      <h2>Play on this device</h2>
-      <div class="muted">Sit together and pass the device for secret bids. Bots fill the empty seats.</div>
-      ${hasSaved ? '<button class="primary" id="resumeLocal">Continue the unfinished game</button>' : ''}
-      <div class="stack" id="humans">${saved.names.map((n, i) => `<div class="row"><input class="hname" maxlength="16" placeholder="Player ${i + 1}" value="${esc(n)}">${i > 0 ? '<button class="small rm">×</button>' : ''}</div>`).join('')}</div>
-      <div class="row"><button class="small" id="addHuman">+ Add a person</button></div>
-      <div class="row">Bots <select id="bots"></select> <span class="muted small" id="total"></span></div>
-      <div class="row">Value chart <select id="chart">${Object.entries(charts).map(([id, c]) => `<option value="${id}" ${saved.chart === id ? 'selected' : ''}>${id} · ${esc(c.name)} (${c.values.join(' ')})</option>`).join('')}</select></div>
-      <button class="primary" id="startLocal">Start game</button>
-    </div>`;
+    return `<section class="card play-card" id="localCard">
+      <div class="play-head"><span class="play-icon">${ICON.device}</span><div><h2>Play on this device</h2>
+        <p class="muted">Pass one device around for secret moves. Bots fill empty seats.</p></div></div>
+      ${hasSaved ? '<button class="primary wide" id="resumeLocal">Continue the unfinished game</button>' : ''}
+      <div class="field-label">Players</div>
+      <div class="stack-sm" id="humans">${saved.names.map(humanRow).join('')}</div>
+      <div class="row"><button class="small ghost" id="addHuman">+ Add a person</button></div>
+      <div class="field-row"><label class="field-label" for="bots">Bots</label><select id="bots"></select><span class="muted small" id="total"></span></div>
+      <div class="field-label">Value chart</div>
+      ${chartPicker(charts, saved.chart || 'A', 'lchart', true)}
+      <button class="primary wide" id="startLocal">Start game</button>
+    </section>`;
   }
 
   function wireLocalSetup() {
@@ -1200,11 +2309,13 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     $bots.onchange = sync;
     document.getElementById('addHuman').onclick = () => {
       const k = $h.querySelectorAll('.hname').length;
-      $h.insertAdjacentHTML('beforeend', `<div class="row"><input class="hname" maxlength="16" placeholder="Player ${k + 1}"><button class="small rm">×</button></div>`);
+      $h.insertAdjacentHTML('beforeend', humanRow('', k));
       sync();
+      $h.lastElementChild.querySelector('input').focus();
     };
     sync();
-    document.getElementById('startLocal').onclick = () => startLocal({ names: names(), bots: Number($bots.value), chart: document.getElementById('chart').value });
+    const chart = () => (document.querySelector('input[name=lchart]:checked') || { value: 'A' }).value;
+    document.getElementById('startLocal').onclick = () => startLocal({ names: names(), bots: Number($bots.value), chart: chart() });
     const r = document.getElementById('resumeLocal');
     if (r) r.onclick = resumeLocal;
   }
@@ -1340,7 +2451,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     render();
     const botId = !me.timer && Room.nextBot(r);
     if (botId) {
-      const delay = r.game.phase === 'bidding' ? 400 + Math.random() * 600 : 900 + Math.random() * 700;
+      const delay = (r.game.phase === 'bidding' ? 400 + Math.random() * 600 : 900 + Math.random() * 700) + lag();
       me.timer = setTimeout(() => {
         me.timer = null;
         if (net !== me) return;
@@ -1556,22 +2667,49 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     if (s) store.setItem(KEY, JSON.stringify(s)); else store.removeItem(KEY);
   }
 
+  let retryTimer = null;
+  let firstBuild = null;
   function connect() {
+    clearTimeout(retryTimer);
     if (es) es.close();
-    es = new EventSource(`/api/room/${session.code}/stream?token=${encodeURIComponent(session.token)}`);
-    es.onmessage = (e) => { view = JSON.parse(e.data); render(); };
-    es.onerror = async () => {
-      // A 403/404 closes the stream for good: check whether the room still exists.
-      if (es.readyState === EventSource.CLOSED) {
-        const r = await fetch(`/api/room/${session.code}/check?token=${encodeURIComponent(session.token)}`).catch(() => null);
-        if (!r || r.status === 404 || r.status === 403) { leaveLocal('That room is no longer available.'); }
-        else setTimeout(connect, 1500);
-      }
+    const s = session;
+    const src = new EventSource(`/api/room/${s.code}/stream?token=${encodeURIComponent(s.token)}`);
+    es = src;
+    src.onopen = () => { connect.delay = 1000; if (netStatus === RECONNECTING) setStatus(''); };
+    src.onmessage = (e) => {
+      view = JSON.parse(e.data);
+      noticeBuild(view.build);
+      render();
     };
+    src.onerror = async () => {
+      if (es !== src || session !== s) return;
+      setStatus(RECONNECTING);
+      // still CONNECTING: the browser retries by itself
+      if (src.readyState !== EventSource.CLOSED) return;
+      // closed for good: leave only if the server says the room or seat is gone;
+      // otherwise (server restarting, network down) keep trying
+      const r = await fetch(`/api/room/${s.code}/check?token=${encodeURIComponent(s.token)}`).catch(() => null);
+      if (es !== src || session !== s) return;
+      if (r && (r.status === 404 || r.status === 403)) { setStatus(''); return leaveLocal('That room is no longer available.'); }
+      connect.delay = Math.min((connect.delay || 1000) * 1.5, 8000);
+      retryTimer = setTimeout(connect, connect.delay);
+    };
+  }
+
+  // After a deploy the server runs newer code than this page: offer a reload
+  // (the game itself is kept on the server, so nothing is lost).
+  function noticeBuild(build) {
+    if (!build) return;
+    if (!firstBuild) { firstBuild = build; return; }
+    if (build === firstBuild || document.getElementById('updateBar')) return;
+    document.body.insertAdjacentHTML('beforeend', '<div class="updatebar" id="updateBar">The game was updated. <button class="small primary" id="updateReload">Reload</button> <button class="small" id="updateLater">Later</button></div>');
+    document.getElementById('updateReload').onclick = () => location.reload();
+    document.getElementById('updateLater').onclick = () => document.getElementById('updateBar').remove();
   }
 
   function leaveLocal(msg) {
     if (es) es.close();
+    clearTimeout(retryTimer);
     es = null; view = null;
     saveSession(null);
     setUrl('/');
@@ -1581,82 +2719,157 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
 
   // ---------- screens ----------
 
+  // Shared "how to play" steps, illustrated with the real card components
+  // (home page and the rules sheet).
+  function howSteps() {
+    const slot = (v, cls = '') => `<div class="vslot ${cls}" data-v="${v}"></div>`;
+    const steps = [
+      [`<div class="ill ill-lots">${lotCard({ kind: 'treasure', gems: 2, effectiveGems: 2 }, 'sm')}${lotCard({ kind: 'loan', amount: 10 }, 'sm')}${lotCard({ kind: 'invest', amount: 5 }, 'sm')}</div>`,
+        'Auction',
+        'Each round one card is auctioned: a <b>treasure</b> (1–2 gems from the offer), a <b>loan</b> or an <b>investment</b>.'],
+      ['<div class="ill ill-bids"><div class="token down">✓</div><div class="token wait"><i></i><i></i><i></i></div><div class="token up won">7</div></div>',
+        'Sealed bids',
+        'Everyone bids at once in secret. The highest bid wins and pays.'],
+      [`<div class="ill ill-reveal">${gemCard('pink', 'sm')}<span class="ill-arrow">${ICON.arrow}</span><div class="vcells mini"><div class="pcard vslot filled" data-v="4">${gem('pink')}</div><div class="pcard vslot filled cur" data-v="8">${gem('pink')}</div>${slot(12, 'next')}${slot(16)}</div></div>`,
+        'Reveal',
+        'The winner reveals a gem from their secret hand. Each revealed gem raises (or lowers) what that colour is worth.'],
+      [`<div class="ill ill-score">${coins(52, 'big')}</div>`,
+        'Scoring',
+        'When the last gem is won, hands are revealed. Coins + gem values + missions + investments − loans. Most wins.'],
+    ];
+    return `<ol class="howsteps">${steps.map(([ill, title, text], i) => `<li class="howstep"><span class="step-no">${i + 1}</span>${ill}<h3>${title}</h3><p>${text}</p></li>`).join('')}</ol>`;
+  }
+
+  function rulesModal() {
+    return `<div class="modal" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle"><div class="modal-card wide rules-card">
+      <div class="modal-head"><h2 id="rulesTitle">How to play</h2><button class="icon ghost" id="closeRules" aria-label="Close">${ICON.close}</button></div>
+      ${howSteps()}
+      <div class="rules-more">
+        <section><h3>Hand and collection</h3><p><b>Hand</b> (secret): you reveal one gem each time you win, the rest at the end. Hand gems set values but don’t score. <b>Collection</b>: gems you won; they score.</p></section>
+        <section><h3>Values</h3><p>Each colour has a track. A revealed gem moves it one step; the number under the last filled step is the value per gem. The chart picked in the lobby sets the numbers.</p></section>
+        <section><h3>Missions</h3><p>The first player whose collection holds the gems on a mission takes it and scores its reward at the end.</p></section>
+        <section><h3>Loans and investments</h3><p><b>Loan:</b> you get the loan minus your bid now and repay the loan at the end. You may bid up to your coins + the loan. <b>Investment:</b> your bid is locked on the card and returned at the end with the bonus.</p></section>
+        <section><h3>Ties</h3><p>Round 1: rock-paper-scissors. Later: the tied player closest clockwise after the previous winner.</p></section>
+        <section><h3>Setup</h3><p>3 players: 35 coins, 5 gems in hand. 4 players: 25 and 4. 5 players: 20 and 3.</p></section>
+      </div>
+      <div class="row end"><button class="primary" id="closeRules2">Got it</button></div>
+    </div></div>`;
+  }
+  let rulesOpen = false;
+  function wireRules() {
+    const open = () => {
+      rulesOpen = true;
+      if (!document.getElementById('rulesModal')) $app.insertAdjacentHTML('beforeend', rulesModal());
+      wireRules();
+      const c = document.getElementById('closeRules');
+      if (c) c.focus();
+    };
+    const close = () => { rulesOpen = false; const m = document.getElementById('rulesModal'); if (m) m.remove(); };
+    ['rulesBtn', 'rulesBtn2', 'rulesBtn3'].forEach((id) => { const b = document.getElementById(id); if (b) b.onclick = open; });
+    ['closeRules', 'closeRules2'].forEach((id) => { const b = document.getElementById(id); if (b) b.onclick = close; });
+    const m = document.getElementById('rulesModal');
+    if (m) m.onclick = (e) => { if (e.target === m) close(); };
+  }
+
   function renderHome() {
-    $roomInfo.innerHTML = '';
+    document.title = 'Gem Auction';
+    $roomInfo.innerHTML = `<div class="tools"><button class="small ghost icon" id="rulesBtn" aria-label="How to play">${ICON.help}<span class="lbl">How to play</span></button></div>`;
     const params = new URLSearchParams(location.search);
     const preset = (params.get('room') || '').toUpperCase();
     const savedName = store.getItem('gemauction.name') || '';
+    const artifactNote = IN_ARTIFACT ? ' Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).' : '';
+    const online = preset
+      ? `<p class="invite">You’re invited to room <b class="code-inline">${esc(preset)}</b>.</p>
+         <label class="field"><span class="field-label">Your name</span><input id="name" maxlength="20" value="${esc(savedName)}" autocomplete="nickname" placeholder="e.g. Mia"></label>
+         <input type="hidden" id="code" value="${esc(preset)}">
+         <button class="primary wide" id="join">Join room ${esc(preset)}</button>
+         <div class="or"><span>or</span></div>
+         <button class="ghost wide" id="create">Create a new room instead</button>`
+      : `<label class="field"><span class="field-label">Your name</span><input id="name" maxlength="20" value="${esc(savedName)}" autocomplete="nickname" placeholder="e.g. Mia"></label>
+         <button class="primary wide" id="create">Create a room</button>
+         <div class="or"><span>or join a room</span></div>
+         <div class="join-row"><input id="code" class="code-input" placeholder="CODE" maxlength="4" aria-label="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="join">Join</button></div>`;
     $app.innerHTML = `
-      <div class="center">
-        <div class="card stack">
-          <h2>Play online</h2>
-          <div class="muted">Each person on their own phone or computer. One creates a room, the others join with its code.${IN_ARTIFACT ? ' Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).' : ''}</div>
-          <label class="stack">Your name <input id="name" maxlength="20" value="${esc(savedName)}" autofocus></label>
-          <div class="row"><button class="primary" id="create">Create a room</button></div>
-          <hr style="border-color:var(--line);width:100%">
-          <div class="row"><input id="code" placeholder="ROOM" maxlength="4" style="width:100px;text-transform:uppercase" value="${esc(preset)}"><button id="join">Join room</button></div>
+      <div class="home">
+        <section class="hero">
+          <div class="hero-gems" aria-hidden="true">${['blue', 'green', 'pink', 'purple', 'yellow'].map((g, i) => gemCard(g, 'hero', `style="--i:${i - 2}"`)).join('')}</div>
+          <h1>Gem Auction</h1>
+          <p class="lede">A sealed-bid auction card game for 3 to 5 players.</p>
+        </section>
+        <div class="play-grid">
+          <section class="card play-card">
+            <div class="play-head"><span class="play-icon">${ICON.globe}</span><div><h2>Play online</h2>
+              <p class="muted">Each player on their own device. Create a room and share the code.${artifactNote}</p></div></div>
+            ${online}
+          </section>
+          ${renderLocalSetup()}
         </div>
-        ${renderLocalSetup()}
-        <div class="card rules">
-          <h3>How it plays</h3>
-          <ul>
-            <li>3–5 players. Each round one auction card is revealed and everyone bids secretly at the same time.</li>
-            <li>Treasure cards win you gems from the offer. Loans give coins now, repaid at the end. Investments lock your bid and pay it back with interest.</li>
-            <li>The winner reveals one secret gem from their hand into the value display — that is what sets each colour's final value on the chart.</li>
-            <li>Complete missions with gems in your collection. The game ends when the last gem is auctioned. Most coins wins.</li>
-          </ul>
-        </div>
-      </div>`;
+        <section class="how" aria-labelledby="howTitle">
+          <div class="how-head"><h2 id="howTitle">How to play</h2></div>
+          ${howSteps()}
+          <div class="how-foot"><button class="ghost" id="rulesBtn2">Full rules</button></div>
+        </section>
+      </div>
+      ${rulesOpen ? rulesModal() : ''}`;
     wireLocalSetup();
+    wireRules();
     const name = () => { const n = document.getElementById('name').value.trim(); store.setItem('gemauction.name', n); return n; };
     document.getElementById('create').onclick = async () => {
       if (STATIC) return hostRoom(name());
       try { const r = await post('/api/create', { name: name() }); saveSession(r); setUrl(`/?room=${r.code}`); connect(); }
       catch (e) { toast(e.message); }
     };
-    document.getElementById('join').onclick = async () => {
+    const join = async () => {
       if (STATIC) return joinRoom(document.getElementById('code').value, name());
       try {
         const r = await post('/api/join', { code: document.getElementById('code').value.trim(), name: name() });
         saveSession(r); setUrl(`/?room=${r.code}`); connect();
       } catch (e) { toast(e.message); }
     };
+    document.getElementById('join').onclick = join;
+    const codeEl = document.getElementById('code');
+    if (codeEl.type !== 'hidden') codeEl.onkeydown = (e) => { if (e.key === 'Enter') join(); };
   }
 
+  const lobbyInfo = (code) => `<div class="game-meta"><span class="chip room-chip" title="Room code">Room ${esc(code)}</span></div>`;
+
   function renderLobby() {
+    document.title = `Room ${view.code} · Gem Auction`;
     const isHost = view.hostId === view.me;
     const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
-    const charts = view.charts;
+    const n = view.seats.length;
+    const tags = (s) => [s.isBot ? '<span class="tag">bot</span>' : '', s.id === view.hostId ? '<span class="tag gold">host</span>' : '', s.id === view.me ? '<span class="tag you">you</span>' : ''].join('');
     $app.innerHTML = `
-      <div class="center" style="max-width:620px">
-        <div class="card stack">
-          <div class="row" style="justify-content:space-between">
-            <div><div class="muted">Room code</div><div class="code">${view.code}</div></div>
-            <button id="copy">${IN_ARTIFACT ? 'Copy code' : 'Copy invite link'}</button>
+      <div class="lobby">
+        <section class="card lobby-card">
+          <div class="room-head">
+            <div><div class="eyebrow">Room code</div><div class="code" aria-label="Room code ${[...view.code].join(' ')}">${esc(view.code)}</div></div>
+            <button id="copy" class="${isHost ? 'primary' : ''}">${ICON.copy}<span>${IN_ARTIFACT ? 'Copy code' : 'Copy invite link'}</span></button>
           </div>
-          <h3>Players (${view.seats.length}/5, seating order = clockwise)</h3>
-          <div class="seats">
-            ${view.seats.map((s) => `
-              <div class="seat"><span><span class="dot ${s.online ? 'on' : ''}"></span>${esc(s.name)}${s.id === view.hostId ? ' <span class="badge">host</span>' : ''}${s.id === view.me ? ' <span class="badge">you</span>' : ''}</span>
-              ${isHost && s.id !== view.hostId ? `<button class="small" data-kick="${s.id}">Remove</button>` : ''}</div>`).join('')}
+          ${isHost ? '<p class="muted">Share the link or add bots. 3 to 5 players.</p>' : ''}
+          <div class="section-head"><h3>Players <span class="muted">${n}/5</span></h3><span class="muted small">clockwise</span></div>
+          <ol class="seat-list">${view.seats.map((s, i) => `
+            <li class="seat-row">
+              <span class="seat-no">${i + 1}</span>
+              <span class="avatar ${s.isBot ? 'bot' : ''}">${s.isBot ? ICON.bot : esc(initial(s.name))}</span>
+              <span class="seat-who"><b>${esc(displayName(s.name))}</b>${tags(s)}</span>
+              ${s.isBot ? '' : `<span class="presence ${s.online ? 'on' : ''}">${s.online ? 'online' : 'offline'}</span>`}
+              ${isHost && s.id !== view.hostId ? `<button class="small ghost" data-kick="${s.id}" aria-label="Remove ${esc(displayName(s.name))}">Remove</button>` : ''}
+            </li>`).join('')}
+            ${Array.from({ length: Math.max(0, 3 - n) }, (_, i) => `<li class="seat-row empty"><span class="seat-no">${n + i + 1}</span><span class="avatar empty"></span><span class="muted">Empty seat</span></li>`).join('')}
+          </ol>
+          ${isHost ? `<div class="row"><button id="addBot" ${n >= 5 ? 'disabled' : ''}>${ICON.bot}<span>Add a bot</span></button><button class="ghost" id="shuffle">Shuffle seats</button></div>` : ''}
+          <div class="section-head"><h3>Value chart</h3></div>
+          ${chartPicker(view.charts, view.chart, 'chart', isHost)}
+          <p class="muted small">Coins per gem with 0 to 6 of a colour revealed. A is best for a first game.</p>
+          <div class="lobby-foot">
+            <button class="ghost" id="leave">Leave</button>
+            ${isHost ? `<button class="primary big" id="start" ${n < 3 ? 'disabled' : ''}>Start game</button>` : '<span class="waiting"><span class="token wait"><i></i><i></i><i></i></span>Waiting for the host</span>'}
           </div>
-          ${isHost ? `<div class="row"><button id="addBot" ${view.seats.length >= 5 ? 'disabled' : ''}>+ Add bot</button><button id="shuffle">Shuffle seats</button></div>` : ''}
-          <h3>Value chart</h3>
-          <table class="chart">
-            <tr><th></th>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<th>${i}</th>`).join('')}</tr>
-            ${Object.entries(charts).map(([id, c]) => `
-              <tr><td class="lbl">${isHost ? `<label><input type="radio" name="chart" value="${id}" ${view.chart === id ? 'checked' : ''}> ` : (view.chart === id ? '▶ ' : '')}<b>${id}</b> ${esc(c.name)}${isHost ? '</label>' : ''}</td>
-              ${c.values.map((v) => `<td class="${view.chart === id ? 'cur' : ''}">${v}</td>`).join('')}</tr>`).join('')}
-          </table>
-          <div class="muted" style="font-size:12px">Columns: number of that colour in the value display at game end → coins per gem. Chart A is recommended for a first game.</div>
-          <div class="row" style="justify-content:space-between">
-            <button id="leave">Leave</button>
-            ${isHost ? `<button class="primary" id="start" ${view.seats.length < 3 ? 'disabled' : ''}>Start game</button>` : '<span class="muted">Waiting for the host to start…</span>'}
-          </div>
-          ${view.seats.length < 3 ? '<div class="muted">At least 3 players are needed. Share the link or add bots.</div>' : ''}
-        </div>
+          ${n < 3 ? `<div class="hint">Need ${3 - n} more to start.</div>` : ''}
+        </section>
       </div>`;
-    document.getElementById('copy').onclick = () => navigator.clipboard.writeText(link).then(() => toast('Copied')).catch(() => toast(link));
+    document.getElementById('copy').onclick = () => navigator.clipboard.writeText(link).then(() => toast('Copied', 'ok')).catch(() => toast(link, 'ok'));
     document.getElementById('leave').onclick = async () => {
       if (session.mode === 'host') { confirmClick(document.getElementById('leave'), () => leaveNet()); return; }
       if (session.mode === 'guest') { lobby('leave'); setTimeout(() => leaveNet(), 300); return; }
@@ -1672,52 +2885,80 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
   }
 
   // ---------- table view ----------
-  // Structure: opponents around the edge, shared cards in the middle,
-  // your own private hand / coins / collection along the bottom.
+  // Opponents along the top (clockwise from your left, left to right), the
+  // auction in the middle with missions on its left and the value board on its
+  // right, and your own area (what to do now, coins, secret hand, collection)
+  // in the dock along the bottom. On phones everything stacks and the dock
+  // sticks to the bottom of the screen.
 
   let drawerOpen = false;
   let chartZoom = false;
+  const EMO = { rock: '✊', paper: '✋', scissors: '✌️' };
+  const pl = (g, id) => g.players.find((p) => p.id === id);
 
-  const gemCard = (g, size = '', extra = '') => `<div class="pcard gemcard ${size} ${g ? '' : 'slot-empty'}" ${extra}>${g ? gem(g) : ''}</div>`;
-  const backCard = (size = '') => `<div class="pcard back ${size}"></div>`;
-  const deck = (count, kind, label) => `
-    <div class="deck ${kind}" title="${label}: ${count} left">
+  const gemCard = (g, size = '', extra = '') => `<div class="pcard gemcard ${size} ${g ? `g-${g}` : 'slot-empty'}" ${extra}>${g ? gem(g) : ''}</div>`;
+  const backCard = (size = '', extra = '', kind = 'gemback') => `<div class="pcard back ${kind} ${size}" ${extra}></div>`;
+  const deck = (count, kind, label, key) => `
+    <div class="deck-wrap"><div class="deck ${kind}" title="${label}: ${count} left" data-k="${key}">
       ${count ? `<div class="pcard back ${kind}"></div><div class="pcard back ${kind}"></div><div class="pcard back ${kind}"></div>` : '<div class="pcard slot-empty"></div>'}
       <span class="count">${count}</span>
-    </div>`;
+    </div></div>`;
 
-  function lotCard(lot, size = '') {
-    if (!lot) return '<div class="pcard slot-empty"></div>';
+  // extra: attributes for the card; help: add the "?" button that explains loans/investments.
+  function lotCard(lot, size = '', extra = '', help = false) {
+    if (!lot) return `<div class="pcard lot-empty slot-empty ${size}" ${extra}></div>`;
     if (lot.kind === 'treasure') {
-      const n = lot.effectiveGems;
-      return `<div class="pcard lot treasure ${size}" title="Treasure: take ${n} gem${n > 1 ? 's' : ''} from the offer"><div class="kind">Treasure</div><div class="pips">${'◆'.repeat(lot.gems)}</div>${n < lot.gems ? '<div class="sub">counts as 1</div>' : ''}</div>`;
+      const n = lot.effectiveGems ?? lot.gems;
+      return `<div class="pcard lot treasure ${size}" ${extra} title="Treasure: win ${n} gem${n > 1 ? 's' : ''} from the offer"><div class="kind">Treasure</div><div class="pips">${'<i></i>'.repeat(lot.gems)}</div><div class="amt-label">${n < lot.gems ? 'only 1 gem left' : `${n} gem${n > 1 ? 's' : ''}`}</div></div>`;
     }
-    if (lot.kind === 'loan') return `<div class="pcard lot loan ${size}" title="Loan: take ${lot.amount} now, repay ${lot.amount} at the end"><div class="kind">Loan</div><div class="amt">${lot.amount}</div></div>`;
-    return `<div class="pcard lot invest ${size}" title="Invest: your bid is locked here and returned with +${lot.amount} at the end"><div class="kind">Invest</div><div class="amt">+${lot.amount}</div></div>`;
+    const q = help ? '<button class="lot-help" id="lotHelp" aria-label="What does this card do?" title="What does this card do?">?</button>' : '';
+    if (lot.kind === 'loan') return `<div class="pcard lot loan ${size}" ${extra} title="Loan: take ${lot.amount} now, repay ${lot.amount} at the end"><div class="kind">Loan</div><div class="amt">${lot.amount}</div><div class="amt-label">now · repay at end</div>${q}</div>`;
+    return `<div class="pcard lot invest ${size}" ${extra} title="Invest: your bid is locked here and returned with +${lot.amount} at the end"><div class="kind">Invest</div><div class="amt">+${lot.amount}</div><div class="amt-label">bonus at end</div>${q}</div>`;
   }
 
-  const coins = (n, cls = '') => `<div class="coins ${cls}" title="${n} coins"><span class="coin"></span><b>${n}</b></div>`;
-
-  function missionCard(m, size = '') {
-    const req = Object.entries(m.required).flatMap(([g, c]) => Array(c).fill(g)).map((g) => gem(g, 'sm')).join('');
-    return `<div class="pcard mission ${size}" title="Mission: worth ${m.reward}"><div class="req">${req}</div><div class="reward">${m.reward}</div></div>`;
+  // What a loan / investment card does, with a worked example.
+  function lotHelp(lot) {
+    if (lot.kind === 'loan') {
+      const L = lot.amount, b = Math.max(1, Math.round(L * 0.3));
+      return `<h4>Loan of ${L}</h4>
+        <p>Win it and the bank lends you ${L} coins. Your bid is paid out of the loan, so you get ${L} minus your bid right away. At the end of the game you pay the full ${L} back.</p>
+        <p>You can bid more than you have: up to your coins + ${L}.</p>
+        <p class="ex"><b>Example:</b> you win it with a bid of ${b}. You get ${L} − ${b} = <b>${L - b}</b> coins now, and pay back ${L} at the end. Overall it costs you ${b}, but you have ${L - b} extra coins to bid with until then.</p>`;
+    }
+    const A = lot.amount, b = A + 3;
+    return `<h4>Investment +${A}</h4>
+      <p>Win it and the coins you bid are locked on this card: you can’t spend them for the rest of the game. At the end you get them back, plus ${A}.</p>
+      <p class="ex"><b>Example:</b> you win it with a bid of ${b}. Those ${b} coins sit on the card until the end, then you get ${b} + ${A} = <b>${b + A}</b>. A sure gain of ${A}, but ${b} fewer coins to bid with until then.</p>`;
   }
 
-  // Gems in a collection as small stacks per colour, plus loan/invest/mission cards.
-  function collection(g, p, size) {
-    const stacks = g.gemTypes.filter((t) => p.gems[t]).map((t) => `
-      <div class="cstack" style="--n:${Math.min(p.gems[t], 4)}">${Array.from({ length: Math.min(p.gems[t], 4) }, () => gemCard(t, size)).join('')}${p.gems[t] > 1 ? `<span class="badge-n">${p.gems[t]}</span>` : ''}</div>`).join('');
+  const coins = (n, cls = '', key = '') => `<div class="coins ${cls}" title="${n} coins" ${key ? `data-k="${key}"` : ''}><span class="coin" aria-hidden="true"></span><b>${n}</b></div>`;
+
+  const missionText = (m) => Object.entries(m.required).map(([g, c]) => `${c} ${g}`).join(' + ');
+  const missionGems = (m) => Object.entries(m.required).flatMap(([g, c]) => Array(c).fill(g)).map((g) => gem(g)).join('');
+  function missionCard(m, me) {
+    const size = Object.values(m.required).reduce((a, c) => a + c, 0);
+    const have = me ? Object.entries(m.required).reduce((a, [g, c]) => a + Math.min(c, me.gems[g]), 0) : 0;
+    return `<div class="pcard mission" data-k="m:${m.id}" title="Mission: ${missionText(m)}. The first to hold these in their collection scores ${m.reward} at the end.">
+      <div class="req">${missionGems(m)}</div><div class="reward">${m.reward}</div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems">${have}/${size}</div>` : ''}</div>`;
+  }
+
+  // Won gems as a chip per colour (a tile + count), then loans, investments, missions.
+  function collection(g, p) {
+    const chips = g.gemTypes.filter((t) => p.gems[t]).map((t) => `
+      <div class="gchip" data-k="cg:${p.id}:${t}" title="${p.gems[t]} ${t}">${gemCard(t, 'tile')}${p.gems[t] > 1 ? `<span class="badge-n">${p.gems[t]}</span>` : ''}</div>`).join('');
     const others = [
-      ...p.loans.map((l) => `<div class="pcard lot loan ${size}" title="Loan: repay ${l.amount} at the end"><div class="kind">Loan</div><div class="amt">−${l.amount}</div></div>`),
-      ...p.invests.map((i) => `<div class="pcard lot invest ${size}" title="Investment: ${i.locked} locked + ${i.amount} at the end"><div class="kind">Invest</div><div class="amt">+${i.amount}</div><div class="locked">${coins(i.locked, 'tiny')}</div></div>`),
-      ...p.missions.map((m) => missionCard(m, size)),
+      ...p.loans.map((l) => `<div class="pcard lchip loan" data-k="lc:${p.id}:${l.id}" title="Loan: repay ${l.amount} at the end"><span class="k">Loan</span><b>−${l.amount}</b></div>`),
+      ...p.invests.map((i) => `<div class="pcard lchip invest" data-k="lc:${p.id}:${i.id}" title="Investment: ${i.locked} coins locked, returned with +${i.amount} at the end"><span class="k">Invest</span><b>+${i.amount}</b><span class="lk">${i.locked} locked</span></div>`),
+      ...p.missions.map((m) => `<div class="pcard mchip" data-k="m:${m.id}" title="Mission done (${missionText(m)}): +${m.reward} at the end">${ICON.star}<b>+${m.reward}</b></div>`),
     ].join('');
-    return stacks + others || '<span class="empty-zone">no cards yet</span>';
+    return chips + others;
   }
 
-  // Bid token beside a seat: face-down while bidding, amount once revealed.
+  // Bid token beside a seat: a check mark once they have bid (amount hidden),
+  // animated dots while they decide, the amount once bids are revealed.
+  const bidSlot = (g, p) => `<span class="bidslot" data-k="bid:${p.id}">${bidToken(g, p)}</span>`;
   function bidToken(g, p) {
-    if (g.phase === 'bidding') return p.hasBid ? '<div class="token down" title="Bid placed">?</div>' : '<div class="token wait" title="Still deciding">…</div>';
+    if (g.phase === 'bidding') return p.hasBid ? '<div class="token down" title="Has bid (amount secret)">✓</div>' : '<div class="token wait" title="Still deciding"><i></i><i></i><i></i></div>';
     if (g.phase === 'rps' && g.revealedBids) {
       const tied = g.rps.tied.includes(p.id);
       return `<div class="token up ${tied ? 'tied' : ''}" title="Bid">${g.revealedBids[p.id]}</div>`;
@@ -1726,192 +2967,372 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     if (la && g.phase === 'reveal') return `<div class="token up ${la.winner === p.id ? 'won' : ''}" title="Bid">${la.bids[p.id]}</div>`;
     return '';
   }
-
-  function seat(g, p, pos) {
-    const acting = g.phase !== 'bidding' && g.waitingOn.includes(p.id);
-    const handCards = p.hand
-      ? p.hand.map((h) => gemCard(h, 'xs')).join('')
-      : Array.from({ length: p.handCount }, () => backCard('xs')).join('');
-    return `<div class="seat-zone ${pos} ${acting ? 'acting' : ''}">
-      <div class="seat-head">
-        <span class="seat-name">${esc(p.name)}</span>
-        ${g.prevWinner === p.id ? '<span class="crown" title="Won the last auction">♛</span>' : ''}
-        ${coins(p.coins)}
-        ${bidToken(g, p)}
-      </div>
-      <div class="seat-hand" title="Hand: ${p.handCount} secret gem${p.handCount === 1 ? '' : 's'}">${handCards}</div>
-      <div class="seat-coll">${collection(g, p, 'xs')}</div>
-    </div>`;
-  }
-
-  function valueDisplay(g) {
-    return `<div class="zone value-zone">
-      <div class="zone-label">Value display <button class="link" id="chartBtn" title="Show the value chart">chart ${esc(g.chart.id)}</button></div>
-      <div class="vd">${g.gemTypes.map((t) => {
-        const n = g.valueDisplay[t];
-        return `<div class="vd-col" title="${n} ${t} shown → ${g.currentValues[t]} per gem">
-          <div class="vd-val c-${t}">${g.currentValues[t]}</div>
-          <div class="cstack vstack" style="--n:${Math.max(n, 1)}">${n ? Array.from({ length: n }, () => gemCard(t, 'sm')).join('') : gemCard(null, 'sm')}${n > 1 ? `<span class="badge-n">${n}</span>` : ''}</div></div>`;
-      }).join('')}</div>
-    </div>`;
-  }
-
-  function chartModal(g) {
-    return `<div class="modal" id="chartModal"><div class="modal-card">
-      <h3>Value chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</h3>
-      <table class="chart"><tr><th>Gems shown</th>${g.chart.values.map((_, i) => `<th>${i}</th>`).join('')}</tr>
-      <tr><td class="lbl">Coins per gem</td>${g.chart.values.map((v) => `<td>${v}</td>`).join('')}</tr></table>
-      <p class="muted">Count a colour's cards in the value display, read its value here. Every hand is revealed at the end.</p>
-      <button id="closeModal">Close</button></div></div>`;
-  }
-
-  function promptBar(g, me) {
-    const name = (id) => esc(g.players.find((p) => p.id === id).name);
-    const lot = g.lot;
-    if (g.phase === 'bidding') {
-      const what = lot.kind === 'treasure'
-        ? `the ${g.gemOffer.filter(Boolean).slice(0, lot.effectiveGems).map((x) => `<b class="c-${x}">${x}</b>`).join(' + ')} gem${lot.effectiveGems > 1 ? 's' : ''}`
-        : lot.kind === 'loan' ? `a loan of <b>${lot.amount}</b>` : `an investment of <b>+${lot.amount}</b>`;
-      if (g.myBid !== null) return `<div class="prompt">You bid <b>${g.myBid}</b> for ${what}. Waiting for the others…</div>`;
-      if (bidDraftRound !== `${g.round}:${me.id}`) { bidDraft = '0'; bidDraftRound = `${g.round}:${me.id}`; }
-      return `<div class="prompt active">
-        <span>Secret bid for ${what}</span>
-        <div class="bidbox">
-          <button class="step" data-step="-1">−</button>
-          <input id="bid" type="number" min="0" max="${me.bidCap}" value="${esc(bidDraft)}">
-          <button class="step" data-step="1">+</button>
-          <button class="primary" id="bidBtn">Bid</button>
-        </div>
-        <span class="muted small">max ${me.bidCap}</span>
-      </div>`;
-    }
-    if (g.phase === 'rps') {
-      if (g.rps.tied.includes(me.id) && !g.rps.myChoice) {
-        return `<div class="prompt active"><span>Tie! Rock, paper, scissors${g.rps.round > 1 ? ` (try ${g.rps.round})` : ''}</span>
-          ${['rock', 'paper', 'scissors'].map((c) => `<button class="primary" data-rps="${c}" title="${c}">${{ rock: '✊', paper: '✋', scissors: '✌️' }[c]}</button>`).join('')}</div>`;
-      }
-      return `<div class="prompt">Tie between ${g.rps.tied.map(name).join(', ')}: rock, paper, scissors…</div>`;
-    }
-    if (g.phase === 'reveal') {
-      if (g.pendingReveal === me.id) return '<div class="prompt active">You won! Pick a gem from your hand to reveal.</div>';
-      return `<div class="prompt">${name(g.pendingReveal)} won and is revealing a gem…</div>`;
-    }
+  // Short status beside the token, only when the token alone doesn't say it.
+  function bidLabel(g, p) {
+    if (g.phase === 'rps' && g.rps.tied.includes(p.id) && !g.rps.chosen.includes(p.id)) return 'Choosing…';
+    if (g.phase === 'reveal' && g.pendingReveal === p.id) return 'Revealing…';
     return '';
+  }
+
+  function seat(g, p) {
+    const acting = g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(p.id);
+    // at the end every hand goes face up into the value display (endReveal: what it held)
+    const handCards = p.endReveal ? `<span class="revealed" title="Revealed at the end">${p.endReveal.map((h) => gem(h)).join('')}</span>`
+      : p.hand ? p.hand.map((h, i) => gemCard(h, 'xs', `data-k="hc:${p.id}:${i}"`)).join('')
+        : Array.from({ length: p.handCount }, (_, i) => backCard('xs', `data-k="hc:${p.id}:${i}"`)).join('');
+    const status = bidLabel(g, p);
+    return `<div class="seat-zone ${acting ? 'acting' : ''} ${g.phase === 'bidding' && p.hasBid ? 'has-bid' : ''}" data-k="seat:${p.id}">
+      <div class="seat-head">
+        <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
+        <span class="seat-name"><b>${esc(displayName(p.name))}</b>${p.isBot || isBotName(p.name) ? '<span class="tag">bot</span>' : ''}${g.prevWinner === p.id ? `<span class="crown" data-k="crown:${p.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</span>
+        ${coins(p.coins, '', `coins:${p.id}`)}
+      </div>
+      <div class="seat-status">${bidSlot(g, p)}<span class="bidlabel">${status}</span>
+        <span class="seat-hand" data-k="hand:${p.id}" title="Hand: ${p.handCount} secret gem${p.handCount === 1 ? '' : 's'}">${handCards}${p.endReveal ? '' : `<span class="hand-n">${p.handCount}</span>`}</span>
+      </div>
+      <div class="seat-coll">${collection(g, p)}</div>
+    </div>`;
+  }
+
+  // Which offer slots a treasure takes (the first slot first).
+  function stakeSlots(g, lot) {
+    const out = [];
+    if (!lot || lot.kind !== 'treasure') return out;
+    let k = lot.effectiveGems;
+    for (const i of [0, 1]) if (k > 0 && g.gemOffer[i]) { out.push(i); k--; }
+    return out;
+  }
+
+  function stage(g, onAuction, helpable) {
+    const n = g.players.length;
+    const inBids = g.players.filter((p) => p.hasBid).length;
+    const treasure = !!onAuction && onAuction.kind === 'treasure';
+    const stake = stakeSlots(g, onAuction);
+    const label = (i) => (i === 0 ? '1st' : '2nd');
+    const status = g.phase === 'bidding'
+      ? `<span class="bid-count" title="${inBids} of ${n} sealed bids in"><span class="pips">${g.players.map((p) => `<i class="${p.hasBid ? 'on' : ''}"></i>`).join('')}</span>${inBids}/${n} bids</span>`
+      : g.phase === 'rps' ? '<span class="bid-count hot">Tie</span>' : '';
+    return `<section class="zone stage" data-k="market" aria-label="Auction">
+      <div class="zone-head"><h3>${g.phase === 'over' ? 'Game over' : 'Auction'}</h3>${status}</div>
+      <div class="stage-row" data-k="mid">
+        ${deck(g.auctionDeckCount, 'aucback', 'Auction deck', 'aucdeck')}
+        <div class="lot-slot ${g.phase === 'bidding' ? 'live' : ''}">
+          <div class="lot-wrap">${lotCard(onAuction, 'lg', 'data-k="lot"', helpable)}
+            ${helpable ? `<div class="lot-explain ${lotHelpRound === g.round ? '' : 'hidden'}" id="lotExplain" role="dialog" aria-label="What this card does">${lotHelp(onAuction)}<button class="small" id="lotExplainClose">Got it</button></div>` : ''}
+          </div>
+        </div>
+        <div class="stage-arrow ${treasure ? '' : 'off'}" aria-hidden="true">${ICON.arrow}</div>
+        <div class="offer ${treasure ? '' : 'idle'}" aria-label="Gem offer">
+          ${[0, 1].map((i) => `<div class="offer-slot ${stake.includes(i) ? 'stake' : ''}">${gemCard(g.gemOffer[i], 'lg', `data-k="offer:${i}"`)}<span class="slot-label">${label(i)}</span></div>`).join('')}
+        </div>
+        ${deck(g.gemDeckCount, 'gemback', 'Gem deck', 'gemdeck')}
+      </div>
+      ${lastLine(g)}
+    </section>`;
   }
 
   function lastLine(g) {
     const la = g.lastAuction;
-    if (!la) return '';
-    const name = esc(g.players.find((p) => p.id === la.winner).name);
-    return `<div class="last" title="Last auction">${name} won for ${la.bid}${la.taken.length ? ` · ${la.taken.map((x) => gem(x, 'sm')).join('')}` : ''}${la.revealed ? ` · revealed ${gem(la.revealed, 'sm')}` : ''}</div>`;
+    if (!la) return '<div class="last" data-k="last"></div>';
+    const name = esc(displayName(pl(g, la.winner).name));
+    const what = la.lot.kind === 'treasure' ? la.taken.map((x) => gem(x)).join('') || 'nothing' : la.lot.kind === 'loan' ? `the loan of ${la.lot.amount}` : `the investment +${la.lot.amount}`;
+    return `<div class="last" data-k="last" title="${la.round === g.round ? 'This round' : 'Last round'}"><span>${name} won ${what} for <b class="num">${la.bid}</b>${la.revealed ? ` · revealed ${gem(la.revealed)}` : ''}</span></div>`;
   }
 
-  function resultsModal(g) {
+  // Value board: one track per colour. Revealed gems fill the steps; the number
+  // under the last filled step (or 0) is what each gem of that colour is worth.
+  // During your reveal, the step each of your hand colours would reach is marked.
+  function valueBoard(g, me, canReveal) {
+    const vals = g.chart.values;
+    const myHand = canReveal && me.hand ? new Set(me.hand) : new Set();
+    return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
+      <div class="zone-head"><h3>Values</h3><button class="link" id="chartBtn" title="Show the value chart">Chart ${esc(g.chart.id)}</button></div>
+      <div class="vrows">${g.gemTypes.map((t) => {
+        const n = g.valueDisplay[t];
+        const cells = vals.slice(1).map((v, i) => (i < n
+          ? `<div class="pcard vslot filled g-${t} ${i === n - 1 ? 'cur' : ''}" data-v="${v}">${gem(t)}</div>`
+          : `<div class="vslot ${i === n ? `next ${myHand.has(t) ? 'aim' : ''}` : ''}" data-v="${v}"></div>`)).join('');
+        return `<div class="vrow" title="${n} ${t} revealed: ${g.currentValues[t]} per ${t} gem">
+          <div class="vgem">${gem(t)}<span class="vname">${t}</span></div>
+          <div class="vtrack"><div class="vzero ${n === 0 ? 'cur' : ''}" data-v="${vals[0]}"></div><div class="vcells" data-k="vd:${t}">${cells}</div></div>
+          <div class="vval"><b data-k="vv:${t}">${g.currentValues[t]}</b></div>
+        </div>`;
+      }).join('')}</div>
+      <p class="zone-note tip">Each revealed gem moves its colour one step; the number under the last one is its value now. All hands are revealed at the end.</p>
+    </section>`;
+  }
+
+  function chartModal(g) {
+    const vals = g.chart.values;
+    const max = Math.max(...vals, 1);
+    return `<div class="modal" id="chartModal" role="dialog" aria-modal="true" aria-labelledby="chartTitle"><div class="modal-card">
+      <div class="modal-head"><h2 id="chartTitle">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</h2><button class="icon ghost" id="closeModal" aria-label="Close">${ICON.close}</button></div>
+      <div class="bigchart">${vals.map((v, i) => `<div class="bc-col"><b class="num">${v}</b><div class="bc-bar" style="height:${Math.max(3, (v / max) * 100)}%"></div><span class="bc-i">${i}</span>
+        <div class="bc-gems">${g.gemTypes.filter((t) => g.valueDisplay[t] === i).map((t) => gem(t)).join('')}</div></div>`).join('')}</div>
+      <p class="muted">Gems of a colour revealed (bottom) → coins per gem (bars). Icons mark where each colour is now.</p>
+      <div class="row end"><button id="closeModal2">Close</button></div></div></div>`;
+  }
+
+  // What to do now. Your own moves (bid, rock-paper-scissors, reveal) are gold;
+  // the "?" adds a one-line explanation (kept on once turned on).
+  const tipBtn = () => `<button class="tip-btn ${tipsOn ? 'on' : ''}" id="tipBtn" aria-pressed="${tipsOn}" title="${tipsOn ? 'Hide tips' : 'Explain'}" aria-label="Explain this step">?</button>`;
+  const tip = (text) => `<div class="prompt-sub tip">${text}</div>`;
+  function promptBar(g, me) {
+    const name = (id) => esc(displayName(pl(g, id).name));
+    const lot = g.lot;
+    if (g.phase === 'bidding') {
+      const stake = stakeSlots(g, lot).map((i) => g.gemOffer[i]);
+      const what = lot.kind === 'treasure'
+        ? stake.map((x) => `<span class="gname">${gem(x)}${x}</span>`).join(' + ')
+        : lot.kind === 'loan' ? `loan ${lot.amount}` : `invest +${lot.amount}`;
+      if (g.myBid !== null) {
+        const left = g.waitingOn.map(name);
+        return `<div class="prompt done"><div class="prompt-main">
+          <div class="prompt-title">You bid <b class="num">${g.myBid}</b> <span class="muted">· ${left.length ? `waiting for ${list(left)}` : 'revealing bids'}</span></div></div></div>`;
+      }
+      if (bidDraftRound !== `${g.round}:${me.id}`) { bidDraft = '0'; bidDraftRound = `${g.round}:${me.id}`; }
+      const prev = g.prevWinner ? name(g.prevWinner) : null;
+      return `<div class="prompt active"><div class="prompt-main">
+          <div class="prompt-title"><span class="your-move">Your bid</span> ${what}${tipBtn()}</div>
+          ${tip(`Sealed bids, revealed together. Highest bid wins and pays. ${prev ? `Ties go to the player closest clockwise after ${prev}.` : 'A tie this round is settled by rock-paper-scissors.'}`)}
+        </div>
+        <div class="bidrow">
+          <div class="bidbox">
+            <button class="stepbtn" data-step="-1" aria-label="One less">−</button>
+            <input id="bid" type="number" inputmode="numeric" min="0" max="${me.bidCap}" value="${esc(bidDraft)}" aria-label="Your bid, 0 to ${me.bidCap}">
+            <button class="stepbtn" data-step="1" aria-label="One more">+</button>
+          </div>
+          <button class="primary" id="bidBtn">Bid</button>
+          <span class="bid-cap" title="${lot.kind === 'loan' ? `Your ${me.coins} coins + the ${lot.amount} loan` : 'Your coins'}">max ${me.bidCap}</span>
+        </div>
+      </div>`;
+    }
+    if (g.phase === 'rps') {
+      const bid = g.revealedBids ? g.revealedBids[g.rps.tied[0]] : '';
+      if (g.rps.tied.includes(me.id) && !g.rps.myChoice) {
+        const others = g.rps.tied.filter((id) => id !== me.id).map(name);
+        return `<div class="prompt active"><div class="prompt-main">
+            <div class="prompt-title"><span class="your-move">Tie</span> with ${list(others)} at ${bid}${g.rps.round > 1 ? ` · again` : ''}${tipBtn()}</div>
+            ${tip('First-round ties are settled by rock-paper-scissors. The winner pays their bid.')}</div>
+          <div class="rps">${['rock', 'paper', 'scissors'].map((c) => `<button class="rps-btn" data-rps="${c}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span></button>`).join('')}</div></div>`;
+      }
+      return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">Tie: ${list(g.rps.tied.map(name))} at ${bid}
+        <span class="muted">· ${g.rps.myChoice ? `you chose ${EMO[g.rps.myChoice]}` : 'rock-paper-scissors'}</span></div></div></div>`;
+    }
+    if (g.phase === 'reveal') {
+      const la = g.lastAuction;
+      if (g.pendingReveal === me.id && g.revealing) {
+        return '<div class="prompt done"><div class="prompt-main"><div class="prompt-title">Revealing…</div></div></div>';
+      }
+      if (g.pendingReveal === me.id) {
+        return `<div class="prompt active reveal"><div class="prompt-main">
+          <div class="prompt-title"><span class="your-move">You won${la ? ` for ${la.bid}` : ''}</span> Reveal a gem from your hand${tipBtn()}</div>
+          ${tip('It goes on the value board and moves that colour up one step, for everyone. The number on each card is that colour’s value now → after.')}</div>
+          <div class="point-down" aria-hidden="true">${ICON.down}${ICON.arrow.replace('class="ic"', 'class="ic side"')}</div></div>`;
+      }
+      return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">${name(g.pendingReveal)} won${la ? ` for ${la.bid}` : ''} <span class="muted">· revealing a gem</span></div></div></div>`;
+    }
+    return '';
+  }
+
+  function overBar(g) {
+    const r = g.result;
+    const names = r.winners.map((id) => esc(displayName(pl(g, id).name)));
+    return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">Game over · ${list(names)} win${names.length > 1 ? '' : 's'}</div></div>
+      <button class="primary" id="showResults">Results</button></div>`;
+  }
+
+  function resultsModal(g, view) {
     const r = g.result;
     const win = new Set(r.winners);
     const sorted = r.scores.slice().sort((a, b) => b.total - a.total);
     const isHost = view.hostId === view.me;
-    return `<div class="modal"><div class="modal-card wide">
-      <h2>${win.size > 1 ? 'Shared victory!' : `${esc(sorted[0].name)} wins!`}</h2>
-      <div class="muted">Gem values: ${g.gemTypes.map((t) => `${gem(t, 'sm')}${r.values[t]}`).join('  ')}</div>
-      <table class="scores"><tr><th>Player</th><th>Coins</th><th>Gems</th><th>Loans</th><th>Invest</th><th>Missions</th><th>Total</th></tr>
-      ${sorted.map((s) => `<tr class="${win.has(s.id) ? 'win' : ''}"><td>${esc(s.name)}</td><td>${s.coins}</td><td>${s.gems}</td><td>${s.loans}</td><td>${s.invests}</td><td>${s.missions}</td><td>${s.total}</td></tr>`).join('')}
-      </table>
-      <div class="row">${view.local ? '<button class="primary" id="rematch">Play again</button><button id="exit">Change players</button>' : `${isHost ? '<button class="primary" id="rematch">Back to lobby</button>' : '<span class="muted">The host can start a new game.</span>'}<button id="exit">Leave room</button>`}<button id="hideResults">View table</button></div>
+    const best = Math.max(1, sorted[0].total);
+    const winners = sorted.filter((s) => win.has(s.id)).map((s) => esc(displayName(s.name)));
+    const part = (label, v, sign = false) => (v ? `<span><span class="muted">${label}</span> ${sign && v > 0 ? '+' : ''}${v}</span>` : '');
+    const gemsOf = (id) => { const p = pl(g, id); return g.gemTypes.filter((t) => p.gems[t]).map((t) => `<span class="rg">${gem(t)}${p.gems[t]}×${r.values[t]}</span>`).join(''); };
+    let rank = 0, prev = null;
+    return `<div class="modal" data-k="results" role="dialog" aria-modal="true" aria-labelledby="resTitle"><div class="modal-card wide results">
+      <div class="eyebrow">Game over</div>
+      <h2 id="resTitle">${winners.length > 1 ? `Shared victory: ${list(winners)}` : `${winners[0]} wins`} <span class="muted">with ${sorted[0].total} coins</span></h2>
+      <div class="final-values" aria-label="Final gem values">${g.gemTypes.map((t) => `<div class="fv">${gem(t)}<b class="num">${r.values[t]}</b><span class="muted small">${g.valueDisplay[t]} shown</span></div>`).join('')}</div>
+      <ol class="ranking">${sorted.map((s, i) => {
+        if (s.total !== prev) rank = i + 1;
+        prev = s.total;
+        return `<li class="${win.has(s.id) ? 'win' : ''}">
+          <span class="rank">${rank}</span>
+          <div class="who"><b>${esc(displayName(s.name))}</b>${s.id === view.me ? ' <span class="tag you">you</span>' : ''}
+            <div class="breakdown">${part('Coins', s.coins)}${part('Gems', s.gems)}${part('Missions', s.missions, true)}${part('Invest', s.invests, true)}${part('Loans', s.loans)}</div>
+            <div class="gem-detail">${gemsOf(s.id)}</div></div>
+          <div class="bar" aria-hidden="true"><i style="width:${Math.max(2, (Math.max(0, s.total) / best) * 100)}%"></i></div>
+          <b class="total num">${s.total}</b>
+        </li>`;
+      }).join('')}</ol>
+      <div class="row">${view.local ? '<button class="primary" id="rematch">Play again</button><button id="exit">Change players</button>' : `${isHost ? '<button class="primary" id="rematch">Back to lobby</button>' : '<span class="muted">The host can start a new game.</span>'}<button id="exit">Leave room</button>`}<button class="ghost" id="hideResults">Show table</button></div>
     </div></div>`;
   }
   let resultsHidden = false;
 
   function drawer(g) {
-    return `<aside class="drawer ${drawerOpen ? 'open' : ''}">
-      <div class="row" style="justify-content:space-between"><h3>History</h3><button class="small" id="closeDrawer">×</button></div>
-      <div class="log">${g.log.slice().reverse().map((l) => `<div><span class="r">R${l.round}</span>${esc(l.text)}</div>`).join('')}</div>
+    const rounds = [];
+    for (const l of g.log) {
+      if (!rounds.length || rounds[rounds.length - 1].round !== l.round) rounds.push({ round: l.round, lines: [] });
+      rounds[rounds.length - 1].lines.push(l.text);
+    }
+    return `<aside class="drawer ${drawerOpen ? 'open' : ''}" aria-label="History" ${drawerOpen ? '' : 'aria-hidden="true"'}>
+      <div class="drawer-head"><h2>History</h2><button class="icon ghost" id="closeDrawer" aria-label="Close history">${ICON.close}</button></div>
+      <div class="log">${rounds.reverse().map((r) => `<section><h4>Round ${r.round}</h4>${r.lines.map((t) => `<p>${esc(t)}</p>`).join('')}</section>`).join('')}</div>
     </aside>`;
   }
 
-  // Opponents in clockwise order starting on your left, spread left → top → right.
-  function seatPositions(n) {
-    return { 1: ['top'], 2: ['left', 'right'], 3: ['left', 'top', 'right'], 4: ['left', 'top', 'top', 'right'] }[n];
+  function hiddenHand(g, me, view) {
+    const backs = Array.from({ length: me.handCount }, (_, i) => backCard('md', `data-k="hc:${me.id}:${i}" style="--i:${i - (me.handCount - 1) / 2}"`)).join('');
+    const peek = view.local && g.phase !== 'over'
+      ? `<div class="peek">${local.humans.map((id) => `<button class="small ghost" data-peek="${id}">${ICON.eye}<span>${esc(displayName(pname(id)))}</span></button>`).join('')}</div>` : '';
+    return `<div class="fan" data-k="hand:${me.id}">${backs || '<span class="empty-zone">Empty</span>'}</div>${peek}`;
   }
 
-  function hiddenHand(g, me) {
-    const backs = Array.from({ length: me.handCount }, (_, i) => `<div class="pcard back" style="--i:${i - (me.handCount - 1) / 2}"></div>`).join('');
-    const peek = view.local && g.phase !== 'over'
-      ? `<div class="peek">${local.humans.map((id) => `<button class="small" data-peek="${id}">👁 ${esc(pname(id))}</button>`).join('')}</div>` : '';
-    return `<div class="fan">${backs || '<span class="empty-zone">empty</span>'}</div>${peek}`;
+  // Your hand. When you must reveal, each card is a button that says what it
+  // would do to its colour's value.
+  function handFan(g, me, canReveal) {
+    if (!me.hand.length) return `<div class="fan" data-k="hand:${me.id}"><span class="empty-zone">Empty</span></div>`;
+    const vals = g.chart.values;
+    const cards = me.hand.map((h, i) => {
+      const style = `style="--i:${i - (me.hand.length - 1) / 2}"`;
+      if (!canReveal) return gemCard(h, 'md', `data-k="hc:${me.id}:${i}" ${style}`);
+      const now = g.currentValues[h];
+      const next = vals[Math.min(g.valueDisplay[h] + 1, vals.length - 1)];
+      return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-label="Reveal ${h}: ${h} goes from ${now} to ${next} each">${gem(h)}<span class="effect"><span class="num">${now}→${next}</span></span></button>`;
+    }).join('');
+    return `<div class="fan ${canReveal ? 'pick' : ''}" data-k="hand:${me.id}">${cards}</div>`;
   }
 
   function publicBar(g) {
-    const names = g.waitingOn.map((id) => esc(g.players.find((p) => p.id === id).name)).join(', ');
-    return `<div class="prompt">${names ? `Waiting for ${names}…` : ''}</div>`;
+    const names = g.waitingOn.map((id) => esc(displayName(pl(g, id).name)));
+    return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">${names.length ? `Waiting for ${list(names)}…` : '…'}</div></div></div>`;
   }
 
-  function renderGame() {
-    const g = view.game;
+  function dock(g, me, view, canReveal) {
+    const mine = view.local && !view.private ? false
+      : (g.phase === 'bidding' && g.myBid === null) || (g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(me.id));
+    const multi = view.local && local.humans.length > 1;
+    const who = esc(displayName(me.name));
+    return `<section class="dock ${mine ? 'acting' : ''}" data-k="seat:${me.id}" aria-label="Your area">
+      <div class="dock-prompt" data-k="prompt" aria-live="polite">${g.phase === 'over' ? overBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
+      <div class="dock-me">
+        <div class="purse">
+          <div class="purse-name"><span class="avatar me">${esc(initial(me.name))}</span><b>${who}</b>${g.prevWinner === me.id ? `<span class="crown" data-k="crown:${me.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</div>
+          ${coins(me.coins, 'big', `coins:${me.id}`)}
+          ${me.locked ? `<div class="muted small">+ ${me.locked} locked</div>` : ''}
+          <div class="purse-bid">${bidSlot(g, me)}</div>
+        </div>
+        <div class="hand-zone ${canReveal ? 'pick' : ''}">
+          <div class="zone-head"><h3 title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</h3>${view.local && local.peeking ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
+          ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : me.hand === null ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
+          <div class="zone-note tip">Secret. You reveal one each time you win; the rest at the end.</div>
+        </div>
+        <div class="coll-zone">
+          <div class="zone-head"><h3>Collection</h3></div>
+          <div class="seat-coll">${collection(g, me)}</div>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  let lotHelpRound = null; // round whose loan/invest explainer is open
+  // Tips: one-line explanations under your prompts and on the board, off by
+  // default. Players who never chose get a dismissible first-game offer.
+  let tipsOn = store.getItem('gemauction.tips') === '1';
+  const firstBar = () => (store.getItem('gemauction.tips') === null
+    ? `<div class="firstbar" role="note"><span>First game?</span><button class="small primary" id="tipsYes">Turn on tips</button><button class="small ghost" id="rulesBtn3">Rules</button><button class="small ghost icon" id="tipsNo" aria-label="Dismiss">${ICON.close}</button></div>` : '');
+  let spot = ''; // "your move" spotlight on the table: '', 'reveal' or 'rps'
+
+  // A move you just sent is shown as made right away and stays that way even
+  // while older queued views are still being animated (so the bid box or the
+  // hand never pops back). Forgotten if the move is refused.
+  let pendingMove = null; // { key, type, value }
+  const moveKey = (g) => `${g.round}:${g.phase}:${g.rps ? g.rps.round : 0}:${g.me}`;
+  function withPending(g) {
+    const pm = pendingMove;
+    if (!pm || pm.key !== moveKey(g)) return g;
+    return {
+      ...g,
+      players: g.players.map((p) => (p.id === g.me && pm.type === 'bid' ? { ...p, hasBid: true } : p)),
+      waitingOn: g.waitingOn.filter((id) => id !== g.me),
+      myBid: pm.type === 'bid' && g.myBid === null ? pm.value : g.myBid,
+      rps: pm.type === 'rps' && g.rps ? { ...g.rps, myChoice: g.rps.myChoice || pm.value, chosen: [...new Set([...g.rps.chosen, g.me])] } : g.rps,
+      revealing: pm.type === 'reveal',
+    };
+  }
+
+  function renderGame(view) {
+    const raw = view.game;
+    const g = withPending(raw);
     const myIdx = g.players.findIndex((p) => p.id === g.me);
     const me = g.players[myIdx];
     const opps = g.players.slice(myIdx + 1).concat(g.players.slice(0, myIdx));
-    const pos = seatPositions(opps.length);
-    const at = (where) => opps.map((p, i) => (pos[i] === where ? seat(g, p, where) : '')).join('');
     const focused = document.activeElement && document.activeElement.id === 'bid';
     if (g.phase !== 'over') resultsHidden = false;
-    const canReveal = g.phase === 'reveal' && g.pendingReveal === me.id;
+    const privateView = !view.local || view.private;
+    const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
+    const myRps = privateView && g.phase === 'rps' && g.rps.tied.includes(me.id) && !g.rps.myChoice;
+    const myBid = privateView && g.phase === 'bidding' && g.myBid === null;
+    spot = canReveal ? 'reveal' : myRps ? 'rps' : '';
+    document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}Gem Auction`;
 
-    $roomInfo.innerHTML = `${view.local ? '' : `<span class="muted">Room</span> <b>${view.code}</b> · `}<span class="muted">Round ${g.round}</span> <button class="small" id="openDrawer">History</button>${view.local ? ' <button class="small" id="quitLocal">Quit</button>' : ''}`;
-    $app.innerHTML = `
-      <div class="table n${opps.length}">
-        <div class="seats-top">${at('top')}</div>
-        <div class="seats-left">${at('left')}</div>
-        <div class="seats-right">${at('right')}</div>
-
-        <div class="mid-area">
-          <div class="zone missions-zone">
-            <div class="zone-label">Missions</div>
-            <div class="cards">${g.missions.map((m) => missionCard(m, 'sm')).join('') || '<span class="empty-zone">all claimed</span>'}</div>
-          </div>
-          <div class="middle">
-            <div class="zone market">
-              <div class="market-row">
-                ${deck(g.gemDeckCount, 'gemback', 'Gem deck')}
-                <div class="offer-slot">${gemCard(g.gemOffer[0])}<span>1st</span></div>
-                <div class="offer-slot">${gemCard(g.gemOffer[1])}<span>2nd</span></div>
-              </div>
-              <div class="market-row">
-                ${deck(g.auctionDeckCount, 'aucback', 'Auction deck')}
-                <div class="offer-slot ${g.phase === 'bidding' ? 'live' : ''}">${lotCard(g.lot)}<span>on auction</span></div>
-                ${lastLine(g)}
-              </div>
-            </div>
-            ${valueDisplay(g)}
-          </div>
-        </div>
-
-        <div class="me-zone ${g.phase !== 'bidding' && g.waitingOn.includes(me.id) ? 'acting' : ''}">
-          ${g.phase === 'over' ? '' : view.local && !view.private ? publicBar(g) : promptBar(g, me)}
-          <div class="me-row">
-            <div class="zone hand-zone">
-              <div class="zone-label">🔒 ${view.local && local.humans.length > 1 ? `${esc(me.name)}'s hand` : 'Your hand'}${view.local && local.peeking ? ' <button class="small" id="hideHand">Hide</button>' : ''}</div>
-              ${me.hand === null ? hiddenHand(g, me) : `<div class="fan ${canReveal ? 'pick' : ''}">${me.hand.length ? me.hand.map((h, i) => gemCard(h, '', `style="--i:${i - (me.hand.length - 1) / 2}" ${canReveal ? `data-reveal="${h}" role="button" title="Reveal ${h}"` : ''}`)).join('') : '<span class="empty-zone">empty</span>'}</div>`}
-            </div>
-            <div class="zone purse">
-              <div class="zone-label">${esc(me.name)} ${g.prevWinner === me.id ? '<span class="crown">♛</span>' : ''}</div>
-              ${coins(me.coins, 'big')}
-              ${bidToken(g, me)}
-            </div>
-            <div class="zone coll-zone">
-              <div class="zone-label">Collection</div>
-              <div class="seat-coll">${collection(g, me, 'sm')}</div>
-            </div>
-          </div>
-        </div>
+    // once won, the auction card leaves the slot (it is the winner's now)
+    const onAuction = g.lot && !(g.lastAuction && g.lastAuction.round === g.round) ? g.lot : null;
+    const helpable = !!onAuction && onAuction.kind !== 'treasure';
+    const won = g.players.reduce((a, p) => a + Object.values(p.gems).reduce((x, y) => x + y, 0), 0);
+    const pct = Math.round((won / Math.max(1, won + g.gemsLeft)) * 100);
+    $roomInfo.innerHTML = `
+      <div class="game-meta">
+        ${view.local ? '' : `<span class="chip room-chip" title="Room code">${esc(view.code)}</span>`}
+        <span class="round">Round ${g.round}</span>
+        <span class="meter" role="img" aria-label="${g.gemsLeft} gems left to auction"><i style="width:${pct}%"></i></span>
+        <span class="meter-label">${g.gemsLeft} gem${g.gemsLeft === 1 ? '' : 's'} left</span>
+      </div>
+      <div class="tools">
+        <button class="small ghost icon" id="rulesBtn" title="How to play" aria-label="How to play">${ICON.help}<span class="lbl">Rules</span></button>
+        <button class="small ghost icon" id="openDrawer" title="History" aria-label="History">${ICON.history}<span class="lbl">History</span></button>
+        <button class="small ghost icon" id="speedBtn" title="Animation speed (click to change)" aria-label="Animation speed: ${speedName}">${ICON.speed}<span class="lbl">${speedLabel()}</span></button>
+        ${view.local ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>` : ''}
+      </div>`;
+    $app.innerHTML = `${firstBar()}
+      <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsOn ? 'tips-on' : ''}">
+        <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p)).join('')}</section>
+        <section class="zone missions-zone" aria-label="Missions">
+          <div class="zone-head"><h3>Missions</h3></div>
+          <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
+          <p class="zone-note tip">The first player to collect the gems shown takes the card; it scores at the end.</p>
+        </section>
+        ${stage(g, onAuction, helpable)}
+        ${valueBoard(g, me, canReveal)}
+        ${dock(g, me, view, canReveal)}
+        <div class="fx-layer"></div>
       </div>
       ${drawer(g)}
       ${chartZoom ? chartModal(g) : ''}
-      ${g.phase === 'over' && !resultsHidden ? resultsModal(g) : ''}`;
+      ${rulesOpen ? rulesModal() : ''}
+      ${g.phase === 'over' && !resultsHidden ? resultsModal(g, view) : ''}`;
 
+    // Grey out your controls once you act: the table may still be animating
+    // the previous move, so the next view can take a moment. They stay off
+    // until that view replaces them, or come back if the move was refused
+    // (every refusal shows an error toast).
+    const sent = () => {
+      const els = [document.querySelector('[data-k="prompt"]'), document.querySelector('.fan.pick')].filter(Boolean);
+      els.forEach((e) => e.classList.add('sent'));
+      setTimeout(() => els.forEach((e) => e.classList.remove('sent')), 12000);
+    };
     const bid = document.getElementById('bid');
     if (bid) {
-      const submit = () => act({ type: 'bid', amount: parseInt(bid.value || '0', 10) });
+      const submit = () => {
+        const amount = parseInt(bid.value || '0', 10);
+        sent();
+        if (Number.isInteger(amount) && amount >= 0 && amount <= me.bidCap) pendingMove = { key: moveKey(raw), type: 'bid', value: amount };
+        act({ type: 'bid', amount });
+      };
       bid.oninput = () => { bidDraft = bid.value; };
       bid.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
       document.getElementById('bidBtn').onclick = submit;
@@ -1921,14 +3342,48 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       }));
       if (focused) bid.focus();
     }
-    document.querySelectorAll('[data-rps]').forEach((b) => (b.onclick = () => act({ type: 'rps', choice: b.dataset.rps })));
-    document.querySelectorAll('[data-reveal]').forEach((b) => (b.onclick = () => act({ type: 'reveal', gem: b.dataset.reveal })));
+    document.querySelectorAll('[data-rps]').forEach((b) => (b.onclick = () => {
+      sent(); pendingMove = { key: moveKey(raw), type: 'rps', value: b.dataset.rps }; act({ type: 'rps', choice: b.dataset.rps });
+    }));
+    document.querySelectorAll('[data-reveal]').forEach((b) => (b.onclick = () => {
+      sent(); pendingMove = { key: moveKey(raw), type: 'reveal', value: b.dataset.reveal }; act({ type: 'reveal', gem: b.dataset.reveal });
+    }));
     const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
-    on('openDrawer', () => { drawerOpen = !drawerOpen; render(); });
-    on('closeDrawer', () => { drawerOpen = false; render(); });
-    on('chartBtn', () => { chartZoom = true; render(); });
-    on('closeModal', () => { chartZoom = false; render(); });
-    on('hideResults', () => { resultsHidden = true; render(); });
+    const setDrawer = (open) => {
+      drawerOpen = open;
+      const d = document.querySelector('.drawer');
+      if (d) { d.classList.toggle('open', open); d.toggleAttribute('aria-hidden', !open); }
+    };
+    on('openDrawer', () => setDrawer(!drawerOpen));
+    on('closeDrawer', () => setDrawer(false));
+    on('chartBtn', () => { chartZoom = true; redraw(); });
+    on('closeModal', () => { chartZoom = false; redraw(); });
+    on('closeModal2', () => { chartZoom = false; redraw(); });
+    const cm = document.getElementById('chartModal');
+    if (cm) cm.onclick = (e) => { if (e.target === cm) { chartZoom = false; redraw(); } };
+    on('hideResults', () => { resultsHidden = true; redraw(); });
+    on('showResults', () => { resultsHidden = false; redraw(); });
+    on('speedBtn', () => cycleSpeed(document.getElementById('speedBtn')));
+    const setTips = (v) => {
+      tipsOn = v;
+      store.setItem('gemauction.tips', v ? '1' : '0');
+      const t = $app.querySelector('.table');
+      if (t) t.classList.toggle('tips-on', v);
+      document.querySelectorAll('.tip-btn').forEach((b) => { b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); b.title = v ? 'Hide tips' : 'Explain'; });
+      const fb = $app.querySelector('.firstbar');
+      if (fb) fb.remove();
+    };
+    on('tipBtn', () => setTips(!tipsOn));
+    on('tipsYes', () => setTips(true));
+    on('tipsNo', () => setTips(false));
+    wireRules();
+    const toggleHelp = (open) => {
+      lotHelpRound = open ? g.round : null;
+      const el = document.getElementById('lotExplain');
+      if (el) el.classList.toggle('hidden', !open);
+    };
+    on('lotHelp', (e) => { e.stopPropagation(); toggleHelp(lotHelpRound !== g.round); });
+    on('lotExplainClose', () => toggleHelp(false));
     if (view.local) {
       on('rematch', () => startLocal(local.setup));
       on('exit', () => quitLocal());
@@ -1941,18 +3396,123 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     }
   }
 
+  // Escape closes whatever is open on top of the table.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const rm = document.getElementById('rulesModal');
+    if (rm) { rulesOpen = false; rm.remove(); return; }
+    if (chartZoom) { chartZoom = false; redraw(); return; }
+    if (drawerOpen) { drawerOpen = false; const d = document.querySelector('.drawer'); if (d) d.classList.remove('open'); return; }
+    const ex = document.getElementById('lotExplain');
+    if (ex && !ex.classList.contains('hidden')) { lotHelpRound = null; ex.classList.add('hidden'); }
+  });
+
+  // ---------- pacing ----------
+  // Updates are shown one at a time: each waits until the table has finished
+  // animating the previous one, so a quick run of bot moves plays out in order.
+  const fx = window.GemAnim.create({ esc, lotCard });
+  const SPEEDS = { normal: 1, slow: 1.6, fast: 0.5, off: 0 };
+  let speedName = store.getItem('gemauction.speed')
+    || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'normal');
+  if (!(speedName in SPEEDS)) speedName = 'normal';
+  fx.setSpeed(SPEEDS[speedName]);
+  const speedLabel = () => cap(speedName);
+  function cycleSpeed(btn) {
+    const names = Object.keys(SPEEDS);
+    speedName = names[(names.indexOf(speedName) + 1) % names.length];
+    store.setItem('gemauction.speed', speedName);
+    fx.setSpeed(SPEEDS[speedName]);
+    if (btn) {
+      const l = btn.querySelector('.lbl');
+      (l || btn).textContent = speedLabel();
+      btn.setAttribute('aria-label', `Animation speed: ${speedName}`);
+    }
+    if (!SPEEDS[speedName]) { busyUntil = 0; pump(); }
+  }
+
+  let shown = null; // the view on screen (a snapshot)
+  const queue = [];
+  let busyUntil = 0;
+  let pumpTimer = null;
+  const snap = (v) => JSON.parse(JSON.stringify(v));
+  // How long until the table catches up with the latest update.
+  const lag = () => Math.max(0, busyUntil - performance.now()) + queue.length * 800;
+
+  // Draws a game view; with `animate`, replays what changed since the last one.
+  function draw(v, animate) {
+    const prev = shown && shown.game;
+    const rects = fx.capture();
+    fx.finish();
+    renderGame(v);
+    shown = snap(v);
+    let d = 0;
+    if (animate && !document.hidden) {
+      try { d = fx.play(prev, shown.game, rects); } catch (e) { console.error('animation failed', e); fx.finish(); d = 0; }
+    }
+    busyUntil = performance.now() + d;
+    // "your move" spotlight: dim the rest of the table once it has finished moving
+    clearTimeout(spotTimer);
+    const table = $app.querySelector('.table');
+    if (table && spot) spotTimer = setTimeout(() => {
+      table.classList.add('spot-on');
+      // phones: bring the value board (where the gem lands) into view above the dock
+      const vb = table.querySelector('.values');
+      const dk = table.querySelector('.dock');
+      if (spot === 'reveal' && vb && dk && window.matchMedia('(max-width: 720px)').matches) {
+        const gap = vb.getBoundingClientRect().bottom - dk.getBoundingClientRect().top + 8;
+        if (gap > 0) window.scrollBy({ top: gap, behavior: speedName === 'off' ? 'auto' : 'smooth' });
+      }
+    }, d ? d + 150 : 30);
+    return d;
+  }
+  let spotTimer = null;
+  // Redraws what is on screen (after a UI toggle), cutting any animation short.
+  function redraw() {
+    if (local) return renderLocal();
+    if (shown && shown.game) { draw(shown, false); pump(); }
+  }
+  function enqueue(v) { queue.push(snap(v)); pump(); }
+  function pump() {
+    clearTimeout(pumpTimer);
+    pumpTimer = null;
+    if (!queue.length) return;
+    const wait = busyUntil - performance.now();
+    if (wait > 0 && !document.hidden) { pumpTimer = setTimeout(pump, wait); return; }
+    // far behind, or the tab is hidden: skip to the latest
+    const v = document.hidden || queue.length > 8 ? queue.splice(0).pop() : queue.shift();
+    if (v.game) {
+      if (draw(v, true)) busyUntil += 250;
+    } else {
+      fx.finish();
+      shown = null;
+      busyUntil = 0;
+      if (view && !view.game) { $roomInfo.innerHTML = lobbyInfo(view.code); renderLobby(); }
+    }
+    if (queue.length) pump();
+  }
+  function resetPacing() {
+    queue.length = 0;
+    clearTimeout(pumpTimer);
+    clearTimeout(curtainTimer);
+    pumpTimer = null;
+    fx.finish();
+    shown = null;
+    busyUntil = 0;
+  }
+  document.addEventListener('visibilitychange', () => pump());
+
   function render() {
     if (local) return renderLocal();
-    if (!session) return renderHome();
+    if (!session) { resetPacing(); return renderHome(); }
     if (!view) {
-      $app.innerHTML = `<div class="center muted">Connecting… <button class="small" id="cancelConn">Cancel</button></div>`;
+      resetPacing();
+      $roomInfo.innerHTML = '';
+      $app.innerHTML = `<div class="connecting"><span class="token wait"><i></i><i></i><i></i></span><span>Connecting…</span><button class="small ghost" id="cancelConn">Cancel</button></div>`;
       document.getElementById('cancelConn').onclick = () => (session.mode ? leaveNet() : leaveLocal());
       return;
     }
-    if (!view.game) $roomInfo.innerHTML = `<span class="muted">Room</span> <b>${view.code}</b>`;
     if (!view.seats.some((s) => s.id === view.me)) return session.mode ? leaveNet('You were removed from the room.') : leaveLocal('You were removed from the room.');
-    if (!view.game) return renderLobby();
-    renderGame();
+    enqueue(view);
   }
 
   // Joining a different room via link drops the saved session.

@@ -13,10 +13,46 @@ const ENGINE_BUNDLE = engineBundle();
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const ROOMS_FILE = path.join(DATA_DIR, 'rooms.json');
+// Identifies this version of the code; clients are told when it changes.
+const BUILD = crypto.createHash('sha1').update([
+  ...fs.readdirSync(PUBLIC).filter((f) => /\.(js|css|html)$/.test(f)).map((f) => fs.readFileSync(path.join(PUBLIC, f))),
+  ENGINE_BUNDLE,
+].join('')).digest('hex').slice(0, 10);
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 const BOT_NAMES = ['Ada', 'Bix', 'Cleo', 'Dorn', 'Esme', 'Fitz', 'Gus', 'Hana'];
 
 const rooms = new Map();
+
+// ---------- persistence ----------
+// Rooms are saved to disk (a fly volume in production) shortly after every
+// change and on shutdown, and loaded at startup, so a restart or a deploy
+// does not end the games in progress: players reconnect with the same tokens.
+
+let saveTimer = null;
+function saveNow() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  const data = [...rooms.values()].map(({ code, hostId, chart, seats, game, touched }) => ({ code, hostId, chart, seats, game, touched }));
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = `${ROOMS_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ rooms: data }));
+    fs.renameSync(tmp, ROOMS_FILE);
+  } catch (e) { console.error('could not save rooms:', e.message); }
+}
+const scheduleSave = () => { if (!saveTimer) saveTimer = setTimeout(saveNow, 250); };
+
+function loadRooms() {
+  let data;
+  try { data = JSON.parse(fs.readFileSync(ROOMS_FILE, 'utf8')); } catch (e) {
+    if (e.code !== 'ENOENT') console.error('could not load rooms:', e.message);
+    return;
+  }
+  for (const r of data.rooms || []) rooms.set(r.code, { ...r, clients: new Set(), botTimer: null });
+  console.log(`restored ${rooms.size} room(s)`);
+}
 
 const id = (n = 9) => crypto.randomBytes(n).toString('base64url');
 function newCode() {
@@ -37,6 +73,7 @@ function createRoom(hostName) {
   const host = { id: id(), token: id(18), name: hostName, isBot: false };
   const room = { code, hostId: host.id, chart: 'A', seats: [host], game: null, clients: new Set(), touched: Date.now(), botTimer: null };
   rooms.set(code, room);
+  scheduleSave();
   return { room, seat: host };
 }
 
@@ -62,11 +99,13 @@ function roomView(room, playerId) {
     charts: C.VALUE_CHARTS,
     seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, online: s.isBot || online.has(s.id) })),
     me: playerId,
+    build: BUILD,
     game: room.game ? engine.viewFor(room.game, playerId) : null,
   };
 }
 
 function broadcast(room) {
+  scheduleSave();
   for (const c of room.clients) {
     c.res.write(`data: ${JSON.stringify(roomView(room, c.playerId))}\n\n`);
   }
@@ -114,7 +153,7 @@ function serveStatic(req, res) {
   if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   });
 }
@@ -155,6 +194,7 @@ async function api(req, res, parts) {
   if (req.method === 'GET' && parts[2] === 'stream') {
     const seat = seatByToken(room, url.searchParams.get('token'));
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.write('retry: 1500\n\n');
     const client = { res, playerId: seat.id };
     room.clients.add(client);
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
@@ -209,7 +249,7 @@ async function api(req, res, parts) {
       case 'leave': {
         if (room.game) throw new HttpError(409, 'You cannot leave a game in progress.');
         room.seats = room.seats.filter((s) => s.id !== seat.id);
-        if (!room.seats.some((s) => !s.isBot)) { rooms.delete(room.code); return send(res, 200, { ok: true }); }
+        if (!room.seats.some((s) => !s.isBot)) { rooms.delete(room.code); scheduleSave(); return send(res, 200, { ok: true }); }
         if (seat.id === room.hostId) room.hostId = room.seats.find((s) => !s.isBot).id;
         break;
       }
@@ -245,7 +285,7 @@ async function api(req, res, parts) {
 const server = http.createServer(async (req, res) => {
   const parts = new URL(req.url, 'http://x').pathname.split('/').filter(Boolean);
   if (parts[0] === 'engine.bundle.js') {
-    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(ENGINE_BUNDLE);
   }
   if (parts[0] !== 'api') return serveStatic(req, res);
@@ -260,12 +300,16 @@ const server = http.createServer(async (req, res) => {
 setInterval(() => {
   const now = Date.now();
   for (const [code, room] of rooms) {
-    if (room.clients.size === 0 && now - room.touched > ROOM_TTL_MS) rooms.delete(code);
+    if (room.clients.size === 0 && now - room.touched > ROOM_TTL_MS) { rooms.delete(code); scheduleSave(); }
   }
 }, 10 * 60 * 1000).unref();
 
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`Gem Auction running on http://localhost:${PORT}`));
+  loadRooms();
+  for (const room of rooms.values()) scheduleBots(room);
+  // fly stops machines with SIGINT on deploys; save before exiting
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { saveNow(); process.exit(0); });
+  server.listen(PORT, () => console.log(`Gem Auction ${BUILD} running on http://localhost:${PORT}`));
 }
 
 module.exports = { server, rooms };

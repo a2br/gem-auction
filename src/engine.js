@@ -232,7 +232,8 @@ function awardLot(s, seat, bid, tieBreak) {
     : tieBreak === 'rps' ? ' (won at rock-paper-scissors)' : '';
   const what = lot.kind === 'treasure' ? `, taking ${taken.join(' + ') || 'nothing'}` : '';
   log(s, `${p.name} wins ${describeLot(lot)} for ${bid}${why}${what}.`);
-  s.lastAuction = { round: s.round, lot, winner: p.id, bid, bids: { ...s.bids }, taken, tieBreak, revealed: null };
+  s.lastAuction = { round: s.round, lot, winner: p.id, bid, bids: { ...s.bids }, taken, tieBreak, revealed: null,
+    rpsHistory: s.rps ? s.rps.history.slice() : null };
   s.prevWinner = seat;
   s.rps = null;
 
@@ -373,8 +374,11 @@ function viewFor(s, playerId) {
       locked: lockedCoins(p),
       gems: p.gems,
       loans: p.loans, invests: p.invests, missions: p.missions,
-      handCount: p.hand.length,
-      hand: p.id === playerId || over ? p.hand.slice().sort() : null, // ZONE: hand is private
+      // At the end every hand goes face up into the value display (END-2): the
+      // hands are then empty on the table; endReveal says what each one held.
+      handCount: over ? 0 : p.hand.length,
+      hand: over ? [] : p.id === playerId ? p.hand.slice().sort() : null, // ZONE: hand is private
+      endReveal: over ? p.hand.slice().sort() : null,
       hasBid: s.bids[p.id] !== undefined,
       bidCap: s.phase === 'bidding' ? bidCap(s, p) : null,
     })),
