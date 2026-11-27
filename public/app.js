@@ -80,6 +80,11 @@
         <span class="chart-nums">${c.values.join(' ')}</span>
       </label>`).join('')}</div>`;
   }
+  // Chart pickers: the highlight follows the chart you pick.
+  document.addEventListener('change', (e) => {
+    const picker = e.target.closest && e.target.closest('.chart-picker');
+    if (picker) picker.querySelectorAll('.chart-opt').forEach((o) => o.classList.toggle('on', o.contains(e.target)));
+  });
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
   function toast(msg, kind = 'err') {
