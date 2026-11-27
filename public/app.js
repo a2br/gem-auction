@@ -4,8 +4,24 @@
   const $roomInfo = document.getElementById('roomInfo');
   const $toast = document.getElementById('toast');
   const KEY = 'gemauction.session';
+  // Storage can be missing or throw (e.g. in sandboxed frames): fall back to memory.
+  const store = (() => {
+    try { localStorage.setItem('_t', '1'); localStorage.removeItem('_t'); return localStorage; } catch {
+      const m = new Map();
+      return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+    }
+  })();
+  const setUrl = (u) => { try { history.replaceState(null, '', u); } catch {} };
+  // confirm() is unavailable in some frames: ask for a second click instead.
+  function confirmClick(btn, fn) {
+    if (btn.dataset.armed) return fn();
+    const old = btn.textContent;
+    btn.dataset.armed = '1';
+    btn.textContent = 'Click again to confirm';
+    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = old; } }, 3000);
+  }
 
-  let session = JSON.parse(localStorage.getItem(KEY) || 'null'); // { code, token, playerId }
+  let session = JSON.parse(store.getItem(KEY) || 'null'); // { code, token, playerId }
   let view = null;
   let es = null;
   let bidDraft = '';
@@ -52,12 +68,12 @@
     const state = Engine.createGame(seats, { chart: setup.chart });
     local = { state, setup, humans: seats.filter((s) => !s.isBot).map((s) => s.id), viewer: null, anchor: null, curtain: null, peeking: false, timer: null };
     local.anchor = local.humans[0];
-    localStorage.setItem('gemauction.localsetup', JSON.stringify(setup));
+    store.setItem('gemauction.localsetup', JSON.stringify(setup));
     localStep();
   }
 
   function resumeLocal() {
-    const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+    const saved = JSON.parse(store.getItem(LOCAL_KEY) || 'null');
     if (!saved) return;
     local = { ...saved, viewer: null, curtain: null, peeking: false, timer: null };
     localStep();
@@ -66,7 +82,7 @@
   function quitLocal() {
     if (local) clearTimeout(local.timer);
     local = null; view = null;
-    localStorage.removeItem(LOCAL_KEY);
+    store.removeItem(LOCAL_KEY);
     render();
   }
 
@@ -80,10 +96,10 @@
     const s = local.state;
     clearTimeout(local.timer);
     local.timer = null;
-    localStorage.setItem(LOCAL_KEY, JSON.stringify({ state: s, setup: local.setup, humans: local.humans, anchor: local.anchor }));
+    store.setItem(LOCAL_KEY, JSON.stringify({ state: s, setup: local.setup, humans: local.humans, anchor: local.anchor }));
     if (s.phase === 'over') {
       local.viewer = null; local.curtain = null;
-      localStorage.removeItem(LOCAL_KEY);
+      store.removeItem(LOCAL_KEY);
       return renderLocal();
     }
     const waiting = Engine.waitingOn(s);
@@ -162,8 +178,8 @@
 
   function renderLocalSetup() {
     const charts = window.GemConfig.VALUE_CHARTS;
-    const saved = JSON.parse(localStorage.getItem('gemauction.localsetup') || 'null') || { names: ['', ''], bots: 2, chart: 'A' };
-    const hasSaved = !!localStorage.getItem(LOCAL_KEY);
+    const saved = JSON.parse(store.getItem('gemauction.localsetup') || 'null') || { names: ['', ''], bots: 2, chart: 'A' };
+    const hasSaved = !!store.getItem(LOCAL_KEY);
     return `<div class="card stack" id="localCard">
       <h2>Play on this device</h2>
       <div class="muted">Sit together and pass the device for secret bids. Bots fill the empty seats.</div>
@@ -177,7 +193,7 @@
   }
 
   function wireLocalSetup() {
-    const saved = JSON.parse(localStorage.getItem('gemauction.localsetup') || 'null') || { bots: 2 };
+    const saved = JSON.parse(store.getItem('gemauction.localsetup') || 'null') || { bots: 2 };
     const $h = document.getElementById('humans');
     const $bots = document.getElementById('bots');
     const names = () => [...$h.querySelectorAll('.hname')].map((i, k) => i.value.trim() || `Player ${k + 1}`);
@@ -214,9 +230,9 @@
     const [host, port] = p.split(':');
     return { host, port: Number(port || 9000), path: '/', secure: false, debug: 0 };
   })();
-  const clientId = localStorage.getItem('gemauction.clientId') || (() => {
+  const clientId = store.getItem('gemauction.clientId') || (() => {
     const id = 'p-' + Math.random().toString(36).slice(2, 12);
-    localStorage.setItem('gemauction.clientId', id);
+    store.setItem('gemauction.clientId', id);
     return id;
   })();
   const HOST_KEY = 'gemauction.hostroom';
@@ -237,7 +253,7 @@
     try {
       const room = Room.createRoom(newCode(), { id: clientId, name });
       saveSession({ mode: 'host', code: room.code, playerId: clientId });
-      openHost(room);
+      if (IN_ARTIFACT) openHostRoom(room); else openHost(room);
     } catch (e) { toast(e.message); }
   }
 
@@ -328,7 +344,7 @@
     }
     const online = [clientId, ...me.conns.keys()];
     for (const [id, c] of me.conns) if (c.open) c.send({ t: 'view', view: Room.view(r, id, online) });
-    localStorage.setItem(HOST_KEY, JSON.stringify(r));
+    store.setItem(HOST_KEY, JSON.stringify(r));
     view = Room.view(r, clientId, online);
     render();
     const botId = !me.timer && Room.nextBot(r);
@@ -349,7 +365,7 @@
     if (!/^[A-Z]{4}$/.test(code)) return toast('Enter the 4-letter room code.');
     if (!String(name || '').trim()) return toast('Enter a name.');
     saveSession({ mode: 'guest', code, playerId: clientId, name: name.trim() });
-    openGuest();
+    if (IN_ARTIFACT) openGuestRoom(); else openGuest();
   }
 
   function openGuest() {
@@ -404,18 +420,20 @@
     if (!net) return;
     clearTimeout(net.timer);
     clearTimeout(net.retry);
+    clearInterval(net.retry);
     try { if (net.peer) net.peer.destroy(); } catch {}
+    try { if (net.rt) net.rt.leave(); } catch {}
     net = null;
   }
 
   function leaveNet(msg) {
     const wasHost = session && session.mode === 'host';
     closeNet();
-    if (wasHost) localStorage.removeItem(HOST_KEY);
+    if (wasHost) store.removeItem(HOST_KEY);
     view = null;
     saveSession(null);
     setStatus('');
-    history.replaceState(null, '', location.pathname);
+    setUrl(location.pathname);
     if (msg) toast(msg);
     render();
   }
@@ -429,9 +447,122 @@
     return post(`/api/room/${session.code}/rematch`, { token: session.token }).catch((e) => toast(e.message));
   }
 
+  // ---------- online play inside a Claude artifact (`room` capability) ----------
+  // Artifact pages can't open WebRTC or WebSockets, but the platform relays
+  // messages between everyone who has the page open. Same host-runs-the-room
+  // model as above; messages are chunked (4 KiB limit) and guests re-sync
+  // every few seconds because relayed messages can drop.
+  const IN_ARTIFACT = !!(window.claude && typeof window.claude.use === 'function');
+  let roomApiP = null;
+  const getRoomApi = () => (roomApiP = roomApiP || window.claude.use('room').catch(() => null));
+  const roomName = (code) => 'gem-' + code.toLowerCase();
+  const CHUNK = 1800;
+
+  function chunkSend(r, topic, obj, to) {
+    const s = JSON.stringify(obj);
+    const id = Math.random().toString(36).slice(2, 9);
+    const n = Math.max(1, Math.ceil(s.length / CHUNK));
+    for (let i = 0; i < n; i++) r.emit(topic, { to, id, i, n, p: s.slice(i * CHUNK, (i + 1) * CHUNK) }).catch(() => {});
+  }
+  function chunkReceiver() {
+    const parts = new Map();
+    return (d) => {
+      if (!d || typeof d.id !== 'string' || typeof d.p !== 'string' || !(d.n >= 1 && d.n <= 64)) return null;
+      let e = parts.get(d.id);
+      if (!e) {
+        e = { n: d.n, got: 0, p: [] };
+        parts.set(d.id, e);
+        if (parts.size > 40) parts.delete(parts.keys().next().value);
+      }
+      if (e.p[d.i] === undefined) { e.p[d.i] = d.p; e.got++; }
+      if (e.got < e.n) return null;
+      parts.delete(d.id);
+      try { return JSON.parse(e.p.join('')); } catch { return null; }
+    };
+  }
+
+  async function openHostRoom(room) {
+    closeNet();
+    const me = { role: 'host', room, peer: null, conns: new Map(), timer: null, opened: false, rt: null, byPeer: new Map() };
+    net = me;
+    setStatus('Opening the room…');
+    hostBroadcast();
+    const api = await getRoomApi();
+    if (net !== me) return;
+    if (!api) return leaveNet('Online play is not available in this view. Try "Play on this device".');
+    let r;
+    try { r = await api.join(roomName(room.code)); } catch (e) { return leaveNet(`Could not open the room (${e.code || e.message}).`); }
+    if (net !== me) { r.leave(); return; }
+    me.rt = r;
+    me.opened = true;
+    setStatus('');
+    r.on('req', (msg) => {
+      if (net !== me || msg.sameTab) return;
+      const d = msg.data || {};
+      const from = String(d.from || '');
+      if (!from) return;
+      let conn = me.byPeer.get(msg.peer);
+      if (!conn) {
+        conn = { open: true, gemId: null, send: (m) => chunkSend(r, 'view', m, conn.gemId || from), close() { conn.open = false; } };
+        me.byPeer.set(msg.peer, conn);
+      }
+      if (d.t === 'sync') {
+        if (conn.gemId) conn.send({ t: 'view', view: Room.view(me.room, conn.gemId, [clientId, ...me.conns.keys()]) });
+        else conn.send({ t: 'error', msg: 'Rejoining…' });
+        return;
+      }
+      hostHandle(conn, { ...d, id: from });
+    });
+    r.onPeers((ch) => {
+      if (net !== me || !ch.left.length) return;
+      for (const p of ch.left) {
+        const c = me.byPeer.get(p.peer);
+        if (c && c.gemId && me.conns.get(c.gemId) === c) me.conns.delete(c.gemId);
+        me.byPeer.delete(p.peer);
+      }
+      hostBroadcast();
+    });
+  }
+
+  async function openGuestRoom() {
+    closeNet();
+    const s = session;
+    const me = { role: 'guest', rt: null, conn: null, retry: null, gotAny: false };
+    net = me;
+    setStatus('Connecting to the host…');
+    const api = await getRoomApi();
+    if (net !== me) return;
+    if (!api) return leaveNet('Online play is not available in this view.');
+    let r;
+    try { r = await api.join(roomName(s.code)); } catch (e) { return leaveNet(`Could not join (${e.code || e.message}).`); }
+    if (net !== me) { r.leave(); return; }
+    me.rt = r;
+    const recv = chunkReceiver();
+    r.on('view', (msg) => {
+      if (net !== me || !msg.data || msg.data.to !== clientId) return;
+      const obj = recv(msg.data);
+      if (!obj) return;
+      if (obj.t === 'view') me.gotAny = true;
+      if (obj.t === 'error' && obj.msg === 'Rejoining…') return hello();
+      guestHandle(obj);
+    });
+    me.conn = {
+      open: true,
+      send: (m) => r.emit('req', { ...m, from: clientId }).catch((e) => toast(e && e.code === 'not_permitted'
+        ? 'The owner must share this page with you as a Contributor or Editor.' : 'Could not reach the host.')),
+    };
+    const hello = () => me.conn.send({ t: 'hello', id: clientId, name: s.name });
+    hello();
+    me.retry = setInterval(() => {
+      if (net !== me) return;
+      if (!me.gotAny) hello(); else me.conn.send({ t: 'sync' });
+    }, 3000);
+    setTimeout(() => { if (net === me && !me.gotAny) setStatus(`No host answering for ${s.code} yet. Is the host's page open?`); }, 9000);
+  }
+
   function saveSession(s) {
     session = s;
-    if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY);
+    if (s) store.setItem(KEY, JSON.stringify(s)); else store.removeItem(KEY);
   }
 
   function connect() {
@@ -452,7 +583,7 @@
     if (es) es.close();
     es = null; view = null;
     saveSession(null);
-    history.replaceState(null, '', '/');
+    setUrl('/');
     if (msg) toast(msg);
     render();
   }
@@ -463,12 +594,12 @@
     $roomInfo.innerHTML = '';
     const params = new URLSearchParams(location.search);
     const preset = (params.get('room') || '').toUpperCase();
-    const savedName = localStorage.getItem('gemauction.name') || '';
+    const savedName = store.getItem('gemauction.name') || '';
     $app.innerHTML = `
       <div class="center">
         <div class="card stack">
           <h2>Play online</h2>
-          <div class="muted">Each person on their own phone or computer. One creates a room, the others join with its code.</div>
+          <div class="muted">Each person on their own phone or computer. One creates a room, the others join with its code.${IN_ARTIFACT ? ' Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).' : ''}</div>
           <label class="stack">Your name <input id="name" maxlength="20" value="${esc(savedName)}" autofocus></label>
           <div class="row"><button class="primary" id="create">Create a room</button></div>
           <hr style="border-color:var(--line);width:100%">
@@ -486,31 +617,31 @@
         </div>
       </div>`;
     wireLocalSetup();
-    const name = () => { const n = document.getElementById('name').value.trim(); localStorage.setItem('gemauction.name', n); return n; };
+    const name = () => { const n = document.getElementById('name').value.trim(); store.setItem('gemauction.name', n); return n; };
     document.getElementById('create').onclick = async () => {
       if (STATIC) return hostRoom(name());
-      try { const r = await post('/api/create', { name: name() }); saveSession(r); history.replaceState(null, '', `/?room=${r.code}`); connect(); }
+      try { const r = await post('/api/create', { name: name() }); saveSession(r); setUrl(`/?room=${r.code}`); connect(); }
       catch (e) { toast(e.message); }
     };
     document.getElementById('join').onclick = async () => {
       if (STATIC) return joinRoom(document.getElementById('code').value, name());
       try {
         const r = await post('/api/join', { code: document.getElementById('code').value.trim(), name: name() });
-        saveSession(r); history.replaceState(null, '', `/?room=${r.code}`); connect();
+        saveSession(r); setUrl(`/?room=${r.code}`); connect();
       } catch (e) { toast(e.message); }
     };
   }
 
   function renderLobby() {
     const isHost = view.hostId === view.me;
-    const link = inviteLink(view.code);
+    const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
     const charts = view.charts;
     $app.innerHTML = `
       <div class="center" style="max-width:620px">
         <div class="card stack">
           <div class="row" style="justify-content:space-between">
             <div><div class="muted">Room code</div><div class="code">${view.code}</div></div>
-            <button id="copy">Copy invite link</button>
+            <button id="copy">${IN_ARTIFACT ? 'Copy code' : 'Copy invite link'}</button>
           </div>
           <h3>Players (${view.seats.length}/5, seating order = clockwise)</h3>
           <div class="seats">
@@ -534,9 +665,9 @@
           ${view.seats.length < 3 ? '<div class="muted">At least 3 players are needed. Share the link or add bots.</div>' : ''}
         </div>
       </div>`;
-    document.getElementById('copy').onclick = () => navigator.clipboard.writeText(link).then(() => toast('Link copied')).catch(() => prompt('Invite link', link));
+    document.getElementById('copy').onclick = () => navigator.clipboard.writeText(link).then(() => toast('Copied')).catch(() => toast(link));
     document.getElementById('leave').onclick = async () => {
-      if (session.mode === 'host') { if (confirm('Close this room for everyone?')) leaveNet(); return; }
+      if (session.mode === 'host') { confirmClick(document.getElementById('leave'), () => leaveNet()); return; }
       if (session.mode === 'guest') { lobby('leave'); setTimeout(() => leaveNet(), 300); return; }
       await lobby('leave'); leaveLocal();
     };
@@ -812,7 +943,7 @@
       on('exit', () => quitLocal());
       on('hideHand', () => { local.peeking = false; local.viewer = null; localStep(); });
       document.querySelectorAll('[data-peek]').forEach((b) => (b.onclick = () => { local.curtain = { id: b.dataset.peek, peek: true }; renderLocal(); }));
-      on('quitLocal', () => { if (confirm('Quit this game?')) quitLocal(); });
+      on('quitLocal', () => confirmClick(document.getElementById('quitLocal'), quitLocal));
     } else {
       on('rematch', () => request('rematch'));
       on('exit', () => (session.mode ? leaveNet() : leaveLocal()));
@@ -837,9 +968,9 @@
   const linkRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
   if (session && linkRoom && linkRoom !== session.code) saveSession(null);
   if (session && session.mode === 'host') {
-    const saved = JSON.parse(localStorage.getItem(HOST_KEY) || 'null');
-    if (saved && saved.code === session.code) openHost(saved); else saveSession(null);
-  } else if (session && session.mode === 'guest') openGuest();
+    const saved = JSON.parse(store.getItem(HOST_KEY) || 'null');
+    if (saved && saved.code === session.code) (IN_ARTIFACT ? openHostRoom : openHost)(saved); else saveSession(null);
+  } else if (session && session.mode === 'guest') (IN_ARTIFACT ? openGuestRoom : openGuest)();
   else if (session && STATIC) saveSession(null);
   else if (session) connect();
   render();
