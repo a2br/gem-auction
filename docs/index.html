@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gem Auction</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M8 1l7 7-7 7-7-7z%22 fill=%22%23f3c04b%22/%3E%3C/svg%3E">
+  <style>
+:root {
+  --bg: #14161f; --panel: #1e2130; --panel2: #262a3d; --line: #353a52;
+  --text: #e8e9f0; --muted: #9a9fb8; --accent: #f3c04b; --good: #5fd08a; --bad: #ef6b6b;
+  --blue: #4a90ff; --green: #3fc46b; --pink: #ff6fb1; --purple: #a46bff; --yellow: #ffd23f;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; padding: 7px 14px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: #1a1a1a; border-color: var(--accent); font-weight: 600; }
+button.small { padding: 3px 9px; font-size: 13px; }
+input, select { font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+h2, h3 { margin: 0 0 10px; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; font-size: 18px; }
+.logo { color: var(--accent); }
+main { padding: 16px; max-width: 1300px; margin: 0 auto; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.center { max-width: 460px; margin: 40px auto; display: grid; gap: 14px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.stack { display: grid; gap: 10px; }
+
+/* gems */
+.gem { display: inline-block; width: 22px; height: 22px; transform: rotate(45deg); border-radius: 4px; margin: 3px; box-shadow: inset -3px -3px 0 rgba(0,0,0,.25), inset 3px 3px 0 rgba(255,255,255,.35); vertical-align: middle; }
+.gem.lg { width: 38px; height: 38px; margin: 8px; }
+.gem.sm { width: 13px; height: 13px; margin: 2px; border-radius: 2px; }
+.gem.blue { background: var(--blue); } .gem.green { background: var(--green); } .gem.pink { background: var(--pink); }
+.gem.purple { background: var(--purple); } .gem.yellow { background: var(--yellow); }
+.gem.empty { background: transparent; border: 2px dashed var(--line); box-shadow: none; }
+.c-blue { color: var(--blue); } .c-green { color: var(--green); } .c-pink { color: var(--pink); } .c-purple { color: var(--purple); } .c-yellow { color: var(--yellow); }
+
+/* layout */
+.board { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; }
+.main-col, .side-col { display: grid; gap: 14px; align-content: start; }
+@media (max-width: 900px) { .board { grid-template-columns: 1fr; } }
+.top-row { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; }
+@media (max-width: 700px) { .top-row { grid-template-columns: 1fr; } }
+
+.lot { display: flex; gap: 14px; align-items: center; }
+.lotcard { width: 110px; height: 150px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; text-align: center; padding: 8px; border: 2px solid rgba(255,255,255,.2); flex-shrink: 0; }
+.lotcard.treasure { background: linear-gradient(160deg, #3b2f6b, #1f2a52); }
+.lotcard.loan { background: linear-gradient(160deg, #6b2f2f, #3d1d1d); }
+.lotcard.invest { background: linear-gradient(160deg, #2f6b46, #1b3d28); }
+.lotcard .big { font-size: 34px; }
+.lotcard .kind { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; opacity: .8; }
+
+.offer { display: flex; gap: 18px; align-items: center; }
+.slot { text-align: center; font-size: 12px; color: var(--muted); }
+
+.action { border-color: var(--accent); }
+.action.idle { border-color: var(--line); }
+.bidrow input { width: 110px; font-size: 18px; }
+
+.chart { width: 100%; border-collapse: collapse; font-size: 13px; }
+.chart td, .chart th { padding: 4px 6px; text-align: center; border-bottom: 1px solid var(--line); }
+.chart th { color: var(--muted); font-weight: 500; }
+.chart td.cur { background: rgba(243,192,75,.18); font-weight: 700; color: var(--accent); border-radius: 4px; }
+.chart td.lbl { text-align: left; white-space: nowrap; }
+
+.missions { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.mission { background: var(--panel2); border-radius: 8px; padding: 8px; text-align: center; border: 1px solid var(--line); }
+.mission .reward { font-weight: 700; color: var(--accent); }
+.mission.done { opacity: .85; border-color: var(--good); }
+
+.players { display: grid; gap: 10px; }
+.player { background: var(--panel2); border-radius: 10px; padding: 10px; border: 1px solid var(--line); }
+.player.me { border-color: #6a74b5; }
+.player.turn { box-shadow: 0 0 0 2px var(--accent); }
+.player .name { font-weight: 600; display: flex; justify-content: space-between; gap: 6px; }
+.badge { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--line); color: var(--muted); font-weight: 500; white-space: nowrap; }
+.badge.ok { background: rgba(95,208,138,.2); color: var(--good); }
+.badge.wait { background: rgba(243,192,75,.2); color: var(--accent); }
+.stats { display: flex; gap: 12px; font-size: 13px; color: var(--muted); flex-wrap: wrap; margin: 4px 0; }
+.stats b { color: var(--text); }
+.chips { font-size: 12px; display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.chip { background: var(--bg); border-radius: 6px; padding: 1px 6px; }
+
+.hand { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.hand button.gembtn { padding: 6px 10px; }
+
+.log { max-height: 280px; overflow-y: auto; font-size: 13px; display: flex; flex-direction: column-reverse; }
+.log div { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+.log .r { color: var(--muted); font-size: 11px; margin-right: 6px; }
+
+.seats { display: grid; gap: 6px; }
+.seat { display: flex; justify-content: space-between; align-items: center; background: var(--panel2); padding: 8px 10px; border-radius: 8px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 6px; }
+.dot.on { background: var(--good); }
+.code { font-family: ui-monospace, monospace; font-size: 26px; letter-spacing: .2em; color: var(--accent); }
+
+.scores { width: 100%; border-collapse: collapse; }
+.scores th, .scores td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.scores th:first-child, .scores td:first-child { text-align: left; }
+.scores tr.win td { color: var(--accent); font-weight: 700; }
+
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bad); color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 10; }
+.rules { font-size: 13px; color: var(--muted); }
+.rules li { margin: 3px 0; }
+
+/* =================== table view =================== */
+.topbar #roomInfo { display: flex; gap: 8px; align-items: center; }
+main:has(.table) { max-width: none; padding: 10px; }
+.small { font-size: 12px; }
+button.link { background: none; border: none; padding: 0 4px; color: var(--accent); text-decoration: underline dotted; font-size: inherit; }
+
+.table {
+  --cw: clamp(46px, 4.4vw, 66px);
+  height: calc(100vh - 72px); min-height: 640px;
+  display: grid; gap: 10px; padding: 12px;
+  grid-template-columns: minmax(160px, 1fr) minmax(0, 3.2fr) minmax(160px, 1fr);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: ". top ." "left mid right" "me me me";
+  background: radial-gradient(ellipse at center, #24503f 0%, #183829 70%, #11281e 100%);
+  border-radius: 22px; box-shadow: inset 0 0 0 6px #0d1f17, inset 0 0 60px rgba(0,0,0,.5);
+}
+.seats-top { grid-area: top; display: flex; justify-content: center; gap: 14px; }
+.seats-left { grid-area: left; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.seats-right { grid-area: right; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.mid-area { grid-area: mid; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-width: 0; }
+.me-zone { grid-area: me; display: grid; gap: 8px; justify-items: center; }
+
+.zone { position: relative; border: 1.5px dashed rgba(255,255,255,.16); border-radius: 12px; padding: 18px 10px 10px; }
+.zone-label { position: absolute; top: 3px; left: 10px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.55); display: flex; gap: 4px; align-items: center; }
+.empty-zone { font-size: 12px; color: rgba(255,255,255,.35); font-style: italic; }
+
+/* cards */
+.pcard { --w: var(--cw); width: var(--w); height: calc(var(--w) * 1.4); border-radius: calc(var(--w) * .11);
+  background: #f5f0e4; border: 1px solid rgba(0,0,0,.25); box-shadow: 0 2px 4px rgba(0,0,0,.35);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; color: #222; position: relative; }
+.pcard.sm { --w: calc(var(--cw) * .66); }
+.pcard.xs { --w: calc(var(--cw) * .42); }
+.pcard .gem { width: calc(var(--w) * .4); height: calc(var(--w) * .4); margin: 0; }
+.pcard.slot-empty { background: transparent; border: 1.5px dashed rgba(255,255,255,.25); box-shadow: none; }
+.pcard.back { background: #2d5bb8 repeating-linear-gradient(45deg, rgba(255,255,255,.12) 0 4px, transparent 4px 9px); border: 2px solid #f5f0e4; }
+.pcard.back.aucback { background-color: #b8352d; }
+.pcard.lot { color: #fff; font-weight: 700; text-align: center; gap: 2px; border: 2px solid #f5f0e4; }
+.pcard.lot .kind { font-size: calc(var(--w) * .15); text-transform: uppercase; letter-spacing: .05em; opacity: .85; }
+.pcard.lot .pips { font-size: calc(var(--w) * .3); line-height: 1; }
+.pcard.lot .amt { font-size: calc(var(--w) * .34); line-height: 1; }
+.pcard.lot .sub { font-size: calc(var(--w) * .12); }
+.pcard.lot .locked { position: absolute; bottom: -6px; right: -8px; }
+.pcard.treasure { background: linear-gradient(160deg, #5b48a8, #2a2f6b); }
+.pcard.loan { background: linear-gradient(160deg, #b8352d, #6b1f1a); }
+.pcard.invest { background: linear-gradient(160deg, #2f8a52, #1a4d2e); }
+.pcard.mission { background: #e4f2e2; justify-content: space-between; padding: calc(var(--w) * .1) 2px; }
+.pcard.mission .req { display: flex; flex-wrap: wrap; justify-content: center; }
+.pcard.mission .req .gem { width: calc(var(--w) * .2); height: calc(var(--w) * .2); margin: 2px; }
+.pcard.mission .reward { font-weight: 800; font-size: calc(var(--w) * .26); color: #8a6200; }
+
+.deck { position: relative; width: calc(var(--cw) + 6px); height: calc(var(--cw) * 1.4 + 6px); }
+.deck .pcard { position: absolute; }
+.deck .pcard:nth-child(1) { top: 6px; left: 0; } .deck .pcard:nth-child(2) { top: 3px; left: 3px; } .deck .pcard:nth-child(3) { top: 0; left: 6px; }
+.deck .count { position: absolute; bottom: -8px; right: -8px; background: #0d1f17; border-radius: 99px; font-size: 11px; padding: 1px 7px; z-index: 2; }
+
+/* overlapping stacks */
+.cstack { display: flex; position: relative; }
+.cstack > .pcard + .pcard { margin-left: calc(var(--w) * -.72); }
+.cstack .badge-n { position: absolute; top: -6px; right: -6px; background: #0d1f17; color: #fff; border-radius: 99px; font-size: 10px; padding: 0 5px; z-index: 2; }
+.vstack { flex-direction: column; }
+.vstack > .pcard + .pcard { margin-left: 0; margin-top: calc(var(--w) * -1.15); }
+
+/* market + value display */
+.middle { display: flex; gap: 18px; align-items: stretch; flex-wrap: wrap; justify-content: center; }
+.market { display: grid; gap: 14px; }
+.market-row { display: flex; gap: 12px; align-items: center; }
+.offer-slot { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: rgba(255,255,255,.5); text-transform: uppercase; letter-spacing: .06em; }
+.offer-slot.live .pcard { box-shadow: 0 0 0 3px var(--accent), 0 0 18px rgba(243,192,75,.5); }
+.last { font-size: 12px; color: rgba(255,255,255,.7); max-width: 150px; }
+.last .gem { margin: 1px; }
+.vd { display: flex; gap: 10px; align-items: flex-start; height: 100%; }
+.vd-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.vd-val { font-weight: 800; font-size: 15px; text-shadow: 0 1px 2px #000; }
+.missions-zone .cards { display: flex; gap: 8px; }
+
+/* coins & bid tokens */
+.coins { display: inline-flex; align-items: center; gap: 4px; }
+.coin { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe58a, #d49b17); box-shadow: 0 0 0 1px #8a6200, 0 2px 0 #8a6200; }
+.coins.big .coin { width: 30px; height: 30px; box-shadow: 0 0 0 1px #8a6200, 0 3px 0 #8a6200, 0 6px 0 #d49b17, 0 7px 0 #8a6200; }
+.coins.big b { font-size: 24px; }
+.coins.tiny .coin { width: 11px; height: 11px; } .coins.tiny b { font-size: 11px; color: #fff; text-shadow: 0 1px 2px #000; }
+.token { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; }
+.token.down { background: #0d1f17; border: 2px solid #d49b17; color: #d49b17; }
+.token.wait { border: 2px dashed rgba(255,255,255,.35); color: rgba(255,255,255,.5); }
+.token.up { background: radial-gradient(circle at 35% 35%, #ffe58a, #d49b17); color: #3a2a00; }
+.token.won { box-shadow: 0 0 0 3px #fff, 0 0 14px #ffe58a; }
+.token.tied { box-shadow: 0 0 0 3px var(--bad); }
+.crown { color: var(--accent); }
+
+/* opponent seats */
+.seat-zone { background: rgba(0,0,0,.18); border: 1.5px dashed rgba(255,255,255,.18); border-radius: 12px; padding: 8px 10px; display: grid; gap: 6px; min-width: 0; }
+.seat-zone.acting { border: 1.5px solid var(--accent); box-shadow: 0 0 14px rgba(243,192,75,.3); }
+.seat-head { display: flex; align-items: center; gap: 8px; }
+.seat-name { font-weight: 700; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat-hand { display: flex; min-height: calc(var(--cw) * .42 * 1.4); }
+.seat-hand .pcard + .pcard { margin-left: calc(var(--w) * -.45); }
+.seat-coll { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* your side */
+.prompt { background: rgba(0,0,0,.35); border-radius: 18px; padding: 6px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; min-height: 40px; }
+.prompt.active { background: rgba(243,192,75,.14); box-shadow: 0 0 0 1.5px var(--accent); }
+.bidbox { display: flex; gap: 4px; align-items: center; }
+.bidbox input { width: 70px; text-align: center; font-size: 18px; font-weight: 700; padding: 4px; }
+.bidbox .step { width: 34px; padding: 4px 0; font-size: 18px; }
+.me-row { display: flex; gap: 14px; align-items: stretch; justify-content: center; width: 100%; }
+.me-zone.acting .hand-zone, .me-zone.acting .purse { border-color: rgba(243,192,75,.6); }
+.hand-zone { min-width: 260px; display: flex; align-items: flex-end; justify-content: center; }
+.fan { display: flex; padding: 6px 10px 14px; }
+.fan .pcard { transform: rotate(calc(var(--i) * 7deg)) translateY(calc(var(--i) * var(--i) * 2px)); transform-origin: 50% 150%; transition: transform .15s; }
+.fan .pcard + .pcard { margin-left: calc(var(--w) * -.28); }
+.fan.pick .pcard { cursor: pointer; box-shadow: 0 0 0 2px var(--accent), 0 2px 6px rgba(0,0,0,.4); }
+.fan.pick .pcard:hover { transform: rotate(calc(var(--i) * 7deg)) translateY(-14px); z-index: 2; }
+.purse { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-width: 120px; padding-top: 22px; }
+.coll-zone { min-width: 240px; display: flex; align-items: center; }
+.coll-zone .seat-coll { gap: 10px; }
+
+/* overlays */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; background: var(--panel); border-left: 1px solid var(--line); padding: 14px; transform: translateX(100%); transition: transform .2s; z-index: 20; display: flex; flex-direction: column; }
+.drawer.open { transform: none; }
+.drawer .log { max-height: none; flex: 1; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 30; }
+.modal-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 12px; max-width: 520px; }
+.modal-card.wide { max-width: 680px; width: 92vw; }
+
+@media (max-width: 860px) {
+  .table { height: auto; min-height: 0; grid-template-columns: 1fr; grid-template-rows: auto;
+    grid-template-areas: "top" "left" "right" "mid" "me"; }
+  .seats-top, .seats-left, .seats-right { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  .me-row { flex-wrap: wrap; }
+}
+
+.pcard.xs .locked { display: none; }
+.vd-val { min-height: 20px; }
+
+/* pass-and-play */
+.hand-zone { flex-direction: column; align-items: center; }
+.peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.curtain { position: fixed; inset: 0; z-index: 40; background: rgba(10,14,12,.92); backdrop-filter: blur(14px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.curtain-card { text-align: center; display: grid; gap: 14px; max-width: 460px; }
+.curtain-name { font-size: 40px; font-weight: 800; color: var(--accent); }
+.recap { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: grid; gap: 4px; }
+button.big { font-size: 18px; padding: 12px 20px; }
+#localCard select { max-width: 100%; }
+
+.netbar { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); background: #3a2f10; color: var(--accent); border: 1px solid var(--accent); padding: 6px 14px; border-radius: 99px; font-size: 13px; z-index: 50; }
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">◆</span> Gem Auction</div>
+    <div id="roomInfo"></div>
+  </header>
+  <main id="app"></main>
+  <div id="toast" class="toast hidden"></div>
+  <script>/* PeerJS 1.5.5, MIT licence */
+(()=>{function e(e,t,n,r){Object.defineProperty(e,t,{get:n,set:r,enumerable:!0,configurable:!0})}function t(e){return e&&e.__esModule?e.default:e}class n{constructor(){this.chunkedMTU=16300,this._dataCount=1,this.chunk=e=>{let t=[],n=e.byteLength,r=Math.ceil(n/this.chunkedMTU),i=0,s=0;for(;s<n;){let o=Math.min(n,s+this.chunkedMTU),a=e.slice(s,o),c={__peerData:this._dataCount,n:i,data:a,total:r};t.push(c),s=o,i++}return this._dataCount++,t}}}class r{append_buffer(e){this.flush(),this._parts.push(e)}append(e){this._pieces.push(e)}flush(){if(this._pieces.length>0){let e=new Uint8Array(this._pieces);this._parts.push(e),this._pieces=[]}}toArrayBuffer(){let e=[];for(let t of this._parts)e.push(t);return function(e){let t=0;for(let n of e)t+=n.byteLength;let n=new Uint8Array(t),r=0;for(let t of e){let e=new Uint8Array(t.buffer,t.byteOffset,t.byteLength);n.set(e,r),r+=t.byteLength}return n}(e).buffer}constructor(){this.encoder=new TextEncoder,this._pieces=[],this._parts=[]}}function i(e){return new o(e).unpack()}function s(e){let t=new a,n=t.pack(e);return n instanceof Promise?n.then(()=>t.getBuffer()):t.getBuffer()}class o{unpack(){let e,t=this.unpack_uint8();if(t<128)return t;if((224^t)<32)return(224^t)-32;if((e=160^t)<=15)return this.unpack_raw(e);if((e=176^t)<=15)return this.unpack_string(e);if((e=144^t)<=15)return this.unpack_array(e);if((e=128^t)<=15)return this.unpack_map(e);switch(t){case 192:return null;case 193:case 212:case 213:case 214:case 215:return;case 194:return!1;case 195:return!0;case 202:return this.unpack_float();case 203:return this.unpack_double();case 204:return this.unpack_uint8();case 205:return this.unpack_uint16();case 206:return this.unpack_uint32();case 207:return this.unpack_uint64();case 208:return this.unpack_int8();case 209:return this.unpack_int16();case 210:return this.unpack_int32();case 211:return this.unpack_int64();case 216:return e=this.unpack_uint16(),this.unpack_string(e);case 217:return e=this.unpack_uint32(),this.unpack_string(e);case 218:return e=this.unpack_uint16(),this.unpack_raw(e);case 219:return e=this.unpack_uint32(),this.unpack_raw(e);case 220:return e=this.unpack_uint16(),this.unpack_array(e);case 221:return e=this.unpack_uint32(),this.unpack_array(e);case 222:return e=this.unpack_uint16(),this.unpack_map(e);case 223:return e=this.unpack_uint32(),this.unpack_map(e)}}unpack_uint8(){let e=255&this.dataView[this.index];return this.index++,e}unpack_uint16(){let e=this.read(2),t=(255&e[0])*256+(255&e[1]);return this.index+=2,t}unpack_uint32(){let e=this.read(4),t=((256*e[0]+e[1])*256+e[2])*256+e[3];return this.index+=4,t}unpack_uint64(){let e=this.read(8),t=((((((256*e[0]+e[1])*256+e[2])*256+e[3])*256+e[4])*256+e[5])*256+e[6])*256+e[7];return this.index+=8,t}unpack_int8(){let e=this.unpack_uint8();return e<128?e:e-256}unpack_int16(){let e=this.unpack_uint16();return e<32768?e:e-65536}unpack_int32(){let e=this.unpack_uint32();return e<0x80000000?e:e-0x100000000}unpack_int64(){let e=this.unpack_uint64();return e<0x8000000000000000?e:e-0xffffffffffffffff}unpack_raw(e){if(this.length<this.index+e)throw Error(`BinaryPackFailure: index is out of range ${this.index} ${e} ${this.length}`);let t=this.dataBuffer.slice(this.index,this.index+e);return this.index+=e,t}unpack_string(e){let t,n,r=this.read(e),i=0,s="";for(;i<e;)(t=r[i])<160?(n=t,i++):(192^t)<32?(n=(31&t)<<6|63&r[i+1],i+=2):(224^t)<16?(n=(15&t)<<12|(63&r[i+1])<<6|63&r[i+2],i+=3):(n=(7&t)<<18|(63&r[i+1])<<12|(63&r[i+2])<<6|63&r[i+3],i+=4),s+=String.fromCodePoint(n);return this.index+=e,s}unpack_array(e){let t=Array(e);for(let n=0;n<e;n++)t[n]=this.unpack();return t}unpack_map(e){let t={};for(let n=0;n<e;n++)t[this.unpack()]=this.unpack();return t}unpack_float(){let e=this.unpack_uint32();return(0==e>>31?1:-1)*(8388607&e|8388608)*2**((e>>23&255)-127-23)}unpack_double(){let e=this.unpack_uint32(),t=this.unpack_uint32(),n=(e>>20&2047)-1023;return(0==e>>31?1:-1)*((1048575&e|1048576)*2**(n-20)+t*2**(n-52))}read(e){let t=this.index;if(t+e<=this.length)return this.dataView.subarray(t,t+e);throw Error("BinaryPackFailure: read index out of range")}constructor(e){this.index=0,this.dataBuffer=e,this.dataView=new Uint8Array(this.dataBuffer),this.length=this.dataBuffer.byteLength}}class a{getBuffer(){return this._bufferBuilder.toArrayBuffer()}pack(e){if("string"==typeof e)this.pack_string(e);else if("number"==typeof e)Math.floor(e)===e?this.pack_integer(e):this.pack_double(e);else if("boolean"==typeof e)!0===e?this._bufferBuilder.append(195):!1===e&&this._bufferBuilder.append(194);else if(void 0===e)this._bufferBuilder.append(192);else if("object"==typeof e)if(null===e)this._bufferBuilder.append(192);else{let t=e.constructor;if(e instanceof Array){let t=this.pack_array(e);if(t instanceof Promise)return t.then(()=>this._bufferBuilder.flush())}else if(e instanceof ArrayBuffer)this.pack_bin(new Uint8Array(e));else if("BYTES_PER_ELEMENT"in e)this.pack_bin(new Uint8Array(e.buffer,e.byteOffset,e.byteLength));else if(e instanceof Date)this.pack_string(e.toString());else if(e instanceof Blob)return e.arrayBuffer().then(e=>{this.pack_bin(new Uint8Array(e)),this._bufferBuilder.flush()});else if(t==Object||t.toString().startsWith("class")){let t=this.pack_object(e);if(t instanceof Promise)return t.then(()=>this._bufferBuilder.flush())}else throw Error(`Type "${t.toString()}" not yet supported`)}else throw Error(`Type "${typeof e}" not yet supported`);this._bufferBuilder.flush()}pack_bin(e){let t=e.length;if(t<=15)this.pack_uint8(160+t);else if(t<=65535)this._bufferBuilder.append(218),this.pack_uint16(t);else if(t<=0xffffffff)this._bufferBuilder.append(219),this.pack_uint32(t);else throw Error("Invalid length");this._bufferBuilder.append_buffer(e)}pack_string(e){let t=this._textEncoder.encode(e),n=t.length;if(n<=15)this.pack_uint8(176+n);else if(n<=65535)this._bufferBuilder.append(216),this.pack_uint16(n);else if(n<=0xffffffff)this._bufferBuilder.append(217),this.pack_uint32(n);else throw Error("Invalid length");this._bufferBuilder.append_buffer(t)}pack_array(e){let t=e.length;if(t<=15)this.pack_uint8(144+t);else if(t<=65535)this._bufferBuilder.append(220),this.pack_uint16(t);else if(t<=0xffffffff)this._bufferBuilder.append(221),this.pack_uint32(t);else throw Error("Invalid length");let n=r=>{if(r<t){let t=this.pack(e[r]);return t instanceof Promise?t.then(()=>n(r+1)):n(r+1)}};return n(0)}pack_integer(e){if(e>=-32&&e<=127)this._bufferBuilder.append(255&e);else if(e>=0&&e<=255)this._bufferBuilder.append(204),this.pack_uint8(e);else if(e>=-128&&e<=127)this._bufferBuilder.append(208),this.pack_int8(e);else if(e>=0&&e<=65535)this._bufferBuilder.append(205),this.pack_uint16(e);else if(e>=-32768&&e<=32767)this._bufferBuilder.append(209),this.pack_int16(e);else if(e>=0&&e<=0xffffffff)this._bufferBuilder.append(206),this.pack_uint32(e);else if(e>=-0x80000000&&e<=0x7fffffff)this._bufferBuilder.append(210),this.pack_int32(e);else if(e>=-0x8000000000000000&&e<=0x8000000000000000)this._bufferBuilder.append(211),this.pack_int64(e);else if(e>=0&&e<=0xffffffffffffffff)this._bufferBuilder.append(207),this.pack_uint64(e);else throw Error("Invalid integer")}pack_double(e){let t=0;e<0&&(t=1,e=-e);let n=Math.floor(Math.log(e)/Math.LN2),r=Math.floor((e/2**n-1)*0x10000000000000),i=t<<31|n+1023<<20|r/0x100000000&1048575;this._bufferBuilder.append(203),this.pack_int32(i),this.pack_int32(r%0x100000000)}pack_object(e){let t=Object.keys(e),n=t.length;if(n<=15)this.pack_uint8(128+n);else if(n<=65535)this._bufferBuilder.append(222),this.pack_uint16(n);else if(n<=0xffffffff)this._bufferBuilder.append(223),this.pack_uint32(n);else throw Error("Invalid length");let r=n=>{if(n<t.length){let i=t[n];if(e.hasOwnProperty(i)){this.pack(i);let t=this.pack(e[i]);if(t instanceof Promise)return t.then(()=>r(n+1))}return r(n+1)}};return r(0)}pack_uint8(e){this._bufferBuilder.append(e)}pack_uint16(e){this._bufferBuilder.append(e>>8),this._bufferBuilder.append(255&e)}pack_uint32(e){let t=0|e;this._bufferBuilder.append((0xff000000&t)>>>24),this._bufferBuilder.append((0xff0000&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t)}pack_uint64(e){let t=e/0x100000000,n=e%0x100000000;this._bufferBuilder.append((0xff000000&t)>>>24),this._bufferBuilder.append((0xff0000&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t),this._bufferBuilder.append((0xff000000&n)>>>24),this._bufferBuilder.append((0xff0000&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n)}pack_int8(e){this._bufferBuilder.append(255&e)}pack_int16(e){this._bufferBuilder.append((65280&e)>>8),this._bufferBuilder.append(255&e)}pack_int32(e){this._bufferBuilder.append(e>>>24&255),this._bufferBuilder.append((0xff0000&e)>>>16),this._bufferBuilder.append((65280&e)>>>8),this._bufferBuilder.append(255&e)}pack_int64(e){let t=Math.floor(e/0x100000000),n=e%0x100000000;this._bufferBuilder.append((0xff000000&t)>>>24),this._bufferBuilder.append((0xff0000&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t),this._bufferBuilder.append((0xff000000&n)>>>24),this._bufferBuilder.append((0xff0000&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n)}constructor(){this._bufferBuilder=new r,this._textEncoder=new TextEncoder}}"use strict";let c=!0,p=!0;function d(e,t,n){let r=e.match(t);return r&&r.length>=n&&parseInt(r[n],10)}function l(e,t,n){if(!e.RTCPeerConnection)return;let r=e.RTCPeerConnection.prototype,i=r.addEventListener;r.addEventListener=function(e,r){if(e!==t)return i.apply(this,arguments);let s=e=>{let t=n(e);t&&(r.handleEvent?r.handleEvent(t):r(t))};return this._eventMap=this._eventMap||{},this._eventMap[t]||(this._eventMap[t]=new Map),this._eventMap[t].set(r,s),i.apply(this,[e,s])};let s=r.removeEventListener;r.removeEventListener=function(e,n){if(e!==t||!this._eventMap||!this._eventMap[t]||!this._eventMap[t].has(n))return s.apply(this,arguments);let r=this._eventMap[t].get(n);return this._eventMap[t].delete(n),0===this._eventMap[t].size&&delete this._eventMap[t],0===Object.keys(this._eventMap).length&&delete this._eventMap,s.apply(this,[e,r])},Object.defineProperty(r,"on"+t,{get(){return this["_on"+t]},set(e){this["_on"+t]&&(this.removeEventListener(t,this["_on"+t]),delete this["_on"+t]),e&&this.addEventListener(t,this["_on"+t]=e)},enumerable:!0,configurable:!0})}function h(e){return"boolean"!=typeof e?Error("Argument type: "+typeof e+". Please use a boolean."):(c=e,e?"adapter.js logging disabled":"adapter.js logging enabled")}function u(e){return"boolean"!=typeof e?Error("Argument type: "+typeof e+". Please use a boolean."):(p=!e,"adapter.js deprecation warnings "+(e?"disabled":"enabled"))}function f(){"object"==typeof window&&(c||"undefined"!=typeof console&&"function"==typeof console.log&&console.log.apply(console,arguments))}function m(e,t){p&&console.warn(e+" is deprecated, please use "+t+" instead.")}function _(e){return"[object Object]"===Object.prototype.toString.call(e)}function g(e,t,n){let r=n?"outbound-rtp":"inbound-rtp",i=new Map;if(null===t)return i;let s=[];return e.forEach(e=>{"track"===e.type&&e.trackIdentifier===t.id&&s.push(e)}),s.forEach(t=>{e.forEach(n=>{n.type===r&&n.trackId===t.id&&function e(t,n,r){!n||r.has(n.id)||(r.set(n.id,n),Object.keys(n).forEach(i=>{i.endsWith("Id")?e(t,t.get(n[i]),r):i.endsWith("Ids")&&n[i].forEach(n=>{e(t,t.get(n),r)})}))}(e,n,i)})}),i}"use strict";var y={};function C(e,t){let n=e&&e.navigator;if(!n.mediaDevices)return;let r=function(e){if("object"!=typeof e||e.mandatory||e.optional)return e;let t={};return Object.keys(e).forEach(n=>{if("require"===n||"advanced"===n||"mediaSource"===n)return;let r="object"==typeof e[n]?e[n]:{ideal:e[n]};void 0!==r.exact&&"number"==typeof r.exact&&(r.min=r.max=r.exact);let i=function(e,t){return e?e+t.charAt(0).toUpperCase()+t.slice(1):"deviceId"===t?"sourceId":t};if(void 0!==r.ideal){t.optional=t.optional||[];let e={};"number"==typeof r.ideal?(e[i("min",n)]=r.ideal,t.optional.push(e),(e={})[i("max",n)]=r.ideal):e[i("",n)]=r.ideal,t.optional.push(e)}void 0!==r.exact&&"number"!=typeof r.exact?(t.mandatory=t.mandatory||{},t.mandatory[i("",n)]=r.exact):["min","max"].forEach(e=>{void 0!==r[e]&&(t.mandatory=t.mandatory||{},t.mandatory[i(e,n)]=r[e])})}),e.advanced&&(t.optional=(t.optional||[]).concat(e.advanced)),t},i=function(e,i){if(t.version>=61)return i(e);if((e=JSON.parse(JSON.stringify(e)))&&"object"==typeof e.audio){let t=function(e,t,n){t in e&&!(n in e)&&(e[n]=e[t],delete e[t])};t((e=JSON.parse(JSON.stringify(e))).audio,"autoGainControl","googAutoGainControl"),t(e.audio,"noiseSuppression","googNoiseSuppression"),e.audio=r(e.audio)}if(e&&"object"==typeof e.video){let s=e.video.facingMode;s=s&&("object"==typeof s?s:{ideal:s});let o=t.version<66;if(s&&("user"===s.exact||"environment"===s.exact||"user"===s.ideal||"environment"===s.ideal)&&!(n.mediaDevices.getSupportedConstraints&&n.mediaDevices.getSupportedConstraints().facingMode&&!o)){let t;if(delete e.video.facingMode,"environment"===s.exact||"environment"===s.ideal?t=["back","rear"]:("user"===s.exact||"user"===s.ideal)&&(t=["front"]),t)return n.mediaDevices.enumerateDevices().then(n=>{let o=(n=n.filter(e=>"videoinput"===e.kind)).find(e=>t.some(t=>e.label.toLowerCase().includes(t)));return!o&&n.length&&t.includes("back")&&(o=n[n.length-1]),o&&(e.video.deviceId=s.exact?{exact:o.deviceId}:{ideal:o.deviceId}),e.video=r(e.video),f("chrome: "+JSON.stringify(e)),i(e)})}e.video=r(e.video)}return f("chrome: "+JSON.stringify(e)),i(e)},s=function(e){return t.version>=64?e:{name:({PermissionDeniedError:"NotAllowedError",PermissionDismissedError:"NotAllowedError",InvalidStateError:"NotAllowedError",DevicesNotFoundError:"NotFoundError",ConstraintNotSatisfiedError:"OverconstrainedError",TrackStartError:"NotReadableError",MediaDeviceFailedDueToShutdown:"NotAllowedError",MediaDeviceKillSwitchOn:"NotAllowedError",TabCaptureError:"AbortError",ScreenCaptureError:"AbortError",DeviceCaptureError:"AbortError"})[e.name]||e.name,message:e.message,constraint:e.constraint||e.constraintName,toString(){return this.name+(this.message&&": ")+this.message}}};if(n.getUserMedia=(function(e,t,r){i(e,e=>{n.webkitGetUserMedia(e,t,e=>{r&&r(s(e))})})}).bind(n),n.mediaDevices.getUserMedia){let e=n.mediaDevices.getUserMedia.bind(n.mediaDevices);n.mediaDevices.getUserMedia=function(t){return i(t,t=>e(t).then(e=>{if(t.audio&&!e.getAudioTracks().length||t.video&&!e.getVideoTracks().length)throw e.getTracks().forEach(e=>{e.stop()}),new DOMException("","NotFoundError");return e},e=>Promise.reject(s(e))))}}}"use strict";function v(e){e.MediaStream=e.MediaStream||e.webkitMediaStream}function b(e){if("object"!=typeof e||!e.RTCPeerConnection||"ontrack"in e.RTCPeerConnection.prototype)l(e,"track",e=>(e.transceiver||Object.defineProperty(e,"transceiver",{value:{receiver:e.receiver}}),e));else{Object.defineProperty(e.RTCPeerConnection.prototype,"ontrack",{get(){return this._ontrack},set(e){this._ontrack&&this.removeEventListener("track",this._ontrack),this.addEventListener("track",this._ontrack=e)},enumerable:!0,configurable:!0});let t=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){return this._ontrackpoly||(this._ontrackpoly=t=>{t.stream.addEventListener("addtrack",n=>{let r;r=e.RTCPeerConnection.prototype.getReceivers?this.getReceivers().find(e=>e.track&&e.track.id===n.track.id):{track:n.track};let i=new Event("track");i.track=n.track,i.receiver=r,i.transceiver={receiver:r},i.streams=[t.stream],this.dispatchEvent(i)}),t.stream.getTracks().forEach(n=>{let r;r=e.RTCPeerConnection.prototype.getReceivers?this.getReceivers().find(e=>e.track&&e.track.id===n.id):{track:n};let i=new Event("track");i.track=n,i.receiver=r,i.transceiver={receiver:r},i.streams=[t.stream],this.dispatchEvent(i)})},this.addEventListener("addstream",this._ontrackpoly)),t.apply(this,arguments)}}}function T(e){if("object"==typeof e&&e.RTCPeerConnection&&!("getSenders"in e.RTCPeerConnection.prototype)&&"createDTMFSender"in e.RTCPeerConnection.prototype){let t=function(e,t){return{track:t,get dtmf(){return void 0===this._dtmf&&("audio"===t.kind?this._dtmf=e.createDTMFSender(t):this._dtmf=null),this._dtmf},_pc:e}};if(!e.RTCPeerConnection.prototype.getSenders){e.RTCPeerConnection.prototype.getSenders=function(){return this._senders=this._senders||[],this._senders.slice()};let n=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addTrack=function(e,r){let i=n.apply(this,arguments);return i||(i=t(this,e),this._senders.push(i)),i};let r=e.RTCPeerConnection.prototype.removeTrack;e.RTCPeerConnection.prototype.removeTrack=function(e){r.apply(this,arguments);let t=this._senders.indexOf(e);-1!==t&&this._senders.splice(t,1)}}let n=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(e){this._senders=this._senders||[],n.apply(this,[e]),e.getTracks().forEach(e=>{this._senders.push(t(this,e))})};let r=e.RTCPeerConnection.prototype.removeStream;e.RTCPeerConnection.prototype.removeStream=function(e){this._senders=this._senders||[],r.apply(this,[e]),e.getTracks().forEach(e=>{let t=this._senders.find(t=>t.track===e);t&&this._senders.splice(this._senders.indexOf(t),1)})}}else if("object"==typeof e&&e.RTCPeerConnection&&"getSenders"in e.RTCPeerConnection.prototype&&"createDTMFSender"in e.RTCPeerConnection.prototype&&e.RTCRtpSender&&!("dtmf"in e.RTCRtpSender.prototype)){let t=e.RTCPeerConnection.prototype.getSenders;e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e},Object.defineProperty(e.RTCRtpSender.prototype,"dtmf",{get(){return void 0===this._dtmf&&("audio"===this.track.kind?this._dtmf=this._pc.createDTMFSender(this.track):this._dtmf=null),this._dtmf}})}}function S(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender&&e.RTCRtpReceiver))return;if(!("getStats"in e.RTCRtpSender.prototype)){let t=e.RTCPeerConnection.prototype.getSenders;t&&(e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e});let n=e.RTCPeerConnection.prototype.addTrack;n&&(e.RTCPeerConnection.prototype.addTrack=function(){let e=n.apply(this,arguments);return e._pc=this,e}),e.RTCRtpSender.prototype.getStats=function(){let e=this;return this._pc.getStats().then(t=>g(t,e.track,!0))}}if(!("getStats"in e.RTCRtpReceiver.prototype)){let t=e.RTCPeerConnection.prototype.getReceivers;t&&(e.RTCPeerConnection.prototype.getReceivers=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e}),l(e,"track",e=>(e.receiver._pc=e.srcElement,e)),e.RTCRtpReceiver.prototype.getStats=function(){let e=this;return this._pc.getStats().then(t=>g(t,e.track,!1))}}if(!("getStats"in e.RTCRtpSender.prototype&&"getStats"in e.RTCRtpReceiver.prototype))return;let t=e.RTCPeerConnection.prototype.getStats;e.RTCPeerConnection.prototype.getStats=function(){if(arguments.length>0&&arguments[0]instanceof e.MediaStreamTrack){let e,t,n,r=arguments[0];return(this.getSenders().forEach(t=>{t.track===r&&(e?n=!0:e=t)}),this.getReceivers().forEach(e=>(e.track===r&&(t?n=!0:t=e),e.track===r)),n||e&&t)?Promise.reject(new DOMException("There are more than one sender or receiver for the track.","InvalidAccessError")):e?e.getStats():t?t.getStats():Promise.reject(new DOMException("There is no sender or receiver for the track.","InvalidAccessError"))}return t.apply(this,arguments)}}function k(e){e.RTCPeerConnection.prototype.getLocalStreams=function(){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},Object.keys(this._shimmedLocalStreams).map(e=>this._shimmedLocalStreams[e][0])};let t=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addTrack=function(e,n){if(!n)return t.apply(this,arguments);this._shimmedLocalStreams=this._shimmedLocalStreams||{};let r=t.apply(this,arguments);return this._shimmedLocalStreams[n.id]?-1===this._shimmedLocalStreams[n.id].indexOf(r)&&this._shimmedLocalStreams[n.id].push(r):this._shimmedLocalStreams[n.id]=[n,r],r};let n=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(e){this._shimmedLocalStreams=this._shimmedLocalStreams||{},e.getTracks().forEach(e=>{if(this.getSenders().find(t=>t.track===e))throw new DOMException("Track already exists.","InvalidAccessError")});let t=this.getSenders();n.apply(this,arguments);let r=this.getSenders().filter(e=>-1===t.indexOf(e));this._shimmedLocalStreams[e.id]=[e].concat(r)};let r=e.RTCPeerConnection.prototype.removeStream;e.RTCPeerConnection.prototype.removeStream=function(e){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},delete this._shimmedLocalStreams[e.id],r.apply(this,arguments)};let i=e.RTCPeerConnection.prototype.removeTrack;e.RTCPeerConnection.prototype.removeTrack=function(e){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},e&&Object.keys(this._shimmedLocalStreams).forEach(t=>{let n=this._shimmedLocalStreams[t].indexOf(e);-1!==n&&this._shimmedLocalStreams[t].splice(n,1),1===this._shimmedLocalStreams[t].length&&delete this._shimmedLocalStreams[t]}),i.apply(this,arguments)}}function R(e,t){if(!e.RTCPeerConnection)return;if(e.RTCPeerConnection.prototype.addTrack&&t.version>=65)return k(e);let n=e.RTCPeerConnection.prototype.getLocalStreams;e.RTCPeerConnection.prototype.getLocalStreams=function(){let e=n.apply(this);return this._reverseStreams=this._reverseStreams||{},e.map(e=>this._reverseStreams[e.id])};let r=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(t){if(this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{},t.getTracks().forEach(e=>{if(this.getSenders().find(t=>t.track===e))throw new DOMException("Track already exists.","InvalidAccessError")}),!this._reverseStreams[t.id]){let n=new e.MediaStream(t.getTracks());this._streams[t.id]=n,this._reverseStreams[n.id]=t,t=n}r.apply(this,[t])};let i=e.RTCPeerConnection.prototype.removeStream;function s(e,t){let n=t.sdp;return Object.keys(e._reverseStreams||[]).forEach(t=>{let r=e._reverseStreams[t],i=e._streams[r.id];n=n.replace(RegExp(i.id,"g"),r.id)}),new RTCSessionDescription({type:t.type,sdp:n})}e.RTCPeerConnection.prototype.removeStream=function(e){this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{},i.apply(this,[this._streams[e.id]||e]),delete this._reverseStreams[this._streams[e.id]?this._streams[e.id].id:e.id],delete this._streams[e.id]},e.RTCPeerConnection.prototype.addTrack=function(t,n){if("closed"===this.signalingState)throw new DOMException("The RTCPeerConnection's signalingState is 'closed'.","InvalidStateError");let r=[].slice.call(arguments,1);if(1!==r.length||!r[0].getTracks().find(e=>e===t))throw new DOMException("The adapter.js addTrack polyfill only supports a single  stream which is associated with the specified track.","NotSupportedError");if(this.getSenders().find(e=>e.track===t))throw new DOMException("Track already exists.","InvalidAccessError");this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{};let i=this._streams[n.id];if(i)i.addTrack(t),Promise.resolve().then(()=>{this.dispatchEvent(new Event("negotiationneeded"))});else{let r=new e.MediaStream([t]);this._streams[n.id]=r,this._reverseStreams[r.id]=n,this.addStream(r)}return this.getSenders().find(e=>e.track===t)},["createOffer","createAnswer"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){let e=arguments,t=arguments.length&&"function"==typeof arguments[0];return t?n.apply(this,[t=>{let n=s(this,t);e[0].apply(null,[n])},t=>{e[1]&&e[1].apply(null,t)},arguments[2]]):n.apply(this,arguments).then(e=>s(this,e))}})[t]});let o=e.RTCPeerConnection.prototype.setLocalDescription;e.RTCPeerConnection.prototype.setLocalDescription=function(){var e,t;let n;return arguments.length&&arguments[0].type?(arguments[0]=(e=this,t=arguments[0],n=t.sdp,Object.keys(e._reverseStreams||[]).forEach(t=>{let r=e._reverseStreams[t],i=e._streams[r.id];n=n.replace(RegExp(r.id,"g"),i.id)}),new RTCSessionDescription({type:t.type,sdp:n})),o.apply(this,arguments)):o.apply(this,arguments)};let a=Object.getOwnPropertyDescriptor(e.RTCPeerConnection.prototype,"localDescription");Object.defineProperty(e.RTCPeerConnection.prototype,"localDescription",{get(){let e=a.get.apply(this);return""===e.type?e:s(this,e)}}),e.RTCPeerConnection.prototype.removeTrack=function(e){let t;if("closed"===this.signalingState)throw new DOMException("The RTCPeerConnection's signalingState is 'closed'.","InvalidStateError");if(!e._pc)throw new DOMException("Argument 1 of RTCPeerConnection.removeTrack does not implement interface RTCRtpSender.","TypeError");if(e._pc!==this)throw new DOMException("Sender was not created by this connection.","InvalidAccessError");this._streams=this._streams||{},Object.keys(this._streams).forEach(n=>{this._streams[n].getTracks().find(t=>e.track===t)&&(t=this._streams[n])}),t&&(1===t.getTracks().length?this.removeStream(this._reverseStreams[t.id]):t.removeTrack(e.track),this.dispatchEvent(new Event("negotiationneeded")))}}function P(e,t){!e.RTCPeerConnection&&e.webkitRTCPeerConnection&&(e.RTCPeerConnection=e.webkitRTCPeerConnection),e.RTCPeerConnection&&t.version<53&&["setLocalDescription","setRemoteDescription","addIceCandidate"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){return arguments[0]=new("addIceCandidate"===t?e.RTCIceCandidate:e.RTCSessionDescription)(arguments[0]),n.apply(this,arguments)}})[t]})}function w(e,t){l(e,"negotiationneeded",e=>{let n=e.target;if(!(t.version<72)&&(!n.getConfiguration||"plan-b"!==n.getConfiguration().sdpSemantics)||"stable"===n.signalingState)return e})}"use strict";e(y,"shimMediaStream",()=>v),e(y,"shimOnTrack",()=>b),e(y,"shimGetSendersWithDtmf",()=>T),e(y,"shimSenderReceiverGetStats",()=>S),e(y,"shimAddTrackRemoveTrackWithNative",()=>k),e(y,"shimAddTrackRemoveTrack",()=>R),e(y,"shimPeerConnection",()=>P),e(y,"fixNegotiationNeeded",()=>w),e(y,"shimGetUserMedia",()=>C);var E={};function x(e,t){let n=e&&e.navigator,r=e&&e.MediaStreamTrack;if(n.getUserMedia=function(e,t,r){m("navigator.getUserMedia","navigator.mediaDevices.getUserMedia"),n.mediaDevices.getUserMedia(e).then(t,r)},!(t.version>55&&"autoGainControl"in n.mediaDevices.getSupportedConstraints())){let e=function(e,t,n){t in e&&!(n in e)&&(e[n]=e[t],delete e[t])},t=n.mediaDevices.getUserMedia.bind(n.mediaDevices);if(n.mediaDevices.getUserMedia=function(n){return"object"==typeof n&&"object"==typeof n.audio&&(e((n=JSON.parse(JSON.stringify(n))).audio,"autoGainControl","mozAutoGainControl"),e(n.audio,"noiseSuppression","mozNoiseSuppression")),t(n)},r&&r.prototype.getSettings){let t=r.prototype.getSettings;r.prototype.getSettings=function(){let n=t.apply(this,arguments);return e(n,"mozAutoGainControl","autoGainControl"),e(n,"mozNoiseSuppression","noiseSuppression"),n}}if(r&&r.prototype.applyConstraints){let t=r.prototype.applyConstraints;r.prototype.applyConstraints=function(n){return"audio"===this.kind&&"object"==typeof n&&(e(n=JSON.parse(JSON.stringify(n)),"autoGainControl","mozAutoGainControl"),e(n,"noiseSuppression","mozNoiseSuppression")),t.apply(this,[n])}}}}"use strict";function D(e,t){e.navigator.mediaDevices&&"getDisplayMedia"in e.navigator.mediaDevices||e.navigator.mediaDevices&&(e.navigator.mediaDevices.getDisplayMedia=function(n){if(!(n&&n.video)){let e=new DOMException("getDisplayMedia without video constraints is undefined");return e.name="NotFoundError",e.code=8,Promise.reject(e)}return!0===n.video?n.video={mediaSource:t}:n.video.mediaSource=t,e.navigator.mediaDevices.getUserMedia(n)})}"use strict";function I(e){"object"==typeof e&&e.RTCTrackEvent&&"receiver"in e.RTCTrackEvent.prototype&&!("transceiver"in e.RTCTrackEvent.prototype)&&Object.defineProperty(e.RTCTrackEvent.prototype,"transceiver",{get(){return{receiver:this.receiver}}})}function M(e,t){if("object"!=typeof e||!(e.RTCPeerConnection||e.mozRTCPeerConnection))return;!e.RTCPeerConnection&&e.mozRTCPeerConnection&&(e.RTCPeerConnection=e.mozRTCPeerConnection),t.version<53&&["setLocalDescription","setRemoteDescription","addIceCandidate"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){return arguments[0]=new("addIceCandidate"===t?e.RTCIceCandidate:e.RTCSessionDescription)(arguments[0]),n.apply(this,arguments)}})[t]});let n={inboundrtp:"inbound-rtp",outboundrtp:"outbound-rtp",candidatepair:"candidate-pair",localcandidate:"local-candidate",remotecandidate:"remote-candidate"},r=e.RTCPeerConnection.prototype.getStats;e.RTCPeerConnection.prototype.getStats=function(){let[e,i,s]=arguments;return r.apply(this,[e||null]).then(e=>{if(t.version<53&&!i)try{e.forEach(e=>{e.type=n[e.type]||e.type})}catch(t){if("TypeError"!==t.name)throw t;e.forEach((t,r)=>{e.set(r,Object.assign({},t,{type:n[t.type]||t.type}))})}return e}).then(i,s)}}function O(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender)||e.RTCRtpSender&&"getStats"in e.RTCRtpSender.prototype)return;let t=e.RTCPeerConnection.prototype.getSenders;t&&(e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e});let n=e.RTCPeerConnection.prototype.addTrack;n&&(e.RTCPeerConnection.prototype.addTrack=function(){let e=n.apply(this,arguments);return e._pc=this,e}),e.RTCRtpSender.prototype.getStats=function(){return this.track?this._pc.getStats(this.track):Promise.resolve(new Map)}}function L(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender)||e.RTCRtpSender&&"getStats"in e.RTCRtpReceiver.prototype)return;let t=e.RTCPeerConnection.prototype.getReceivers;t&&(e.RTCPeerConnection.prototype.getReceivers=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e}),l(e,"track",e=>(e.receiver._pc=e.srcElement,e)),e.RTCRtpReceiver.prototype.getStats=function(){return this._pc.getStats(this.track)}}function A(e){!e.RTCPeerConnection||"removeStream"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.removeStream=function(e){m("removeStream","removeTrack"),this.getSenders().forEach(t=>{t.track&&e.getTracks().includes(t.track)&&this.removeTrack(t)})})}function j(e){e.DataChannel&&!e.RTCDataChannel&&(e.RTCDataChannel=e.DataChannel)}function B(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.addTransceiver;t&&(e.RTCPeerConnection.prototype.addTransceiver=function(){this.setParametersPromises=[];let e=arguments[1]&&arguments[1].sendEncodings;void 0===e&&(e=[]);let n=(e=[...e]).length>0;n&&e.forEach(e=>{if("rid"in e&&!/^[a-z0-9]{0,16}$/i.test(e.rid))throw TypeError("Invalid RID value provided.");if("scaleResolutionDownBy"in e&&!(parseFloat(e.scaleResolutionDownBy)>=1))throw RangeError("scale_resolution_down_by must be >= 1.0");if("maxFramerate"in e&&!(parseFloat(e.maxFramerate)>=0))throw RangeError("max_framerate must be >= 0.0")});let r=t.apply(this,arguments);if(n){let{sender:t}=r,n=t.getParameters();"encodings"in n&&(1!==n.encodings.length||0!==Object.keys(n.encodings[0]).length)||(n.encodings=e,t.sendEncodings=e,this.setParametersPromises.push(t.setParameters(n).then(()=>{delete t.sendEncodings}).catch(()=>{delete t.sendEncodings})))}return r})}function U(e){if(!("object"==typeof e&&e.RTCRtpSender))return;let t=e.RTCRtpSender.prototype.getParameters;t&&(e.RTCRtpSender.prototype.getParameters=function(){let e=t.apply(this,arguments);return"encodings"in e||(e.encodings=[].concat(this.sendEncodings||[{}])),e})}function F(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.createOffer;e.RTCPeerConnection.prototype.createOffer=function(){return this.setParametersPromises&&this.setParametersPromises.length?Promise.all(this.setParametersPromises).then(()=>t.apply(this,arguments)).finally(()=>{this.setParametersPromises=[]}):t.apply(this,arguments)}}function N(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.createAnswer;e.RTCPeerConnection.prototype.createAnswer=function(){return this.setParametersPromises&&this.setParametersPromises.length?Promise.all(this.setParametersPromises).then(()=>t.apply(this,arguments)).finally(()=>{this.setParametersPromises=[]}):t.apply(this,arguments)}}"use strict";e(E,"shimOnTrack",()=>I),e(E,"shimPeerConnection",()=>M),e(E,"shimSenderGetStats",()=>O),e(E,"shimReceiverGetStats",()=>L),e(E,"shimRemoveStream",()=>A),e(E,"shimRTCDataChannel",()=>j),e(E,"shimAddTransceiver",()=>B),e(E,"shimGetParameters",()=>U),e(E,"shimCreateOffer",()=>F),e(E,"shimCreateAnswer",()=>N),e(E,"shimGetUserMedia",()=>x),e(E,"shimGetDisplayMedia",()=>D);var z={};function $(e){if("object"==typeof e&&e.RTCPeerConnection){if("getLocalStreams"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.getLocalStreams=function(){return this._localStreams||(this._localStreams=[]),this._localStreams}),!("addStream"in e.RTCPeerConnection.prototype)){let t=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addStream=function(e){this._localStreams||(this._localStreams=[]),this._localStreams.includes(e)||this._localStreams.push(e),e.getAudioTracks().forEach(n=>t.call(this,n,e)),e.getVideoTracks().forEach(n=>t.call(this,n,e))},e.RTCPeerConnection.prototype.addTrack=function(e,...n){return n&&n.forEach(e=>{this._localStreams?this._localStreams.includes(e)||this._localStreams.push(e):this._localStreams=[e]}),t.apply(this,arguments)}}"removeStream"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.removeStream=function(e){this._localStreams||(this._localStreams=[]);let t=this._localStreams.indexOf(e);if(-1===t)return;this._localStreams.splice(t,1);let n=e.getTracks();this.getSenders().forEach(e=>{n.includes(e.track)&&this.removeTrack(e)})})}}function V(e){if("object"==typeof e&&e.RTCPeerConnection&&("getRemoteStreams"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.getRemoteStreams=function(){return this._remoteStreams?this._remoteStreams:[]}),!("onaddstream"in e.RTCPeerConnection.prototype))){Object.defineProperty(e.RTCPeerConnection.prototype,"onaddstream",{get(){return this._onaddstream},set(e){this._onaddstream&&(this.removeEventListener("addstream",this._onaddstream),this.removeEventListener("track",this._onaddstreampoly)),this.addEventListener("addstream",this._onaddstream=e),this.addEventListener("track",this._onaddstreampoly=e=>{e.streams.forEach(e=>{if(this._remoteStreams||(this._remoteStreams=[]),this._remoteStreams.includes(e))return;this._remoteStreams.push(e);let t=new Event("addstream");t.stream=e,this.dispatchEvent(t)})})}});let t=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){let e=this;return this._onaddstreampoly||this.addEventListener("track",this._onaddstreampoly=function(t){t.streams.forEach(t=>{if(e._remoteStreams||(e._remoteStreams=[]),e._remoteStreams.indexOf(t)>=0)return;e._remoteStreams.push(t);let n=new Event("addstream");n.stream=t,e.dispatchEvent(n)})}),t.apply(e,arguments)}}}function G(e){if("object"!=typeof e||!e.RTCPeerConnection)return;let t=e.RTCPeerConnection.prototype,n=t.createOffer,r=t.createAnswer,i=t.setLocalDescription,s=t.setRemoteDescription,o=t.addIceCandidate;t.createOffer=function(e,t){let r=arguments.length>=2?arguments[2]:arguments[0],i=n.apply(this,[r]);return t?(i.then(e,t),Promise.resolve()):i},t.createAnswer=function(e,t){let n=arguments.length>=2?arguments[2]:arguments[0],i=r.apply(this,[n]);return t?(i.then(e,t),Promise.resolve()):i};let a=function(e,t,n){let r=i.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r};t.setLocalDescription=a,t.setRemoteDescription=a=function(e,t,n){let r=s.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r},t.addIceCandidate=function(e,t,n){let r=o.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r}}function J(e){let t=e&&e.navigator;if(t.mediaDevices&&t.mediaDevices.getUserMedia){let e=t.mediaDevices,n=e.getUserMedia.bind(e);t.mediaDevices.getUserMedia=e=>n(W(e))}!t.getUserMedia&&t.mediaDevices&&t.mediaDevices.getUserMedia&&(t.getUserMedia=(function(e,n,r){t.mediaDevices.getUserMedia(e).then(n,r)}).bind(t))}function W(e){return e&&void 0!==e.video?Object.assign({},e,{video:function e(t){return _(t)?Object.keys(t).reduce(function(n,r){let i=_(t[r]),s=i?e(t[r]):t[r],o=i&&!Object.keys(s).length;return void 0===s||o?n:Object.assign(n,{[r]:s})},{}):t}(e.video)}):e}function Y(e){if(!e.RTCPeerConnection)return;let t=e.RTCPeerConnection;e.RTCPeerConnection=function(e,n){if(e&&e.iceServers){let t=[];for(let n=0;n<e.iceServers.length;n++){let r=e.iceServers[n];void 0===r.urls&&r.url?(m("RTCIceServer.url","RTCIceServer.urls"),(r=JSON.parse(JSON.stringify(r))).urls=r.url,delete r.url,t.push(r)):t.push(e.iceServers[n])}e.iceServers=t}return new t(e,n)},e.RTCPeerConnection.prototype=t.prototype,"generateCertificate"in t&&Object.defineProperty(e.RTCPeerConnection,"generateCertificate",{get:()=>t.generateCertificate})}function H(e){"object"==typeof e&&e.RTCTrackEvent&&"receiver"in e.RTCTrackEvent.prototype&&!("transceiver"in e.RTCTrackEvent.prototype)&&Object.defineProperty(e.RTCTrackEvent.prototype,"transceiver",{get(){return{receiver:this.receiver}}})}function K(e){let t=e.RTCPeerConnection.prototype.createOffer;e.RTCPeerConnection.prototype.createOffer=function(e){if(e){void 0!==e.offerToReceiveAudio&&(e.offerToReceiveAudio=!!e.offerToReceiveAudio);let t=this.getTransceivers().find(e=>"audio"===e.receiver.track.kind);!1===e.offerToReceiveAudio&&t?"sendrecv"===t.direction?t.setDirection?t.setDirection("sendonly"):t.direction="sendonly":"recvonly"===t.direction&&(t.setDirection?t.setDirection("inactive"):t.direction="inactive"):!0!==e.offerToReceiveAudio||t||this.addTransceiver("audio",{direction:"recvonly"}),void 0!==e.offerToReceiveVideo&&(e.offerToReceiveVideo=!!e.offerToReceiveVideo);let n=this.getTransceivers().find(e=>"video"===e.receiver.track.kind);!1===e.offerToReceiveVideo&&n?"sendrecv"===n.direction?n.setDirection?n.setDirection("sendonly"):n.direction="sendonly":"recvonly"===n.direction&&(n.setDirection?n.setDirection("inactive"):n.direction="inactive"):!0!==e.offerToReceiveVideo||n||this.addTransceiver("video",{direction:"recvonly"})}return t.apply(this,arguments)}}function X(e){"object"!=typeof e||e.AudioContext||(e.AudioContext=e.webkitAudioContext)}e(z,"shimLocalStreamsAPI",()=>$),e(z,"shimRemoteStreamsAPI",()=>V),e(z,"shimCallbacksAPI",()=>G),e(z,"shimGetUserMedia",()=>J),e(z,"shimConstraints",()=>W),e(z,"shimRTCIceServerUrls",()=>Y),e(z,"shimTrackEventTransceiver",()=>H),e(z,"shimCreateOfferLegacy",()=>K),e(z,"shimAudioContext",()=>X);var Q={};"use strict";e(Q,"shimRTCIceCandidate",()=>ee),e(Q,"shimRTCIceCandidateRelayProtocol",()=>et),e(Q,"shimMaxMessageSize",()=>en),e(Q,"shimSendThrowTypeError",()=>er),e(Q,"shimConnectionState",()=>ei),e(Q,"removeExtmapAllowMixed",()=>es),e(Q,"shimAddIceCandidateNullOrEmpty",()=>eo),e(Q,"shimParameterlessSetLocalDescription",()=>ea);var q={};"use strict";let Z={};function ee(e){if(!e.RTCIceCandidate||e.RTCIceCandidate&&"foundation"in e.RTCIceCandidate.prototype)return;let n=e.RTCIceCandidate;e.RTCIceCandidate=function(e){if("object"==typeof e&&e.candidate&&0===e.candidate.indexOf("a=")&&((e=JSON.parse(JSON.stringify(e))).candidate=e.candidate.substring(2)),e.candidate&&e.candidate.length){let r=new n(e),i=t(q).parseCandidate(e.candidate);for(let e in i)e in r||Object.defineProperty(r,e,{value:i[e]});return r.toJSON=function(){return{candidate:r.candidate,sdpMid:r.sdpMid,sdpMLineIndex:r.sdpMLineIndex,usernameFragment:r.usernameFragment}},r}return new n(e)},e.RTCIceCandidate.prototype=n.prototype,l(e,"icecandidate",t=>(t.candidate&&Object.defineProperty(t,"candidate",{value:new e.RTCIceCandidate(t.candidate),writable:"false"}),t))}function et(e){!e.RTCIceCandidate||e.RTCIceCandidate&&"relayProtocol"in e.RTCIceCandidate.prototype||l(e,"icecandidate",e=>{if(e.candidate){let n=t(q).parseCandidate(e.candidate.candidate);"relay"===n.type&&(e.candidate.relayProtocol=({0:"tls",1:"tcp",2:"udp"})[n.priority>>24])}return e})}function en(e,n){if(!e.RTCPeerConnection)return;"sctp"in e.RTCPeerConnection.prototype||Object.defineProperty(e.RTCPeerConnection.prototype,"sctp",{get(){return void 0===this._sctp?null:this._sctp}});let r=function(e){if(!e||!e.sdp)return!1;let n=t(q).splitSections(e.sdp);return n.shift(),n.some(e=>{let n=t(q).parseMLine(e);return n&&"application"===n.kind&&-1!==n.protocol.indexOf("SCTP")})},i=function(e){let t=e.sdp.match(/mozilla...THIS_IS_SDPARTA-(\d+)/);if(null===t||t.length<2)return -1;let n=parseInt(t[1],10);return n!=n?-1:n},s=function(e){let t=65536;return"firefox"===n.browser&&(t=n.version<57?-1===e?16384:0x7ffffff5:n.version<60?57===n.version?65535:65536:0x7ffffff5),t},o=function(e,r){let i=65536;"firefox"===n.browser&&57===n.version&&(i=65535);let s=t(q).matchPrefix(e.sdp,"a=max-message-size:");return s.length>0?i=parseInt(s[0].substring(19),10):"firefox"===n.browser&&-1!==r&&(i=0x7ffffff5),i},a=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){if(this._sctp=null,"chrome"===n.browser&&n.version>=76){let{sdpSemantics:e}=this.getConfiguration();"plan-b"===e&&Object.defineProperty(this,"sctp",{get(){return void 0===this._sctp?null:this._sctp},enumerable:!0,configurable:!0})}if(r(arguments[0])){let e,t=i(arguments[0]),n=s(t),r=o(arguments[0],t);e=0===n&&0===r?Number.POSITIVE_INFINITY:0===n||0===r?Math.max(n,r):Math.min(n,r);let a={};Object.defineProperty(a,"maxMessageSize",{get:()=>e}),this._sctp=a}return a.apply(this,arguments)}}function er(e){if(!(e.RTCPeerConnection&&"createDataChannel"in e.RTCPeerConnection.prototype))return;function t(e,t){let n=e.send;e.send=function(){let r=arguments[0],i=r.length||r.size||r.byteLength;if("open"===e.readyState&&t.sctp&&i>t.sctp.maxMessageSize)throw TypeError("Message too large (can send a maximum of "+t.sctp.maxMessageSize+" bytes)");return n.apply(e,arguments)}}let n=e.RTCPeerConnection.prototype.createDataChannel;e.RTCPeerConnection.prototype.createDataChannel=function(){let e=n.apply(this,arguments);return t(e,this),e},l(e,"datachannel",e=>(t(e.channel,e.target),e))}function ei(e){if(!e.RTCPeerConnection||"connectionState"in e.RTCPeerConnection.prototype)return;let t=e.RTCPeerConnection.prototype;Object.defineProperty(t,"connectionState",{get(){return({completed:"connected",checking:"connecting"})[this.iceConnectionState]||this.iceConnectionState},enumerable:!0,configurable:!0}),Object.defineProperty(t,"onconnectionstatechange",{get(){return this._onconnectionstatechange||null},set(e){this._onconnectionstatechange&&(this.removeEventListener("connectionstatechange",this._onconnectionstatechange),delete this._onconnectionstatechange),e&&this.addEventListener("connectionstatechange",this._onconnectionstatechange=e)},enumerable:!0,configurable:!0}),["setLocalDescription","setRemoteDescription"].forEach(e=>{let n=t[e];t[e]=function(){return this._connectionstatechangepoly||(this._connectionstatechangepoly=e=>{let t=e.target;if(t._lastConnectionState!==t.connectionState){t._lastConnectionState=t.connectionState;let n=new Event("connectionstatechange",e);t.dispatchEvent(n)}return e},this.addEventListener("iceconnectionstatechange",this._connectionstatechangepoly)),n.apply(this,arguments)}})}function es(e,t){if(!e.RTCPeerConnection||"chrome"===t.browser&&t.version>=71||"safari"===t.browser&&t.version>=605)return;let n=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(t){if(t&&t.sdp&&-1!==t.sdp.indexOf("\na=extmap-allow-mixed")){let n=t.sdp.split("\n").filter(e=>"a=extmap-allow-mixed"!==e.trim()).join("\n");e.RTCSessionDescription&&t instanceof e.RTCSessionDescription?arguments[0]=new e.RTCSessionDescription({type:t.type,sdp:n}):t.sdp=n}return n.apply(this,arguments)}}function eo(e,t){if(!(e.RTCPeerConnection&&e.RTCPeerConnection.prototype))return;let n=e.RTCPeerConnection.prototype.addIceCandidate;n&&0!==n.length&&(e.RTCPeerConnection.prototype.addIceCandidate=function(){return arguments[0]?("chrome"===t.browser&&t.version<78||"firefox"===t.browser&&t.version<68||"safari"===t.browser)&&arguments[0]&&""===arguments[0].candidate?Promise.resolve():n.apply(this,arguments):(arguments[1]&&arguments[1].apply(null),Promise.resolve())})}function ea(e,t){if(!(e.RTCPeerConnection&&e.RTCPeerConnection.prototype))return;let n=e.RTCPeerConnection.prototype.setLocalDescription;n&&0!==n.length&&(e.RTCPeerConnection.prototype.setLocalDescription=function(){let e=arguments[0]||{};if("object"!=typeof e||e.type&&e.sdp)return n.apply(this,arguments);if(!(e={type:e.type,sdp:e.sdp}).type)switch(this.signalingState){case"stable":case"have-local-offer":case"have-remote-pranswer":e.type="offer";break;default:e.type="answer"}return e.sdp||"offer"!==e.type&&"answer"!==e.type?n.apply(this,[e]):("offer"===e.type?this.createOffer:this.createAnswer).apply(this).then(e=>n.apply(this,[e]))})}"use strict";Z.generateIdentifier=function(){return Math.random().toString(36).substring(2,12)},Z.localCName=Z.generateIdentifier(),Z.splitLines=function(e){return e.trim().split("\n").map(e=>e.trim())},Z.splitSections=function(e){return e.split("\nm=").map((e,t)=>(t>0?"m="+e:e).trim()+"\r\n")},Z.getDescription=function(e){let t=Z.splitSections(e);return t&&t[0]},Z.getMediaSections=function(e){let t=Z.splitSections(e);return t.shift(),t},Z.matchPrefix=function(e,t){return Z.splitLines(e).filter(e=>0===e.indexOf(t))},Z.parseCandidate=function(e){let t,n={foundation:(t=0===e.indexOf("a=candidate:")?e.substring(12).split(" "):e.substring(10).split(" "))[0],component:{1:"rtp",2:"rtcp"}[t[1]]||t[1],protocol:t[2].toLowerCase(),priority:parseInt(t[3],10),ip:t[4],address:t[4],port:parseInt(t[5],10),type:t[7]};for(let e=8;e<t.length;e+=2)switch(t[e]){case"raddr":n.relatedAddress=t[e+1];break;case"rport":n.relatedPort=parseInt(t[e+1],10);break;case"tcptype":n.tcpType=t[e+1];break;case"ufrag":n.ufrag=t[e+1],n.usernameFragment=t[e+1];break;default:void 0===n[t[e]]&&(n[t[e]]=t[e+1])}return n},Z.writeCandidate=function(e){let t=[];t.push(e.foundation);let n=e.component;"rtp"===n?t.push(1):"rtcp"===n?t.push(2):t.push(n),t.push(e.protocol.toUpperCase()),t.push(e.priority),t.push(e.address||e.ip),t.push(e.port);let r=e.type;return t.push("typ"),t.push(r),"host"!==r&&e.relatedAddress&&e.relatedPort&&(t.push("raddr"),t.push(e.relatedAddress),t.push("rport"),t.push(e.relatedPort)),e.tcpType&&"tcp"===e.protocol.toLowerCase()&&(t.push("tcptype"),t.push(e.tcpType)),(e.usernameFragment||e.ufrag)&&(t.push("ufrag"),t.push(e.usernameFragment||e.ufrag)),"candidate:"+t.join(" ")},Z.parseIceOptions=function(e){return e.substring(14).split(" ")},Z.parseRtpMap=function(e){let t=e.substring(9).split(" "),n={payloadType:parseInt(t.shift(),10)};return n.name=(t=t[0].split("/"))[0],n.clockRate=parseInt(t[1],10),n.channels=3===t.length?parseInt(t[2],10):1,n.numChannels=n.channels,n},Z.writeRtpMap=function(e){let t=e.payloadType;void 0!==e.preferredPayloadType&&(t=e.preferredPayloadType);let n=e.channels||e.numChannels||1;return"a=rtpmap:"+t+" "+e.name+"/"+e.clockRate+(1!==n?"/"+n:"")+"\r\n"},Z.parseExtmap=function(e){let t=e.substring(9).split(" ");return{id:parseInt(t[0],10),direction:t[0].indexOf("/")>0?t[0].split("/")[1]:"sendrecv",uri:t[1],attributes:t.slice(2).join(" ")}},Z.writeExtmap=function(e){return"a=extmap:"+(e.id||e.preferredId)+(e.direction&&"sendrecv"!==e.direction?"/"+e.direction:"")+" "+e.uri+(e.attributes?" "+e.attributes:"")+"\r\n"},Z.parseFmtp=function(e){let t,n={},r=e.substring(e.indexOf(" ")+1).split(";");for(let e=0;e<r.length;e++)n[(t=r[e].trim().split("="))[0].trim()]=t[1];return n},Z.writeFmtp=function(e){let t="",n=e.payloadType;if(void 0!==e.preferredPayloadType&&(n=e.preferredPayloadType),e.parameters&&Object.keys(e.parameters).length){let r=[];Object.keys(e.parameters).forEach(t=>{void 0!==e.parameters[t]?r.push(t+"="+e.parameters[t]):r.push(t)}),t+="a=fmtp:"+n+" "+r.join(";")+"\r\n"}return t},Z.parseRtcpFb=function(e){let t=e.substring(e.indexOf(" ")+1).split(" ");return{type:t.shift(),parameter:t.join(" ")}},Z.writeRtcpFb=function(e){let t="",n=e.payloadType;return void 0!==e.preferredPayloadType&&(n=e.preferredPayloadType),e.rtcpFeedback&&e.rtcpFeedback.length&&e.rtcpFeedback.forEach(e=>{t+="a=rtcp-fb:"+n+" "+e.type+(e.parameter&&e.parameter.length?" "+e.parameter:"")+"\r\n"}),t},Z.parseSsrcMedia=function(e){let t=e.indexOf(" "),n={ssrc:parseInt(e.substring(7,t),10)},r=e.indexOf(":",t);return r>-1?(n.attribute=e.substring(t+1,r),n.value=e.substring(r+1)):n.attribute=e.substring(t+1),n},Z.parseSsrcGroup=function(e){let t=e.substring(13).split(" ");return{semantics:t.shift(),ssrcs:t.map(e=>parseInt(e,10))}},Z.getMid=function(e){let t=Z.matchPrefix(e,"a=mid:")[0];if(t)return t.substring(6)},Z.parseFingerprint=function(e){let t=e.substring(14).split(" ");return{algorithm:t[0].toLowerCase(),value:t[1].toUpperCase()}},Z.getDtlsParameters=function(e,t){return{role:"auto",fingerprints:Z.matchPrefix(e+t,"a=fingerprint:").map(Z.parseFingerprint)}},Z.writeDtlsParameters=function(e,t){let n="a=setup:"+t+"\r\n";return e.fingerprints.forEach(e=>{n+="a=fingerprint:"+e.algorithm+" "+e.value+"\r\n"}),n},Z.parseCryptoLine=function(e){let t=e.substring(9).split(" ");return{tag:parseInt(t[0],10),cryptoSuite:t[1],keyParams:t[2],sessionParams:t.slice(3)}},Z.writeCryptoLine=function(e){return"a=crypto:"+e.tag+" "+e.cryptoSuite+" "+("object"==typeof e.keyParams?Z.writeCryptoKeyParams(e.keyParams):e.keyParams)+(e.sessionParams?" "+e.sessionParams.join(" "):"")+"\r\n"},Z.parseCryptoKeyParams=function(e){if(0!==e.indexOf("inline:"))return null;let t=e.substring(7).split("|");return{keyMethod:"inline",keySalt:t[0],lifeTime:t[1],mkiValue:t[2]?t[2].split(":")[0]:void 0,mkiLength:t[2]?t[2].split(":")[1]:void 0}},Z.writeCryptoKeyParams=function(e){return e.keyMethod+":"+e.keySalt+(e.lifeTime?"|"+e.lifeTime:"")+(e.mkiValue&&e.mkiLength?"|"+e.mkiValue+":"+e.mkiLength:"")},Z.getCryptoParameters=function(e,t){return Z.matchPrefix(e+t,"a=crypto:").map(Z.parseCryptoLine)},Z.getIceParameters=function(e,t){let n=Z.matchPrefix(e+t,"a=ice-ufrag:")[0],r=Z.matchPrefix(e+t,"a=ice-pwd:")[0];return n&&r?{usernameFragment:n.substring(12),password:r.substring(10)}:null},Z.writeIceParameters=function(e){let t="a=ice-ufrag:"+e.usernameFragment+"\r\na=ice-pwd:"+e.password+"\r\n";return e.iceLite&&(t+="a=ice-lite\r\n"),t},Z.parseRtpParameters=function(e){let t={codecs:[],headerExtensions:[],fecMechanisms:[],rtcp:[]},n=Z.splitLines(e)[0].split(" ");t.profile=n[2];for(let r=3;r<n.length;r++){let i=n[r],s=Z.matchPrefix(e,"a=rtpmap:"+i+" ")[0];if(s){let n=Z.parseRtpMap(s),r=Z.matchPrefix(e,"a=fmtp:"+i+" ");switch(n.parameters=r.length?Z.parseFmtp(r[0]):{},n.rtcpFeedback=Z.matchPrefix(e,"a=rtcp-fb:"+i+" ").map(Z.parseRtcpFb),t.codecs.push(n),n.name.toUpperCase()){case"RED":case"ULPFEC":t.fecMechanisms.push(n.name.toUpperCase())}}}Z.matchPrefix(e,"a=extmap:").forEach(e=>{t.headerExtensions.push(Z.parseExtmap(e))});let r=Z.matchPrefix(e,"a=rtcp-fb:* ").map(Z.parseRtcpFb);return t.codecs.forEach(e=>{r.forEach(t=>{e.rtcpFeedback.find(e=>e.type===t.type&&e.parameter===t.parameter)||e.rtcpFeedback.push(t)})}),t},Z.writeRtpDescription=function(e,t){let n="";n+="m="+e+" ",n+=t.codecs.length>0?"9":"0",n+=" "+(t.profile||"UDP/TLS/RTP/SAVPF")+" ",n+=t.codecs.map(e=>void 0!==e.preferredPayloadType?e.preferredPayloadType:e.payloadType).join(" ")+"\r\n",n+="c=IN IP4 0.0.0.0\r\n",n+="a=rtcp:9 IN IP4 0.0.0.0\r\n",t.codecs.forEach(e=>{n+=Z.writeRtpMap(e),n+=Z.writeFmtp(e),n+=Z.writeRtcpFb(e)});let r=0;return t.codecs.forEach(e=>{e.maxptime>r&&(r=e.maxptime)}),r>0&&(n+="a=maxptime:"+r+"\r\n"),t.headerExtensions&&t.headerExtensions.forEach(e=>{n+=Z.writeExtmap(e)}),n},Z.parseRtpEncodingParameters=function(e){let t,n=[],r=Z.parseRtpParameters(e),i=-1!==r.fecMechanisms.indexOf("RED"),s=-1!==r.fecMechanisms.indexOf("ULPFEC"),o=Z.matchPrefix(e,"a=ssrc:").map(e=>Z.parseSsrcMedia(e)).filter(e=>"cname"===e.attribute),a=o.length>0&&o[0].ssrc,c=Z.matchPrefix(e,"a=ssrc-group:FID").map(e=>e.substring(17).split(" ").map(e=>parseInt(e,10)));c.length>0&&c[0].length>1&&c[0][0]===a&&(t=c[0][1]),r.codecs.forEach(e=>{if("RTX"===e.name.toUpperCase()&&e.parameters.apt){let r={ssrc:a,codecPayloadType:parseInt(e.parameters.apt,10)};a&&t&&(r.rtx={ssrc:t}),n.push(r),i&&((r=JSON.parse(JSON.stringify(r))).fec={ssrc:a,mechanism:s?"red+ulpfec":"red"},n.push(r))}}),0===n.length&&a&&n.push({ssrc:a});let p=Z.matchPrefix(e,"b=");return p.length&&(p=0===p[0].indexOf("b=TIAS:")?parseInt(p[0].substring(7),10):0===p[0].indexOf("b=AS:")?950*parseInt(p[0].substring(5),10)-16e3:void 0,n.forEach(e=>{e.maxBitrate=p})),n},Z.parseRtcpParameters=function(e){let t={},n=Z.matchPrefix(e,"a=ssrc:").map(e=>Z.parseSsrcMedia(e)).filter(e=>"cname"===e.attribute)[0];n&&(t.cname=n.value,t.ssrc=n.ssrc);let r=Z.matchPrefix(e,"a=rtcp-rsize");return t.reducedSize=r.length>0,t.compound=0===r.length,t.mux=Z.matchPrefix(e,"a=rtcp-mux").length>0,t},Z.writeRtcpParameters=function(e){let t="";return e.reducedSize&&(t+="a=rtcp-rsize\r\n"),e.mux&&(t+="a=rtcp-mux\r\n"),void 0!==e.ssrc&&e.cname&&(t+="a=ssrc:"+e.ssrc+" cname:"+e.cname+"\r\n"),t},Z.parseMsid=function(e){let t,n=Z.matchPrefix(e,"a=msid:");if(1===n.length)return{stream:(t=n[0].substring(7).split(" "))[0],track:t[1]};let r=Z.matchPrefix(e,"a=ssrc:").map(e=>Z.parseSsrcMedia(e)).filter(e=>"msid"===e.attribute);if(r.length>0)return{stream:(t=r[0].value.split(" "))[0],track:t[1]}},Z.parseSctpDescription=function(e){let t,n=Z.parseMLine(e),r=Z.matchPrefix(e,"a=max-message-size:");r.length>0&&(t=parseInt(r[0].substring(19),10)),isNaN(t)&&(t=65536);let i=Z.matchPrefix(e,"a=sctp-port:");if(i.length>0)return{port:parseInt(i[0].substring(12),10),protocol:n.fmt,maxMessageSize:t};let s=Z.matchPrefix(e,"a=sctpmap:");if(s.length>0){let e=s[0].substring(10).split(" ");return{port:parseInt(e[0],10),protocol:e[1],maxMessageSize:t}}},Z.writeSctpDescription=function(e,t){let n=[];return n="DTLS/SCTP"!==e.protocol?["m="+e.kind+" 9 "+e.protocol+" "+t.protocol+"\r\n","c=IN IP4 0.0.0.0\r\n","a=sctp-port:"+t.port+"\r\n"]:["m="+e.kind+" 9 "+e.protocol+" "+t.port+"\r\n","c=IN IP4 0.0.0.0\r\n","a=sctpmap:"+t.port+" "+t.protocol+" 65535\r\n"],void 0!==t.maxMessageSize&&n.push("a=max-message-size:"+t.maxMessageSize+"\r\n"),n.join("")},Z.generateSessionId=function(){return Math.random().toString().substr(2,22)},Z.writeSessionBoilerplate=function(e,t,n){return"v=0\r\no="+(n||"thisisadapterortc")+" "+(e||Z.generateSessionId())+" "+(void 0!==t?t:2)+" IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n"},Z.getDirection=function(e,t){let n=Z.splitLines(e);for(let e=0;e<n.length;e++)switch(n[e]){case"a=sendrecv":case"a=sendonly":case"a=recvonly":case"a=inactive":return n[e].substring(2)}return t?Z.getDirection(t):"sendrecv"},Z.getKind=function(e){return Z.splitLines(e)[0].split(" ")[0].substring(2)},Z.isRejected=function(e){return"0"===e.split(" ",2)[1]},Z.parseMLine=function(e){let t=Z.splitLines(e)[0].substring(2).split(" ");return{kind:t[0],port:parseInt(t[1],10),protocol:t[2],fmt:t.slice(3).join(" ")}},Z.parseOLine=function(e){let t=Z.matchPrefix(e,"o=")[0].substring(2).split(" ");return{username:t[0],sessionId:t[1],sessionVersion:parseInt(t[2],10),netType:t[3],addressType:t[4],address:t[5]}},Z.isValidSDP=function(e){if("string"!=typeof e||0===e.length)return!1;let t=Z.splitLines(e);for(let e=0;e<t.length;e++)if(t[e].length<2||"="!==t[e].charAt(1))return!1;return!0},q=Z;let ec=function({window:e}={},t={shimChrome:!0,shimFirefox:!0,shimSafari:!0}){let n=function(e){let t={browser:null,version:null};if(void 0===e||!e.navigator||!e.navigator.userAgent)return t.browser="Not a browser.",t;let{navigator:n}=e;if(n.userAgentData&&n.userAgentData.brands){let e=n.userAgentData.brands.find(e=>"Chromium"===e.brand);if(e)return{browser:"chrome",version:parseInt(e.version,10)}}return n.mozGetUserMedia?(t.browser="firefox",t.version=d(n.userAgent,/Firefox\/(\d+)\./,1)):n.webkitGetUserMedia||!1===e.isSecureContext&&e.webkitRTCPeerConnection?(t.browser="chrome",t.version=d(n.userAgent,/Chrom(e|ium)\/(\d+)\./,2)):e.RTCPeerConnection&&n.userAgent.match(/AppleWebKit\/(\d+)\./)?(t.browser="safari",t.version=d(n.userAgent,/AppleWebKit\/(\d+)\./,1),t.supportsUnifiedPlan=e.RTCRtpTransceiver&&"currentDirection"in e.RTCRtpTransceiver.prototype):t.browser="Not a supported browser.",t}(e),r={browserDetails:n,commonShim:Q,extractVersion:d,disableLog:h,disableWarnings:u,sdp:q};switch(n.browser){case"chrome":if(!y||!y.shimPeerConnection||!t.shimChrome){f("Chrome shim is not included in this adapter release.");break}if(null===n.version){f("Chrome shim can not determine version, not shimming.");break}f("adapter.js shimming chrome."),r.browserShim=y,eo(e,n),ea(e,n),y.shimGetUserMedia(e,n),y.shimMediaStream(e,n),y.shimPeerConnection(e,n),y.shimOnTrack(e,n),y.shimAddTrackRemoveTrack(e,n),y.shimGetSendersWithDtmf(e,n),y.shimSenderReceiverGetStats(e,n),y.fixNegotiationNeeded(e,n),ee(e,n),et(e,n),ei(e,n),en(e,n),er(e,n),es(e,n);break;case"firefox":if(!E||!E.shimPeerConnection||!t.shimFirefox){f("Firefox shim is not included in this adapter release.");break}f("adapter.js shimming firefox."),r.browserShim=E,eo(e,n),ea(e,n),E.shimGetUserMedia(e,n),E.shimPeerConnection(e,n),E.shimOnTrack(e,n),E.shimRemoveStream(e,n),E.shimSenderGetStats(e,n),E.shimReceiverGetStats(e,n),E.shimRTCDataChannel(e,n),E.shimAddTransceiver(e,n),E.shimGetParameters(e,n),E.shimCreateOffer(e,n),E.shimCreateAnswer(e,n),ee(e,n),ei(e,n),en(e,n),er(e,n);break;case"safari":if(!z||!t.shimSafari){f("Safari shim is not included in this adapter release.");break}f("adapter.js shimming safari."),r.browserShim=z,eo(e,n),ea(e,n),z.shimRTCIceServerUrls(e,n),z.shimCreateOfferLegacy(e,n),z.shimCallbacksAPI(e,n),z.shimLocalStreamsAPI(e,n),z.shimRemoteStreamsAPI(e,n),z.shimTrackEventTransceiver(e,n),z.shimGetUserMedia(e,n),z.shimAudioContext(e,n),ee(e,n),et(e,n),en(e,n),er(e,n),es(e,n);break;default:f("Unsupported browser!")}return r}({window:"undefined"==typeof window?void 0:window}),ep=ec.default||ec,ed=new class{isWebRTCSupported(){return"undefined"!=typeof RTCPeerConnection}isBrowserSupported(){let e=this.getBrowser(),t=this.getVersion();return!!this.supportedBrowsers.includes(e)&&("chrome"===e?t>=this.minChromeVersion:"firefox"===e?t>=this.minFirefoxVersion:"safari"===e&&!this.isIOS&&t>=this.minSafariVersion)}getBrowser(){return ep.browserDetails.browser}getVersion(){return ep.browserDetails.version||0}isUnifiedPlanSupported(){let e,t=this.getBrowser(),n=ep.browserDetails.version||0;if("chrome"===t&&n<this.minChromeVersion)return!1;if("firefox"===t&&n>=this.minFirefoxVersion)return!0;if(!window.RTCRtpTransceiver||!("currentDirection"in RTCRtpTransceiver.prototype))return!1;let r=!1;try{(e=new RTCPeerConnection).addTransceiver("audio"),r=!0}catch(e){}finally{e&&e.close()}return r}toString(){return`Supports:
+    browser:${this.getBrowser()}
+    version:${this.getVersion()}
+    isIOS:${this.isIOS}
+    isWebRTCSupported:${this.isWebRTCSupported()}
+    isBrowserSupported:${this.isBrowserSupported()}
+    isUnifiedPlanSupported:${this.isUnifiedPlanSupported()}`}constructor(){this.isIOS="undefined"!=typeof navigator&&["iPad","iPhone","iPod"].includes(navigator.platform),this.supportedBrowsers=["firefox","chrome","safari"],this.minFirefoxVersion=59,this.minChromeVersion=72,this.minSafariVersion=605}},el=e=>!e||/^[A-Za-z0-9]+(?:[ _-][A-Za-z0-9]+)*$/.test(e),eh=()=>Math.random().toString(36).slice(2),eu={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}],sdpSemantics:"unified-plan"},ef=new class extends n{noop(){}blobToArrayBuffer(e,t){let n=new FileReader;return n.onload=function(e){e.target&&t(e.target.result)},n.readAsArrayBuffer(e),n}binaryStringToArrayBuffer(e){let t=new Uint8Array(e.length);for(let n=0;n<e.length;n++)t[n]=255&e.charCodeAt(n);return t.buffer}isSecure(){return"https:"===location.protocol}constructor(...e){super(...e),this.CLOUD_HOST="0.peerjs.com",this.CLOUD_PORT=443,this.chunkedBrowsers={Chrome:1,chrome:1},this.defaultConfig=eu,this.browser=ed.getBrowser(),this.browserVersion=ed.getVersion(),this.pack=s,this.unpack=i,this.supports=function(){let e,t={browser:ed.isBrowserSupported(),webRTC:ed.isWebRTCSupported(),audioVideo:!1,data:!1,binaryBlob:!1,reliable:!1};if(!t.webRTC)return t;try{let n;e=new RTCPeerConnection(eu),t.audioVideo=!0;try{n=e.createDataChannel("_PEERJSTEST",{ordered:!0}),t.data=!0,t.reliable=!!n.ordered;try{n.binaryType="blob",t.binaryBlob=!ed.isIOS}catch(e){}}catch(e){}finally{n&&n.close()}}catch(e){}finally{e&&e.close()}return t}(),this.validateId=el,this.randomToken=eh}};"use strict";var em=new class{get logLevel(){return this._logLevel}set logLevel(e){this._logLevel=e}log(...e){this._logLevel>=3&&this._print(3,...e)}warn(...e){this._logLevel>=2&&this._print(2,...e)}error(...e){this._logLevel>=1&&this._print(1,...e)}setLogFunction(e){this._print=e}_print(e,...t){let n=["PeerJS: ",...t];for(let e in n)n[e]instanceof Error&&(n[e]="("+n[e].name+") "+n[e].message);e>=3?console.log(...n):e>=2?console.warn("WARNING",...n):e>=1&&console.error("ERROR",...n)}constructor(){this._logLevel=0}},e_={},eg=Object.prototype.hasOwnProperty,ey="~";function eC(){}function ev(e,t,n){this.fn=e,this.context=t,this.once=n||!1}function eb(e,t,n,r,i){if("function"!=typeof n)throw TypeError("The listener must be a function");var s=new ev(n,r||e,i),o=ey?ey+t:t;return e._events[o]?e._events[o].fn?e._events[o]=[e._events[o],s]:e._events[o].push(s):(e._events[o]=s,e._eventsCount++),e}function eT(e,t){0==--e._eventsCount?e._events=new eC:delete e._events[t]}function eS(){this._events=new eC,this._eventsCount=0}Object.create&&(eC.prototype=Object.create(null),new eC().__proto__||(ey=!1)),eS.prototype.eventNames=function(){var e,t,n=[];if(0===this._eventsCount)return n;for(t in e=this._events)eg.call(e,t)&&n.push(ey?t.slice(1):t);return Object.getOwnPropertySymbols?n.concat(Object.getOwnPropertySymbols(e)):n},eS.prototype.listeners=function(e){var t=ey?ey+e:e,n=this._events[t];if(!n)return[];if(n.fn)return[n.fn];for(var r=0,i=n.length,s=Array(i);r<i;r++)s[r]=n[r].fn;return s},eS.prototype.listenerCount=function(e){var t=ey?ey+e:e,n=this._events[t];return n?n.fn?1:n.length:0},eS.prototype.emit=function(e,t,n,r,i,s){var o=ey?ey+e:e;if(!this._events[o])return!1;var a,c,p=this._events[o],d=arguments.length;if(p.fn){switch(p.once&&this.removeListener(e,p.fn,void 0,!0),d){case 1:return p.fn.call(p.context),!0;case 2:return p.fn.call(p.context,t),!0;case 3:return p.fn.call(p.context,t,n),!0;case 4:return p.fn.call(p.context,t,n,r),!0;case 5:return p.fn.call(p.context,t,n,r,i),!0;case 6:return p.fn.call(p.context,t,n,r,i,s),!0}for(c=1,a=Array(d-1);c<d;c++)a[c-1]=arguments[c];p.fn.apply(p.context,a)}else{var l,h=p.length;for(c=0;c<h;c++)switch(p[c].once&&this.removeListener(e,p[c].fn,void 0,!0),d){case 1:p[c].fn.call(p[c].context);break;case 2:p[c].fn.call(p[c].context,t);break;case 3:p[c].fn.call(p[c].context,t,n);break;case 4:p[c].fn.call(p[c].context,t,n,r);break;default:if(!a)for(l=1,a=Array(d-1);l<d;l++)a[l-1]=arguments[l];p[c].fn.apply(p[c].context,a)}}return!0},eS.prototype.on=function(e,t,n){return eb(this,e,t,n,!1)},eS.prototype.once=function(e,t,n){return eb(this,e,t,n,!0)},eS.prototype.removeListener=function(e,t,n,r){var i=ey?ey+e:e;if(!this._events[i])return this;if(!t)return eT(this,i),this;var s=this._events[i];if(s.fn)s.fn!==t||r&&!s.once||n&&s.context!==n||eT(this,i);else{for(var o=0,a=[],c=s.length;o<c;o++)(s[o].fn!==t||r&&!s[o].once||n&&s[o].context!==n)&&a.push(s[o]);a.length?this._events[i]=1===a.length?a[0]:a:eT(this,i)}return this},eS.prototype.removeAllListeners=function(e){var t;return e?(t=ey?ey+e:e,this._events[t]&&eT(this,t)):(this._events=new eC,this._eventsCount=0),this},eS.prototype.off=eS.prototype.removeListener,eS.prototype.addListener=eS.prototype.on,eS.prefixed=ey,eS.EventEmitter=eS,e_=eS;var ek=function(e){return e.Data="data",e.Media="media",e}({}),eR=function(e){return e.BrowserIncompatible="browser-incompatible",e.Disconnected="disconnected",e.InvalidID="invalid-id",e.InvalidKey="invalid-key",e.Network="network",e.PeerUnavailable="peer-unavailable",e.SslUnavailable="ssl-unavailable",e.ServerError="server-error",e.SocketError="socket-error",e.SocketClosed="socket-closed",e.UnavailableID="unavailable-id",e.WebRTC="webrtc",e}({}),eP=function(e){return e.NegotiationFailed="negotiation-failed",e.ConnectionClosed="connection-closed",e}({}),ew=function(e){return e.NotOpenYet="not-open-yet",e.MessageToBig="message-too-big",e}({}),eE=function(e){return e.Binary="binary",e.BinaryUTF8="binary-utf8",e.JSON="json",e.None="raw",e}({}),ex=function(e){return e.Message="message",e.Disconnected="disconnected",e.Error="error",e.Close="close",e}({}),eD=function(e){return e.Heartbeat="HEARTBEAT",e.Candidate="CANDIDATE",e.Offer="OFFER",e.Answer="ANSWER",e.Open="OPEN",e.Error="ERROR",e.IdTaken="ID-TAKEN",e.InvalidKey="INVALID-KEY",e.Leave="LEAVE",e.Expire="EXPIRE",e}({});let eI="1.5.5";class eM extends e_.EventEmitter{start(e,t){this._id=e;let n=`${this._baseUrl}&id=${e}&token=${t}`;!this._socket&&this._disconnected&&(this._socket=new WebSocket(n+"&version="+eI),this._disconnected=!1,this._socket.onmessage=e=>{let t;try{t=JSON.parse(e.data),em.log("Server message received:",t)}catch(t){em.log("Invalid server message",e.data);return}this.emit(ex.Message,t)},this._socket.onclose=e=>{this._disconnected||(em.log("Socket closed.",e),this._cleanup(),this._disconnected=!0,this.emit(ex.Disconnected))},this._socket.onopen=()=>{this._disconnected||(this._sendQueuedMessages(),em.log("Socket open"),this._scheduleHeartbeat())})}_scheduleHeartbeat(){this._wsPingTimer=setTimeout(()=>{this._sendHeartbeat()},this.pingInterval)}_sendHeartbeat(){if(!this._wsOpen())return void em.log("Cannot send heartbeat, because socket closed");let e=JSON.stringify({type:eD.Heartbeat});this._socket.send(e),this._scheduleHeartbeat()}_wsOpen(){return!!this._socket&&1===this._socket.readyState}_sendQueuedMessages(){let e=[...this._messagesQueue];for(let t of(this._messagesQueue=[],e))this.send(t)}send(e){if(this._disconnected)return;if(!this._id)return void this._messagesQueue.push(e);if(!e.type)return void this.emit(ex.Error,"Invalid message");if(!this._wsOpen())return;let t=JSON.stringify(e);this._socket.send(t)}close(){this._disconnected||(this._cleanup(),this._disconnected=!0)}_cleanup(){this._socket&&(this._socket.onopen=this._socket.onmessage=this._socket.onclose=null,this._socket.close(),this._socket=void 0),clearTimeout(this._wsPingTimer)}constructor(e,t,n,r,i,s=5e3){super(),this.pingInterval=s,this._disconnected=!0,this._messagesQueue=[],this._baseUrl=(e?"wss://":"ws://")+t+":"+n+r+"peerjs?key="+i}}class eO{startConnection(e){let t=this._startPeerConnection();if(this.connection.peerConnection=t,this.connection.type===ek.Media&&e._stream&&this._addTracksToConnection(e._stream,t),e.originator){let n=this.connection,r={ordered:!!e.reliable},i=t.createDataChannel(n.label,r);n._initializeDataChannel(i),this._makeOffer()}else this.handleSDP("OFFER",e.sdp)}_startPeerConnection(){em.log("Creating RTCPeerConnection.");let e=new RTCPeerConnection(this.connection.provider.options.config);return this._setupListeners(e),e}_setupListeners(e){let t=this.connection.peer,n=this.connection.connectionId,r=this.connection.type,i=this.connection.provider;em.log("Listening for ICE candidates."),e.onicecandidate=e=>{e.candidate&&e.candidate.candidate&&(em.log(`Received ICE candidates for ${t}:`,e.candidate),i.socket.send({type:eD.Candidate,payload:{candidate:e.candidate,type:r,connectionId:n},dst:t}))},e.oniceconnectionstatechange=()=>{switch(e.iceConnectionState){case"failed":em.log("iceConnectionState is failed, closing connections to "+t),this.connection.emitError(eP.NegotiationFailed,"Negotiation of connection to "+t+" failed."),this.connection.close();break;case"closed":em.log("iceConnectionState is closed, closing connections to "+t),this.connection.emitError(eP.ConnectionClosed,"Connection to "+t+" closed."),this.connection.close();break;case"disconnected":em.log("iceConnectionState changed to disconnected on the connection with "+t);break;case"completed":e.onicecandidate=()=>{}}this.connection.emit("iceStateChanged",e.iceConnectionState)},em.log("Listening for data channel"),e.ondatachannel=e=>{em.log("Received data channel");let r=e.channel;i.getConnection(t,n)._initializeDataChannel(r)},em.log("Listening for remote stream"),e.ontrack=e=>{em.log("Received remote stream");let r=e.streams[0],s=i.getConnection(t,n);s.type===ek.Media&&this._addStreamToMediaConnection(r,s)}}cleanup(){em.log("Cleaning up PeerConnection to "+this.connection.peer);let e=this.connection.peerConnection;if(!e)return;this.connection.peerConnection=null,e.onicecandidate=e.oniceconnectionstatechange=e.ondatachannel=e.ontrack=()=>{};let t="closed"!==e.signalingState,n=!1,r=this.connection.dataChannel;r&&(n=!!r.readyState&&"closed"!==r.readyState),(t||n)&&e.close()}async _makeOffer(){let e=this.connection.peerConnection,t=this.connection.provider;try{let n=await e.createOffer(this.connection.options.constraints);em.log("Created offer."),this.connection.options.sdpTransform&&"function"==typeof this.connection.options.sdpTransform&&(n.sdp=this.connection.options.sdpTransform(n.sdp)||n.sdp);try{await e.setLocalDescription(n),em.log("Set localDescription:",n,`for:${this.connection.peer}`);let r={sdp:n,type:this.connection.type,connectionId:this.connection.connectionId,metadata:this.connection.metadata};if(this.connection.type===ek.Data){let e=this.connection;r={...r,label:e.label,reliable:e.reliable,serialization:e.serialization}}t.socket.send({type:eD.Offer,payload:r,dst:this.connection.peer})}catch(e){"OperationError: Failed to set local offer sdp: Called in wrong state: kHaveRemoteOffer"!=e&&(t.emitError(eR.WebRTC,e),em.log("Failed to setLocalDescription, ",e))}}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to createOffer, ",e)}}async _makeAnswer(){let e=this.connection.peerConnection,t=this.connection.provider;try{let n=await e.createAnswer();em.log("Created answer."),this.connection.options.sdpTransform&&"function"==typeof this.connection.options.sdpTransform&&(n.sdp=this.connection.options.sdpTransform(n.sdp)||n.sdp);try{await e.setLocalDescription(n),em.log("Set localDescription:",n,`for:${this.connection.peer}`),t.socket.send({type:eD.Answer,payload:{sdp:n,type:this.connection.type,connectionId:this.connection.connectionId},dst:this.connection.peer})}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to setLocalDescription, ",e)}}catch(e){t.emitError(eR.WebRTC,e),em.log("Failed to create answer, ",e)}}async handleSDP(e,t){t=new RTCSessionDescription(t);let n=this.connection.peerConnection,r=this.connection.provider;em.log("Setting remote description",t);try{await n.setRemoteDescription(t),em.log(`Set remoteDescription:${e} for:${this.connection.peer}`),"OFFER"===e&&await this._makeAnswer()}catch(e){r.emitError(eR.WebRTC,e),em.log("Failed to setRemoteDescription, ",e)}}async handleCandidate(e){em.log("handleCandidate:",e);try{await this.connection.peerConnection.addIceCandidate(e),em.log(`Added ICE candidate for:${this.connection.peer}`)}catch(e){this.connection.provider.emitError(eR.WebRTC,e),em.log("Failed to handleCandidate, ",e)}}_addTracksToConnection(e,t){if(em.log(`add tracks from stream ${e.id} to peer connection`),!t.addTrack)return em.error("Your browser does't support RTCPeerConnection#addTrack. Ignored.");e.getTracks().forEach(n=>{t.addTrack(n,e)})}_addStreamToMediaConnection(e,t){em.log(`add stream ${e.id} to media connection ${t.connectionId}`),t.addStream(e)}constructor(e){this.connection=e}}class eL extends e_.EventEmitter{emitError(e,t){em.error("Error:",t),this.emit("error",new eA(`${e}`,t))}}class eA extends Error{constructor(e,t){"string"==typeof t?super(t):(super(),Object.assign(this,t)),this.type=e}}class ej extends eL{get open(){return this._open}constructor(e,t,n){super(),this.peer=e,this.provider=t,this.options=n,this._open=!1,this.metadata=n.metadata}}class eB extends ej{get type(){return ek.Media}get localStream(){return this._localStream}get remoteStream(){return this._remoteStream}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{em.log(`DC#${this.connectionId} dc connection success`),this.emit("willCloseOnRemote")},this.dataChannel.onclose=()=>{em.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}addStream(e){em.log("Receiving stream",e),this._remoteStream=e,super.emit("stream",e)}handleMessage(e){let t=e.type,n=e.payload;switch(e.type){case eD.Answer:this._negotiator.handleSDP(t,n.sdp),this._open=!0;break;case eD.Candidate:this._negotiator.handleCandidate(n.candidate);break;default:em.warn(`Unrecognized message type:${t} from peer:${this.peer}`)}}answer(e,t={}){if(this._localStream)return void em.warn("Local stream already exists on this MediaConnection. Are you answering a call twice?");for(let n of(this._localStream=e,t&&t.sdpTransform&&(this.options.sdpTransform=t.sdpTransform),this._negotiator.startConnection({...this.options._payload,_stream:e}),this.provider._getMessages(this.connectionId)))this.handleMessage(n);this._open=!0}close(){this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this._localStream=null,this._remoteStream=null,this.provider&&(this.provider._removeConnection(this),this.provider=null),this.options&&this.options._stream&&(this.options._stream=null),this.open&&(this._open=!1,super.emit("close"))}constructor(e,t,n){super(e,t,n),this._localStream=this.options._stream,this.connectionId=this.options.connectionId||eB.ID_PREFIX+ef.randomToken(),this._negotiator=new eO(this),this._localStream&&this._negotiator.startConnection({_stream:this._localStream,originator:!0})}}eB.ID_PREFIX="mc_";class eU{_buildRequest(e){let t=this._options.secure?"https":"http",{host:n,port:r,path:i,key:s}=this._options,o=new URL(`${t}://${n}:${r}${i}${s}/${e}`);return o.searchParams.set("ts",`${Date.now()}${Math.random()}`),o.searchParams.set("version",eI),fetch(o.href,{referrerPolicy:this._options.referrerPolicy})}async retrieveId(){try{let e=await this._buildRequest("id");if(200!==e.status)throw Error(`Error. Status:${e.status}`);return e.text()}catch(t){em.error("Error retrieving ID",t);let e="";throw"/"===this._options.path&&this._options.host!==ef.CLOUD_HOST&&(e=" If you passed in a `path` to your self-hosted PeerServer, you'll also need to pass in that same path when creating a new Peer."),Error("Could not get an ID from the server."+e)}}async listAllPeers(){try{let e=await this._buildRequest("peers");if(200!==e.status){if(401===e.status){let e="";throw e=this._options.host===ef.CLOUD_HOST?"It looks like you're using the cloud server. You can email team@peerjs.com to enable peer listing for your API key.":"You need to enable `allow_discovery` on your self-hosted PeerServer to use this feature.",Error("It doesn't look like you have permission to list peers IDs. "+e)}throw Error(`Error. Status:${e.status}`)}return e.json()}catch(e){throw em.error("Error retrieving list peers",e),Error("Could not get list peers from the server."+e)}}constructor(e){this._options=e}}class eF extends ej{get type(){return ek.Data}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{em.log(`DC#${this.connectionId} dc connection success`),this._open=!0,this.emit("open")},this.dataChannel.onmessage=e=>{em.log(`DC#${this.connectionId} dc onmessage:`,e.data)},this.dataChannel.onclose=()=>{em.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}close(e){if(e?.flush)return void this.send({__peerData:{type:"close"}});this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this.provider&&(this.provider._removeConnection(this),this.provider=null),this.dataChannel&&(this.dataChannel.onopen=null,this.dataChannel.onmessage=null,this.dataChannel.onclose=null,this.dataChannel=null),this.open&&(this._open=!1,super.emit("close"))}send(e,t=!1){return this.open?this._send(e,t):void this.emitError(ew.NotOpenYet,"Connection is not open. You should listen for the `open` event before sending messages.")}async handleMessage(e){let t=e.payload;switch(e.type){case eD.Answer:await this._negotiator.handleSDP(e.type,t.sdp);break;case eD.Candidate:await this._negotiator.handleCandidate(t.candidate);break;default:em.warn("Unrecognized message type:",e.type,"from peer:",this.peer)}}constructor(e,t,n){super(e,t,n),this.connectionId=this.options.connectionId||eF.ID_PREFIX+eh(),this.label=this.options.label||this.connectionId,this.reliable=!!this.options.reliable,this._negotiator=new eO(this),this._negotiator.startConnection(this.options._payload||{originator:!0,reliable:this.reliable})}}eF.ID_PREFIX="dc_",eF.MAX_BUFFERED_AMOUNT=8388608;class eN extends eF{get bufferSize(){return this._bufferSize}_initializeDataChannel(e){super._initializeDataChannel(e),this.dataChannel.binaryType="arraybuffer",this.dataChannel.addEventListener("message",e=>this._handleDataMessage(e))}_bufferedSend(e){(this._buffering||!this._trySend(e))&&(this._buffer.push(e),this._bufferSize=this._buffer.length)}_trySend(e){if(!this.open)return!1;if(this.dataChannel.bufferedAmount>eF.MAX_BUFFERED_AMOUNT)return this._buffering=!0,setTimeout(()=>{this._buffering=!1,this._tryBuffer()},50),!1;try{this.dataChannel.send(e)}catch(e){return em.error(`DC#:${this.connectionId} Error when sending:`,e),this._buffering=!0,this.close(),!1}return!0}_tryBuffer(){if(!this.open||0===this._buffer.length)return;let e=this._buffer[0];this._trySend(e)&&(this._buffer.shift(),this._bufferSize=this._buffer.length,this._tryBuffer())}close(e){if(e?.flush)return void this.send({__peerData:{type:"close"}});this._buffer=[],this._bufferSize=0,super.close()}constructor(...e){super(...e),this._buffer=[],this._bufferSize=0,this._buffering=!1}}class ez extends eN{close(e){super.close(e),this._chunkedData={}}_handleDataMessage({data:e}){let t=i(e),n=t.__peerData;if(n)return"close"===n.type?void this.close():void this._handleChunk(t);this.emit("data",t)}_handleChunk(e){let t=e.__peerData,n=this._chunkedData[t]||{data:[],count:0,total:e.total};if(n.data[e.n]=new Uint8Array(e.data),n.count++,this._chunkedData[t]=n,n.total===n.count){delete this._chunkedData[t];let e=function(e){let t=0;for(let n of e)t+=n.byteLength;let n=new Uint8Array(t),r=0;for(let t of e)n.set(t,r),r+=t.byteLength;return n}(n.data);this._handleDataMessage({data:e})}}_send(e,t){let n=s(e);return n instanceof Promise?this._send_blob(n):!t&&n.byteLength>this.chunker.chunkedMTU?void this._sendChunks(n):void this._bufferedSend(n)}async _send_blob(e){let t=await e;if(t.byteLength>this.chunker.chunkedMTU)return void this._sendChunks(t);this._bufferedSend(t)}_sendChunks(e){let t=this.chunker.chunk(e);for(let e of(em.log(`DC#${this.connectionId} Try to send ${t.length} chunks...`),t))this.send(e,!0)}constructor(e,t,r){super(e,t,r),this.chunker=new n,this.serialization=eE.Binary,this._chunkedData={}}}class e$ extends eN{_handleDataMessage({data:e}){super.emit("data",e)}_send(e,t){this._bufferedSend(e)}constructor(...e){super(...e),this.serialization=eE.None}}class eV extends eN{_handleDataMessage({data:e}){let t=this.parse(this.decoder.decode(e)),n=t.__peerData;if(n&&"close"===n.type)return void this.close();this.emit("data",t)}_send(e,t){let n=this.encoder.encode(this.stringify(e));if(n.byteLength>=ef.chunkedMTU)return void this.emitError(ew.MessageToBig,"Message too big for JSON channel");this._bufferedSend(n)}constructor(...e){super(...e),this.serialization=eE.JSON,this.encoder=new TextEncoder,this.decoder=new TextDecoder,this.stringify=JSON.stringify,this.parse=JSON.parse}}class eG extends eL{get id(){return this._id}get options(){return this._options}get open(){return this._open}get socket(){return this._socket}get connections(){let e=Object.create(null);for(let[t,n]of this._connections)e[t]=n;return e}get destroyed(){return this._destroyed}get disconnected(){return this._disconnected}_createServerConnection(){let e=new eM(this._options.secure,this._options.host,this._options.port,this._options.path,this._options.key,this._options.pingInterval);return e.on(ex.Message,e=>{this._handleMessage(e)}),e.on(ex.Error,e=>{this._abort(eR.SocketError,e)}),e.on(ex.Disconnected,()=>{this.disconnected||(this.emitError(eR.Network,"Lost connection to server."),this.disconnect())}),e.on(ex.Close,()=>{this.disconnected||this._abort(eR.SocketClosed,"Underlying socket is already closed.")}),e}_initialize(e){this._id=e,this.socket.start(e,this._options.token)}_handleMessage(e){let t=e.type,n=e.payload,r=e.src;switch(t){case eD.Open:this._lastServerId=this.id,this._open=!0,this.emit("open",this.id);break;case eD.Error:this._abort(eR.ServerError,n.msg);break;case eD.IdTaken:this._abort(eR.UnavailableID,`ID "${this.id}" is taken`);break;case eD.InvalidKey:this._abort(eR.InvalidKey,`API KEY "${this._options.key}" is invalid`);break;case eD.Leave:em.log(`Received leave message from ${r}`),this._cleanupPeer(r),this._connections.delete(r);break;case eD.Expire:this.emitError(eR.PeerUnavailable,`Could not connect to peer ${r}`);break;case eD.Offer:{let e=n.connectionId,t=this.getConnection(r,e);if(t&&(t.close(),em.warn(`Offer received for existing Connection ID:${e}`)),n.type===ek.Media){let i=new eB(r,this,{connectionId:e,_payload:n,metadata:n.metadata});t=i,this._addConnection(r,t),this.emit("call",i)}else{if(n.type!==ek.Data)return void em.warn(`Received malformed connection type:${n.type}`);let i=new this._serializers[n.serialization](r,this,{connectionId:e,_payload:n,metadata:n.metadata,label:n.label,serialization:n.serialization,reliable:n.reliable});t=i,this._addConnection(r,t),this.emit("connection",i)}for(let n of this._getMessages(e))t.handleMessage(n);break}default:{if(!n)return void em.warn(`You received a malformed message from ${r} of type ${t}`);let i=n.connectionId,s=this.getConnection(r,i);s&&s.peerConnection?s.handleMessage(e):i?this._storeMessage(i,e):em.warn("You received an unrecognized message:",e)}}}_storeMessage(e,t){this._lostMessages.has(e)||this._lostMessages.set(e,[]),this._lostMessages.get(e).push(t)}_getMessages(e){let t=this._lostMessages.get(e);return t?(this._lostMessages.delete(e),t):[]}connect(e,t={}){if(t={serialization:"default",...t},this.disconnected){em.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect, or call reconnect on this peer if you believe its ID to still be available."),this.emitError(eR.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}let n=new this._serializers[t.serialization](e,this,t);return this._addConnection(e,n),n}call(e,t,n={}){if(this.disconnected){em.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect."),this.emitError(eR.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}if(!t)return void em.error("To call a peer, you must provide a stream from your browser's `getUserMedia`.");let r=new eB(e,this,{...n,_stream:t});return this._addConnection(e,r),r}_addConnection(e,t){em.log(`add connection ${t.type}:${t.connectionId} to peerId:${e}`),this._connections.has(e)||this._connections.set(e,[]),this._connections.get(e).push(t)}_removeConnection(e){let t=this._connections.get(e.peer);if(t){let n=t.indexOf(e);-1!==n&&t.splice(n,1)}this._lostMessages.delete(e.connectionId)}getConnection(e,t){let n=this._connections.get(e);if(!n)return null;for(let e of n)if(e.connectionId===t)return e;return null}_delayedAbort(e,t){setTimeout(()=>{this._abort(e,t)},0)}_abort(e,t){em.error("Aborting!"),this.emitError(e,t),this._lastServerId?this.disconnect():this.destroy()}destroy(){this.destroyed||(em.log(`Destroy peer with ID:${this.id}`),this.disconnect(),this._cleanup(),this._destroyed=!0,this.emit("close"))}_cleanup(){for(let e of this._connections.keys())this._cleanupPeer(e),this._connections.delete(e);this.socket.removeAllListeners()}_cleanupPeer(e){let t=this._connections.get(e);if(t)for(let e of t)e.close()}disconnect(){if(this.disconnected)return;let e=this.id;em.log(`Disconnect peer with ID:${e}`),this._disconnected=!0,this._open=!1,this.socket.close(),this._lastServerId=e,this._id=null,this.emit("disconnected",e)}reconnect(){if(this.disconnected&&!this.destroyed)em.log(`Attempting reconnection to server with ID ${this._lastServerId}`),this._disconnected=!1,this._initialize(this._lastServerId);else if(this.destroyed)throw Error("This peer cannot reconnect to the server. It has already been destroyed.");else if(this.disconnected||this.open)throw Error(`Peer ${this.id} cannot reconnect because it is not disconnected from the server!`);else em.error("In a hurry? We're still trying to make the initial connection!")}listAllPeers(e=e=>{}){this._api.listAllPeers().then(t=>e(t)).catch(e=>this._abort(eR.ServerError,e))}constructor(e,t){let n;if(super(),this._serializers={raw:e$,json:eV,binary:ez,"binary-utf8":ez,default:ez},this._id=null,this._lastServerId=null,this._destroyed=!1,this._disconnected=!1,this._open=!1,this._connections=new Map,this._lostMessages=new Map,e&&e.constructor==Object?t=e:e&&(n=e.toString()),t={debug:0,host:ef.CLOUD_HOST,port:ef.CLOUD_PORT,path:"/",key:eG.DEFAULT_KEY,token:ef.randomToken(),config:ef.defaultConfig,referrerPolicy:"strict-origin-when-cross-origin",serializers:{},...t},this._options=t,this._serializers={...this._serializers,...this.options.serializers},"/"===this._options.host&&(this._options.host=window.location.hostname),this._options.path&&("/"!==this._options.path[0]&&(this._options.path="/"+this._options.path),"/"!==this._options.path[this._options.path.length-1]&&(this._options.path+="/")),void 0===this._options.secure&&this._options.host!==ef.CLOUD_HOST?this._options.secure=ef.isSecure():this._options.host==ef.CLOUD_HOST&&(this._options.secure=!0),this._options.logFunction&&em.setLogFunction(this._options.logFunction),em.logLevel=this._options.debug||0,this._api=new eU(t),this._socket=this._createServerConnection(),!ef.supports.audioVideo&&!ef.supports.data)return void this._delayedAbort(eR.BrowserIncompatible,"The current browser does not support WebRTC");if(n&&!ef.validateId(n))return void this._delayedAbort(eR.InvalidID,`ID "${n}" is invalid`);n?this._initialize(n):this._api.retrieveId().then(e=>this._initialize(e)).catch(e=>this._abort(eR.ServerError,e))}}eG.DEFAULT_KEY="peerjs",window.peerjs={Peer:eG,util:ef},window.Peer=eG})();
+//# sourceMappingURL=peerjs.min.js.map
+</script>
+  <script>window.GEM_STATIC = true;
+(function () {
+var defs = {}, cache = {};
+function require(p) { var k = p.replace(/^.*\//, ""); if (!cache[k]) { var module = { exports: {} }; cache[k] = module; defs[k](module, module.exports, require); } return cache[k].exports; }
+defs["config"] = function (module, exports, require) {
+'use strict';
+// Game data. The rules spec leaves several numbers to the printed cards;
+// values marked HOUSE are choices made for this online version. Edit them
+// here to match a physical copy.
+
+const GEM_TYPES = ['blue', 'green', 'pink', 'purple', 'yellow'];
+const PER_TYPE = 6;
+
+const SETUP_BY_PLAYER_COUNT = {
+  3: { coins: 35, handGems: 5 },
+  4: { coins: 25, handGems: 4 },
+  5: { coins: 20, handGems: 3 },
+};
+
+// Value charts: index = number of that gem type in the value display (0..6),
+// value = coins per gem. Only A[4] = 16 is given by the source; the rest is HOUSE.
+const VALUE_CHARTS = {
+  A: { name: 'Steady',   values: [0, 4, 8, 12, 16, 20, 24] },
+  B: { name: 'Peak',     values: [0, 6, 12, 18, 12, 6, 0] },
+  C: { name: 'Scarcity', values: [20, 16, 12, 8, 4, 2, 0] },
+  D: { name: 'Boom',     values: [0, 2, 4, 8, 16, 24, 32] },
+  E: { name: 'Valley',   values: [16, 8, 4, 0, 4, 8, 16] },
+};
+
+// Auction deck: 17 treasure, 4 loan, 4 invest (counts from the source).
+// The split of treasure values and the loan/invest amounts are HOUSE.
+// 12x1 + 5x2 = 22 gems on treasure cards, always >= the gems left after dealing.
+const AUCTION_DECK = [
+  ...Array(12).fill({ kind: 'treasure', gems: 1 }),
+  ...Array(5).fill({ kind: 'treasure', gems: 2 }),
+  { kind: 'loan', amount: 10 }, { kind: 'loan', amount: 10 },
+  { kind: 'loan', amount: 20 }, { kind: 'loan', amount: 20 },
+  { kind: 'invest', amount: 5 }, { kind: 'invest', amount: 5 },
+  { kind: 'invest', amount: 10 }, { kind: 'invest', amount: 10 },
+];
+
+// Mission deck: 30 cards (HOUSE contents; rewards 5 or 10 as in the source).
+function buildMissionDeck() {
+  const m = [];
+  const req = (list) => { const r = {}; for (const g of list) r[g] = (r[g] || 0) + 1; return r; };
+  for (const g of GEM_TYPES) m.push({ required: req([g, g]), reward: 5 });
+  for (const g of GEM_TYPES) m.push({ required: req([g, g, g]), reward: 10 });
+  for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++)
+    m.push({ required: req([GEM_TYPES[i], GEM_TYPES[j]]), reward: 5 });
+  for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) for (let k = j + 1; k < 5; k++)
+    m.push({ required: req([GEM_TYPES[i], GEM_TYPES[j], GEM_TYPES[k]]), reward: 10 });
+  return m; // 5 + 5 + 10 + 10 = 30
+}
+
+module.exports = { GEM_TYPES, PER_TYPE, SETUP_BY_PLAYER_COUNT, VALUE_CHARTS, AUCTION_DECK, buildMissionDeck };
+
+};
+defs["engine"] = function (module, exports, require) {
+'use strict';
+// Pure rules engine. All state lives in a plain JSON object; every mutation
+// goes through applyAction(), which throws a RuleError on illegal moves.
+// Rule IDs from the spec are cited in comments.
+
+const C = require('./config');
+
+class RuleError extends Error {}
+
+function makeRng(seed) {
+  // mulberry32
+  let a = (seed >>> 0) || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle(arr, rng) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const emptyGemCounts = () => Object.fromEntries(C.GEM_TYPES.map((g) => [g, 0]));
+
+/**
+ * players: [{ id, name, isBot }] in seating (clockwise) order.
+ * opts: { chart: 'A'..'E', seed }
+ */
+function createGame(players, opts = {}) {
+  const n = players.length;
+  if (n < 3 || n > 5) throw new RuleError('This game needs 3 to 5 players.');
+  const chart = opts.chart || 'A'; // SETUP-3
+  if (!C.VALUE_CHARTS[chart]) throw new RuleError('Unknown value chart.');
+  const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
+  const rng = makeRng(seed);
+  const setup = C.SETUP_BY_PLAYER_COUNT[n];
+
+  // SETUP-1
+  let gemDeck = shuffle(C.GEM_TYPES.flatMap((g) => Array(C.PER_TYPE).fill(g)), rng);
+  const auctionDeck = shuffle(C.AUCTION_DECK.map((c, i) => ({ id: i, ...c })), rng);
+  const missionDeck = shuffle(C.buildMissionDeck().map((m, i) => ({ id: i, ...m })), rng);
+
+  // SETUP-2
+  const ps = players.map((p) => {
+    const hand = gemDeck.slice(0, setup.handGems);
+    gemDeck = gemDeck.slice(setup.handGems);
+    return {
+      id: p.id, name: p.name, isBot: !!p.isBot,
+      coins: setup.coins,
+      hand,
+      gems: emptyGemCounts(),
+      loans: [], invests: [], missions: [],
+    };
+  });
+
+  // SETUP-5
+  const gemOffer = [gemDeck[0] ?? null, gemDeck[1] ?? null];
+  gemDeck = gemDeck.slice(2);
+
+  const state = {
+    version: 0,
+    seed, rngState: 0,
+    phase: 'bidding',
+    chart,
+    players: ps,
+    gemDeck,
+    gemOffer, // [first, second]
+    auctionDeck, // SETUP-6
+    missions: missionDeck.slice(0, 4), // SETUP-4
+    valueDisplay: emptyGemCounts(),
+    round: 0,
+    lot: null,
+    bids: {},
+    prevWinner: null, // seat index
+    rps: null,
+    pendingReveal: null,
+    lastAuction: null,
+    log: [],
+    result: null,
+  };
+  startRound(state);
+  return state;
+}
+
+// ---------- helpers ----------
+
+const seatOf = (s, pid) => {
+  const i = s.players.findIndex((p) => p.id === pid);
+  if (i < 0) throw new RuleError('You are not seated in this game.');
+  return i;
+};
+const gemsLeft = (s) => s.gemDeck.length + s.gemOffer.filter(Boolean).length;
+const lockedCoins = (p) => p.invests.reduce((a, c) => a + c.locked, 0);
+const log = (s, text) => { s.log.push({ round: s.round, text }); if (s.log.length > 300) s.log.shift(); };
+const gemValue = (s, type) => {
+  const v = C.VALUE_CHARTS[s.chart].values;
+  return v[Math.min(s.valueDisplay[type], v.length - 1)];
+};
+
+function bidCap(s, p) {
+  // BID-3 / BID-7. p.coins is already unlocked coins (locked coins live on invest cards).
+  return p.coins + (s.lot && s.lot.kind === 'loan' ? s.lot.amount : 0);
+}
+
+function describeLot(lot) {
+  if (lot.kind === 'treasure') return `Treasure (${lot.effectiveGems} gem${lot.effectiveGems > 1 ? 's' : ''})`;
+  if (lot.kind === 'loan') return `Loan of ${lot.amount}`;
+  return `Investment of ${lot.amount}`;
+}
+
+// ---------- round flow ----------
+
+function startRound(s) {
+  if (s.auctionDeck.length === 0) {
+    // UNSPECIFIED in the source: auction deck exhausted with gems left. Cannot happen
+    // with the default deck (treasure gems > gems in play); end the game if it does.
+    log(s, 'The auction deck is empty; the game ends.');
+    return endGame(s);
+  }
+  s.round += 1;
+  const card = s.auctionDeck.shift(); // AUC-1
+  const lot = { ...card };
+  if (lot.kind === 'treasure') {
+    lot.effectiveGems = Math.min(lot.gems, gemsLeft(s)); // AUC-2b
+  }
+  s.lot = lot;
+  s.bids = {};
+  s.rps = null;
+  s.pendingReveal = null;
+  s.phase = 'bidding';
+  log(s, `Round ${s.round}: ${describeLot(lot)} is up for auction.`);
+}
+
+function placeBid(s, seat, amount) {
+  if (s.phase !== 'bidding') throw new RuleError('Bidding is closed.');
+  if (!Number.isInteger(amount) || amount < 0) throw new RuleError('A bid must be a whole number ≥ 0.'); // BID-1
+  const p = s.players[seat];
+  const cap = bidCap(s, p);
+  if (amount > cap) throw new RuleError(`You can bid at most ${cap}.`); // BID-3
+  if (s.bids[p.id] !== undefined) throw new RuleError('You have already bid.');
+  s.bids[p.id] = amount;
+  if (Object.keys(s.bids).length === s.players.length) resolveBids(s);
+}
+
+function resolveBids(s) {
+  const amounts = s.players.map((p) => s.bids[p.id]);
+  const max = Math.max(...amounts);
+  const tied = s.players.map((_, i) => i).filter((i) => amounts[i] === max);
+  log(s, 'Bids: ' + s.players.map((p) => `${p.name} ${s.bids[p.id]}`).join(', ') + '.');
+  if (tied.length === 1) return awardLot(s, tied[0], max, null);
+  if (s.prevWinner === null) {
+    // BID-6
+    s.phase = 'rps';
+    s.rps = { tied, choices: {}, round: 1, history: [] };
+    log(s, `Tie at ${max} in the first auction: ${tied.map((i) => s.players[i].name).join(', ')} play rock-paper-scissors.`);
+    return;
+  }
+  // BID-5: closest clockwise from the previous winner; the previous winner themselves
+  // comes last (a full turn around the table).
+  const n = s.players.length;
+  for (let k = 1; k <= n; k++) {
+    const i = (s.prevWinner + k) % n;
+    if (tied.includes(i)) return awardLot(s, i, max, 'tie-clockwise');
+  }
+}
+
+const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+
+function playRps(s, seat, choice) {
+  if (s.phase !== 'rps') throw new RuleError('No rock-paper-scissors in progress.');
+  if (!BEATS[choice]) throw new RuleError('Choose rock, paper or scissors.');
+  if (!s.rps.tied.includes(seat)) throw new RuleError('You are not part of this tie-break.');
+  const pid = s.players[seat].id;
+  if (s.rps.choices[pid]) throw new RuleError('You have already chosen.');
+  s.rps.choices[pid] = choice;
+  if (Object.keys(s.rps.choices).length < s.rps.tied.length) return;
+
+  const picks = s.rps.tied.map((i) => ({ i, c: s.rps.choices[s.players[i].id] }));
+  s.rps.history.push(picks.map(({ i, c }) => ({ name: s.players[i].name, choice: c })));
+  log(s, 'Rock-paper-scissors: ' + picks.map(({ i, c }) => `${s.players[i].name} ${c}`).join(', ') + '.');
+  const shapes = [...new Set(picks.map((x) => x.c))];
+  if (shapes.length === 2) {
+    const win = BEATS[shapes[0]] === shapes[1] ? shapes[0] : shapes[1];
+    const winners = picks.filter((x) => x.c === win).map((x) => x.i);
+    if (winners.length === 1) {
+      const bid = s.bids[s.players[winners[0]].id];
+      return awardLot(s, winners[0], bid, 'rps');
+    }
+    s.rps.tied = winners;
+  }
+  s.rps.choices = {};
+  s.rps.round += 1;
+}
+
+function awardLot(s, seat, bid, tieBreak) {
+  const p = s.players[seat];
+  const lot = s.lot;
+  const taken = [];
+  if (lot.kind === 'treasure') {
+    // AUC-2 / AUC-2a: take from the first slot first. BID-4: pay bid.
+    p.coins -= bid;
+    for (let k = 0; k < lot.effectiveGems; k++) {
+      const idx = s.gemOffer[0] ? 0 : 1;
+      const g = s.gemOffer[idx];
+      if (!g) break;
+      s.gemOffer[idx] = null;
+      p.gems[g] += 1; // ZONE-3
+      taken.push(g);
+    }
+    // REPL-2 / REPL-3 / REPL-4 (done now; it does not interact with step 3)
+    const remaining = s.gemOffer.filter(Boolean);
+    s.gemOffer = [remaining[0] ?? null, remaining[1] ?? null];
+    for (let k = 0; k < 2; k++) {
+      if (!s.gemOffer[k] && s.gemDeck.length) s.gemOffer[k] = s.gemDeck.shift();
+    }
+  } else if (lot.kind === 'loan') {
+    p.coins += lot.amount - bid; // AUC-3
+    p.loans.push({ id: lot.id, amount: lot.amount });
+  } else {
+    p.coins -= bid; // AUC-4: the bid goes onto the card as locked coins
+    p.invests.push({ id: lot.id, amount: lot.amount, locked: bid });
+  }
+  const why = tieBreak === 'tie-clockwise' ? ' (tie broken clockwise from the previous winner)'
+    : tieBreak === 'rps' ? ' (won at rock-paper-scissors)' : '';
+  const what = lot.kind === 'treasure' ? `, taking ${taken.join(' + ') || 'nothing'}` : '';
+  log(s, `${p.name} wins ${describeLot(lot)} for ${bid}${why}${what}.`);
+  s.lastAuction = { round: s.round, lot, winner: p.id, bid, bids: { ...s.bids }, taken, tieBreak, revealed: null };
+  s.prevWinner = seat;
+  s.rps = null;
+
+  // HAND-1 / HAND-3
+  if (p.hand.length > 0) {
+    s.phase = 'reveal';
+    s.pendingReveal = p.id;
+  } else {
+    log(s, `${p.name} has no gems in hand to reveal.`);
+    finishRound(s);
+  }
+}
+
+function revealGem(s, seat, gem) {
+  if (s.phase !== 'reveal') throw new RuleError('Nothing to reveal right now.');
+  const p = s.players[seat];
+  if (s.pendingReveal !== p.id) throw new RuleError('Only the auction winner reveals a gem.');
+  const idx = p.hand.indexOf(gem);
+  if (idx < 0) throw new RuleError('That gem is not in your hand.');
+  p.hand.splice(idx, 1);
+  s.valueDisplay[gem] += 1; // HAND-1 / HAND-2
+  s.lastAuction.revealed = gem;
+  log(s, `${p.name} reveals a ${gem} gem to the value display.`);
+  finishRound(s);
+}
+
+function claimMissions(s) {
+  // MISS-1..4. MISS-5 (simultaneous qualification) is UNSPECIFIED; only the auction
+  // winner's collection changes in a round so it cannot arise, but if it did the
+  // player closest clockwise starting with the auction winner gets it.
+  const n = s.players.length;
+  const start = s.prevWinner ?? 0;
+  for (let k = 0; k < n; k++) {
+    const p = s.players[(start + k) % n];
+    for (const m of s.missions.slice()) {
+      const ok = Object.entries(m.required).every(([g, c]) => p.gems[g] >= c);
+      if (ok) {
+        s.missions = s.missions.filter((x) => x !== m);
+        p.missions.push(m);
+        log(s, `${p.name} completes a mission (${missionText(m)}) worth ${m.reward}.`);
+      }
+    }
+  }
+}
+
+const missionText = (m) => Object.entries(m.required).map(([g, c]) => `${c}× ${g}`).join(', ');
+
+function finishRound(s) {
+  s.pendingReveal = null;
+  claimMissions(s); // step 5
+  if (gemsLeft(s) === 0) return endGame(s); // END-1
+  startRound(s);
+}
+
+function endGame(s) {
+  // END-2
+  for (const p of s.players) {
+    for (const g of p.hand) s.valueDisplay[g] += 1;
+    if (p.hand.length) log(s, `${p.name} reveals ${p.hand.join(', ')} from hand.`);
+  }
+  s.phase = 'over';
+  s.lot = null;
+  s.bids = {};
+  const values = Object.fromEntries(C.GEM_TYPES.map((g) => [g, gemValue(s, g)]));
+  const scores = s.players.map((p) => {
+    const gems = C.GEM_TYPES.reduce((a, g) => a + p.gems[g] * values[g], 0); // SCORE-2
+    const loans = p.loans.reduce((a, l) => a + l.amount, 0); // SCORE-3
+    const invests = p.invests.reduce((a, c) => a + c.locked + c.amount, 0); // SCORE-4
+    const missions = p.missions.reduce((a, m) => a + m.reward, 0); // SCORE-5
+    // SCORE-8 UNSPECIFIED: totals may go below 0.
+    return { id: p.id, name: p.name, coins: p.coins, gems, loans: -loans, invests, missions,
+      total: p.coins + gems - loans + invests + missions };
+  });
+  const best = Math.max(...scores.map((x) => x.total));
+  // SCORE-7 UNSPECIFIED: tied players share the victory.
+  const winners = scores.filter((x) => x.total === best).map((x) => x.id);
+  s.result = { values, scores, winners };
+  log(s, `Game over. ${winners.map((id) => s.players.find((p) => p.id === id).name).join(' & ')} win${winners.length > 1 ? '' : 's'} with ${best} coins.`);
+}
+
+// ---------- public API ----------
+
+function applyAction(s, playerId, action) {
+  if (s.phase === 'over') throw new RuleError('The game is over.');
+  const seat = seatOf(s, playerId);
+  switch (action && action.type) {
+    case 'bid': placeBid(s, seat, Number(action.amount)); break;
+    case 'rps': playRps(s, seat, action.choice); break;
+    case 'reveal': revealGem(s, seat, action.gem); break;
+    default: throw new RuleError('Unknown action.');
+  }
+  s.version += 1;
+  return s;
+}
+
+/** Who must still act. */
+function waitingOn(s) {
+  if (s.phase === 'bidding') return s.players.filter((p) => s.bids[p.id] === undefined).map((p) => p.id);
+  if (s.phase === 'rps') return s.rps.tied.map((i) => s.players[i].id).filter((id) => !s.rps.choices[id]);
+  if (s.phase === 'reveal') return [s.pendingReveal];
+  return [];
+}
+
+/** The state as seen by one player (null = spectator). Hides hands, decks, sealed bids. */
+function viewFor(s, playerId) {
+  const over = s.phase === 'over';
+  return {
+    version: s.version,
+    phase: s.phase,
+    chart: { id: s.chart, ...C.VALUE_CHARTS[s.chart] },
+    gemTypes: C.GEM_TYPES,
+    round: s.round,
+    lot: s.lot,
+    gemOffer: s.gemOffer,
+    gemDeckCount: s.gemDeck.length,
+    gemsLeft: gemsLeft(s),
+    auctionDeckCount: s.auctionDeck.length,
+    missions: s.missions,
+    valueDisplay: s.valueDisplay,
+    currentValues: Object.fromEntries(C.GEM_TYPES.map((g) => [g, gemValue(s, g)])),
+    prevWinner: s.prevWinner === null ? null : s.players[s.prevWinner].id,
+    waitingOn: waitingOn(s),
+    rps: s.rps && {
+      tied: s.rps.tied.map((i) => s.players[i].id),
+      chosen: Object.keys(s.rps.choices),
+      myChoice: s.rps.choices[playerId] || null,
+      round: s.rps.round,
+      history: s.rps.history,
+    },
+    pendingReveal: s.pendingReveal,
+    revealedBids: s.phase === 'rps' ? { ...s.bids } : null, // bids are shown together once all are in
+    lastAuction: s.lastAuction,
+    myBid: s.bids[playerId] ?? null,
+    me: playerId,
+    players: s.players.map((p) => ({
+      id: p.id, name: p.name, isBot: p.isBot,
+      coins: p.coins,
+      locked: lockedCoins(p),
+      gems: p.gems,
+      loans: p.loans, invests: p.invests, missions: p.missions,
+      handCount: p.hand.length,
+      hand: p.id === playerId || over ? p.hand.slice().sort() : null, // ZONE: hand is private
+      hasBid: s.bids[p.id] !== undefined,
+      bidCap: s.phase === 'bidding' ? bidCap(s, p) : null,
+    })),
+    log: s.log.slice(-80),
+    result: s.result,
+  };
+}
+
+module.exports = { createGame, applyAction, viewFor, waitingOn, RuleError, gemValue, gemsLeft, bidCap, makeRng };
+
+};
+defs["bot"] = function (module, exports, require) {
+'use strict';
+// Computer player. It only reads what its own seat could see (its hand plus
+// public information), via viewFor().
+//
+// Idea: coins and gems are both just points at the end, so a gem is worth its
+// expected final value, and paying less than that is profit. The bot estimates
+// each colour's final value-display count (shown cards + its own hand, which will
+// all be revealed eventually + a share of the cards hidden in other hands), reads
+// the chart, adds mission bonuses, and bids a fraction of that value.
+
+const C = require('./config');
+const { viewFor } = require('./engine');
+
+// Expected final value per gem of each colour, by sampling how the cards I
+// cannot see might be split between other hands (revealed at the end) and the deck.
+function expectedValues(v, me, rng, samples = 300) {
+  const mine = (g) => me.hand.filter((h) => h === g).length;
+  const pool = [];
+  for (const g of v.gemTypes) {
+    const seen = v.valueDisplay[g] + mine(g)
+      + v.players.reduce((a, p) => a + p.gems[g], 0)
+      + v.gemOffer.filter((x) => x === g).length;
+    for (let k = seen; k < C.PER_TYPE; k++) pool.push(g);
+  }
+  const othersHand = v.players.filter((p) => p.id !== me.id).reduce((a, p) => a + p.handCount, 0);
+  const vals = v.chart.values;
+  const sum = Object.fromEntries(v.gemTypes.map((g) => [g, 0]));
+  const base = Object.fromEntries(v.gemTypes.map((g) => [g, v.valueDisplay[g] + mine(g)]));
+  for (let s = 0; s < samples; s++) {
+    const cnt = { ...base };
+    const p = pool.slice();
+    for (let k = 0; k < othersHand && p.length; k++) {
+      const j = Math.floor(rng() * p.length);
+      cnt[p[j]] += 1;
+      p[j] = p[p.length - 1]; p.pop();
+    }
+    for (const g of v.gemTypes) sum[g] += vals[Math.min(cnt[g], vals.length - 1)];
+  }
+  return Object.fromEntries(v.gemTypes.map((g) => [g, sum[g] / samples]));
+}
+
+function valueAt(v, count) {
+  const vals = v.chart.values;
+  const c = Math.max(0, Math.min(vals.length - 1, count));
+  const lo = Math.floor(c);
+  const hi = Math.min(vals.length - 1, lo + 1);
+  return vals[lo] + (vals[hi] - vals[lo]) * (c - lo);
+}
+
+function missionValue(v, gems) {
+  // Full reward for missions completed, partial credit for progress.
+  let total = 0;
+  for (const m of v.missions) {
+    const need = Object.entries(m.required);
+    const size = need.reduce((a, [, c]) => a + c, 0);
+    const have = need.reduce((a, [g, c]) => a + Math.min(c, gems[g]), 0);
+    total += have === size ? m.reward : m.reward * (have / size) * 0.35;
+  }
+  return total;
+}
+
+function treasureWorth(v, me, gems, est) {
+  const after = { ...me.gems };
+  for (const g of gems) after[g] += 1;
+  const gemPart = gems.reduce((a, g) => a + est[g], 0);
+  return gemPart + missionValue(v, after) - missionValue(v, me.gems);
+}
+
+// Tuned by simulation (see scripts/tune-bot.js): these settings beat fixed-bid,
+// random, greedy and earlier bot strategies at 3, 4 and 5 players.
+const DEFAULTS = {
+  shade: 0.30, shadePerOpp: 0.0, shadeJitter: 0.03, floor: 5.2,
+  going: 0.58, goingJitter: 0.64, myRate: 0.31,
+  investFrac: 0.35, investMult: 0.24, loan: 0.57, samples: 300,
+};
+
+function decide(state, playerId, rng = Math.random, P = DEFAULTS) {
+  const v = viewFor(state, playerId);
+  const me = v.players.find((p) => p.id === playerId);
+  const opps = v.players.filter((p) => p.id !== playerId);
+
+  if (v.phase === 'bidding' && !me.hasBid) {
+    const lot = v.lot;
+    let bid = 0;
+    if (lot.kind === 'treasure') {
+      const est = expectedValues(v, me, rng, P.samples);
+      const gems = v.gemOffer.filter(Boolean).slice(0, lot.effectiveGems);
+      const worth = treasureWorth(v, me, gems, est);
+      // Shade the bid below value (more bidders -> less shading), never let a
+      // valuable lot go for pennies, keep a little cash early on.
+      const shade = P.shade + P.shadePerOpp * opps.length + rng() * P.shadeJitter;
+      bid = worth * shade;
+      if (worth >= 6) bid = Math.max(bid, Math.min(worth * 0.8, P.floor + rng() * 2));
+      // Pace spending: there is more gem value than cash at the table, so prices
+      // are set by money, not by worth. Don't pay much over the going rate
+      // (all spendable coins / gems left): late gems get cheap once others run dry.
+      const cash = v.players.reduce((a, p) => a + p.coins, 0);
+      const going = cash / Math.max(1, v.gemsLeft);
+      const myRate = me.coins / Math.max(1, v.gemsLeft / v.players.length);
+      const budget = Math.max(going * (P.going + rng() * P.goingJitter), myRate * P.myRate) * lot.effectiveGems;
+      bid = Math.min(bid, budget);
+    } else if (lot.kind === 'invest') {
+      // The bid comes back plus the amount, but locked coins can't buy gems.
+      // Bid a little over the amount; go big only when few gems are left.
+      bid = Math.min(me.coins * P.investFrac, lot.amount * (P.investMult + rng() * 0.6));
+      if (v.gemsLeft <= 2) bid = me.coins * (0.6 + rng() * 0.3);
+    } else {
+      // A loan costs exactly the bid in the end; the cash is worth more when
+      // short and many gems are still to come.
+      const need = Math.max(0, 1 - me.coins / (6 * Math.max(1, v.gemsLeft / v.players.length)));
+      bid = v.gemsLeft > 2 ? lot.amount * need * (P.loan + rng() * 0.2) : 0;
+    }
+    return { type: 'bid', amount: Math.max(0, Math.min(me.bidCap, Math.round(bid))) };
+  }
+
+  if (v.phase === 'rps' && v.rps.tied.includes(playerId) && !v.rps.myChoice) {
+    return { type: 'rps', choice: ['rock', 'paper', 'scissors'][Math.floor(rng() * 3)] };
+  }
+
+  if (v.phase === 'reveal' && v.pendingReveal === playerId) {
+    // Reveal the colour whose extra display card helps me most relative to the
+    // best-placed opponent.
+    let best = null;
+    for (const g of new Set(me.hand)) {
+      const now = valueAt(v, v.valueDisplay[g]);
+      const next = valueAt(v, v.valueDisplay[g] + 1);
+      const oppMax = Math.max(0, ...opps.map((p) => p.gems[g]));
+      const delta = (next - now) * (me.gems[g] - 0.7 * oppMax) + rng() * 0.1;
+      if (!best || delta > best.delta) best = { g, delta };
+    }
+    return { type: 'reveal', gem: best.g };
+  }
+  return null;
+}
+
+module.exports = { decide, DEFAULTS };
+
+};
+defs["room"] = function (module, exports, require) {
+'use strict';
+// Room logic for peer-to-peer play: the hosting browser runs this and is the
+// single source of truth; guests send it requests and receive their own view.
+// (Mirrors what server.js does for server-hosted rooms.)
+
+const engine = require('./engine');
+const bot = require('./bot');
+const C = require('./config');
+
+class RoomError extends Error {}
+const BOT_NAMES = ['Ada', 'Bix', 'Cleo', 'Dorn', 'Esme', 'Fitz', 'Gus', 'Hana'];
+const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20);
+const rid = () => Math.random().toString(36).slice(2, 10);
+
+function createRoom(code, host) {
+  const name = cleanName(host.name);
+  if (!name) throw new RoomError('Enter a name.');
+  return { code, hostId: host.id, chart: 'A', seats: [{ id: host.id, name, isBot: false }], game: null };
+}
+
+/** Seat a person, or find their seat again when they reconnect. */
+function join(room, who) {
+  const existing = room.seats.find((s) => s.id === who.id);
+  if (existing) return existing;
+  const name = cleanName(who.name);
+  if (!name) throw new RoomError('Enter a name.');
+  if (room.game) throw new RoomError('This game has already started.');
+  if (room.seats.length >= 5) throw new RoomError('The room is full (5 players).');
+  if (room.seats.some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new RoomError('That name is taken in this room.');
+  const seat = { id: who.id, name, isBot: false };
+  room.seats.push(seat);
+  return seat;
+}
+
+function lobbyOp(room, actorId, body) {
+  const isHost = actorId === room.hostId;
+  if (!room.seats.some((s) => s.id === actorId)) throw new RoomError('You are not in this room.');
+  if (room.game && body.op !== 'leave') throw new RoomError('The game has started.');
+  const hostOnly = () => { if (!isHost) throw new RoomError('Only the host can do that.'); };
+  switch (body.op) {
+    case 'addBot': {
+      hostOnly();
+      if (room.seats.length >= 5) throw new RoomError('The room is full.');
+      const used = new Set(room.seats.map((s) => s.name));
+      const name = BOT_NAMES.find((b) => !used.has(`${b} (bot)`)) || 'Bot';
+      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true });
+      return;
+    }
+    case 'kick':
+      hostOnly();
+      if (body.playerId === room.hostId) throw new RoomError('The host cannot be removed.');
+      room.seats = room.seats.filter((s) => s.id !== body.playerId);
+      return;
+    case 'chart':
+      hostOnly();
+      if (!C.VALUE_CHARTS[body.chart]) throw new RoomError('Unknown chart.');
+      room.chart = body.chart;
+      return;
+    case 'shuffleSeats':
+      hostOnly();
+      for (let i = room.seats.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [room.seats[i], room.seats[j]] = [room.seats[j], room.seats[i]];
+      }
+      return;
+    case 'start':
+      hostOnly();
+      if (room.seats.length < 3) throw new RoomError('You need at least 3 players (add bots?).');
+      room.game = engine.createGame(room.seats.map(({ id, name, isBot }) => ({ id, name, isBot })), { chart: room.chart });
+      return;
+    case 'leave':
+      if (room.game) throw new RoomError('You cannot leave a game in progress.');
+      if (isHost) throw new RoomError('The host cannot leave; close the room instead.');
+      room.seats = room.seats.filter((s) => s.id !== actorId);
+      return;
+    default:
+      throw new RoomError('Unknown lobby operation.');
+  }
+}
+
+function act(room, actorId, action) {
+  if (!room.game) throw new RoomError('The game has not started.');
+  try {
+    engine.applyAction(room.game, actorId, action);
+  } catch (e) {
+    if (e instanceof engine.RuleError) throw new RoomError(e.message);
+    throw e;
+  }
+}
+
+function rematch(room, actorId) {
+  if (actorId !== room.hostId) throw new RoomError('Only the host can start a new game.');
+  if (!room.game || room.game.phase !== 'over') throw new RoomError('The game is not over.');
+  room.game = null;
+}
+
+/** Which bot must move next, if any (the caller adds a delay so it feels natural). */
+function nextBot(room) {
+  if (!room.game || room.game.phase === 'over') return null;
+  return engine.waitingOn(room.game).find((id) => room.seats.some((s) => s.id === id && s.isBot)) || null;
+}
+
+function botMove(room, botId) {
+  const a = bot.decide(room.game, botId);
+  if (a) engine.applyAction(room.game, botId, a);
+}
+
+function view(room, playerId, onlineIds) {
+  const online = new Set(onlineIds);
+  return {
+    code: room.code,
+    hostId: room.hostId,
+    chart: room.chart,
+    charts: C.VALUE_CHARTS,
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, online: s.isBot || online.has(s.id) })),
+    me: playerId,
+    game: room.game ? engine.viewFor(room.game, playerId) : null,
+  };
+}
+
+module.exports = { RoomError, createRoom, join, lobbyOp, act, rematch, nextBot, botMove, view };
+
+};
+window.GemConfig = require("config"); window.GemEngine = require("engine"); window.GemBot = require("bot"); window.GemRoom = require("room");
+})();
+</script>
+  <script>
+'use strict';
+(() => {
+  const $app = document.getElementById('app');
+  const $roomInfo = document.getElementById('roomInfo');
+  const $toast = document.getElementById('toast');
+  const KEY = 'gemauction.session';
+
+  let session = JSON.parse(localStorage.getItem(KEY) || 'null'); // { code, token, playerId }
+  let view = null;
+  let es = null;
+  let bidDraft = '';
+  let bidDraftRound = -1;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const gem = (g, cls = '') => `<span class="gem ${g || 'empty'} ${cls}" title="${g || 'empty'}"></span>`;
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  function toast(msg) {
+    $toast.textContent = msg;
+    $toast.classList.remove('hidden');
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => $toast.classList.add('hidden'), 3500);
+  }
+
+  async function post(url, body) {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Request failed');
+    return data;
+  }
+  const act = (action) => (local ? localAct(action) : request('act', action));
+  const postAct = (action) => post(`/api/room/${session.code}/action`, { token: session.token, action }).catch((e) => toast(e.message));
+  const lobby = (op, extra = {}) => request('lobby', { op, ...extra });
+
+  // ---------- play on this device (pass-and-play) ----------
+  // The rules engine runs in the browser. Secret moves (bids, hand reveals,
+  // rock-paper-scissors) happen behind a "pass the device to …" screen; while
+  // only bots are thinking the table is shown with every hand hidden.
+  const STATIC = !!window.GEM_STATIC;
+  const Engine = window.GemEngine;
+  const Bot = window.GemBot;
+  const LOCAL_KEY = 'gemauction.localgame';
+  let local = null; // { state, humans, viewer, anchor, curtain, peeking, setup, timer }
+
+  const isHuman = (id) => local.humans.includes(id);
+  const pname = (id) => local.state.players.find((p) => p.id === id).name;
+
+  function startLocal(setup) {
+    const seats = setup.names.map((n, i) => ({ id: 'h' + i, name: n, isBot: false }));
+    ['Ada', 'Bix', 'Cleo', 'Dorn'].slice(0, setup.bots).forEach((n, i) => seats.push({ id: 'b' + i, name: `${n} (bot)`, isBot: true }));
+    for (let i = seats.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [seats[i], seats[j]] = [seats[j], seats[i]]; }
+    const state = Engine.createGame(seats, { chart: setup.chart });
+    local = { state, setup, humans: seats.filter((s) => !s.isBot).map((s) => s.id), viewer: null, anchor: null, curtain: null, peeking: false, timer: null };
+    local.anchor = local.humans[0];
+    localStorage.setItem('gemauction.localsetup', JSON.stringify(setup));
+    localStep();
+  }
+
+  function resumeLocal() {
+    const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+    if (!saved) return;
+    local = { ...saved, viewer: null, curtain: null, peeking: false, timer: null };
+    localStep();
+  }
+
+  function quitLocal() {
+    if (local) clearTimeout(local.timer);
+    local = null; view = null;
+    localStorage.removeItem(LOCAL_KEY);
+    render();
+  }
+
+  function localAct(action) {
+    try { Engine.applyAction(local.state, local.viewer, action); } catch (e) { toast(e.message); return; }
+    local.peeking = false;
+    localStep();
+  }
+
+  function localStep() {
+    const s = local.state;
+    clearTimeout(local.timer);
+    local.timer = null;
+    localStorage.setItem(LOCAL_KEY, JSON.stringify({ state: s, setup: local.setup, humans: local.humans, anchor: local.anchor }));
+    if (s.phase === 'over') {
+      local.viewer = null; local.curtain = null;
+      localStorage.removeItem(LOCAL_KEY);
+      return renderLocal();
+    }
+    const waiting = Engine.waitingOn(s);
+    const humansWaiting = waiting.filter(isHuman);
+    if (local.humans.length === 1) {
+      local.viewer = local.anchor = local.humans[0];
+    } else if (local.viewer && humansWaiting.includes(local.viewer)) {
+      // the person holding the device still has to act
+    } else if (humansWaiting.length) {
+      local.viewer = null;
+      local.peeking = false;
+      if (!local.curtain || !humansWaiting.includes(local.curtain.id)) local.curtain = { id: humansWaiting[0] };
+    } else if (!local.peeking) {
+      local.viewer = null;
+      local.curtain = null;
+    }
+    const botId = waiting.find((id) => !isHuman(id));
+    if (botId) {
+      const delay = s.phase === 'bidding' ? 300 + Math.random() * 500 : 900 + Math.random() * 700;
+      local.timer = setTimeout(() => {
+        const a = Bot.decide(s, botId);
+        if (a) Engine.applyAction(s, botId, a);
+        localStep();
+      }, delay);
+    }
+    renderLocal();
+  }
+
+  function renderLocal() {
+    const g = Engine.viewFor(local.state, local.viewer);
+    g.me = local.anchor;
+    view = {
+      code: null, local: true, private: !!local.viewer, hostId: local.anchor, me: local.anchor,
+      seats: local.state.players.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, online: true })),
+      game: g,
+    };
+    renderGame();
+    if (local.curtain) $app.insertAdjacentHTML('beforeend', curtainHtml(g, local.curtain));
+    const go = document.getElementById('curtainGo');
+    if (go) go.onclick = () => {
+      local.viewer = local.anchor = local.curtain.id;
+      local.peeking = !!local.curtain.peek;
+      local.curtain = null;
+      renderLocal();
+    };
+    const cancel = document.getElementById('curtainCancel');
+    if (cancel) cancel.onclick = () => { local.curtain = null; renderLocal(); };
+  }
+
+  function curtainHtml(g, c) {
+    const name = esc(pname(c.id));
+    const la = g.lastAuction;
+    const who = (id) => esc(pname(id));
+    let task = '';
+    if (c.peek) task = 'Take a look at your hand.';
+    else if (g.phase === 'bidding') task = `Your secret bid on the ${g.lot.kind === 'treasure' ? `treasure (${g.lot.effectiveGems} gem${g.lot.effectiveGems > 1 ? 's' : ''})` : g.lot.kind === 'loan' ? `loan of ${g.lot.amount}` : `investment of +${g.lot.amount}`}.`;
+    else if (g.phase === 'reveal') task = 'You won the auction: reveal a gem from your hand.';
+    else if (g.phase === 'rps') task = 'Tie! Play rock, paper, scissors.';
+    let recap = '';
+    if (g.phase === 'rps' && g.revealedBids) {
+      recap = `<div class="recap">Bids: ${Object.entries(g.revealedBids).map(([id, b]) => `${who(id)} <b>${b}</b>`).join(' · ')}</div>`;
+    } else if (la && !c.peek && la.round >= g.round - 1) {
+      const kind = la.lot.kind === 'treasure' ? 'the treasure' : la.lot.kind === 'loan' ? `the loan of ${la.lot.amount}` : `the investment of +${la.lot.amount}`;
+      recap = `<div class="recap"><div>${who(la.winner)} won ${kind} for <b>${la.bid}</b>${la.taken.length ? ` ${la.taken.map((x) => gem(x, 'sm')).join('')}` : ''}${la.revealed ? ` · revealed ${gem(la.revealed, 'sm')}` : ''}</div>
+        <div class="muted small">Bids: ${Object.entries(la.bids).map(([id, b]) => `${who(id)} ${b}`).join(' · ')}</div></div>`;
+    }
+    return `<div class="curtain"><div class="curtain-card">
+      <div class="muted">Pass the device to</div>
+      <div class="curtain-name">${name}</div>
+      ${recap}
+      <div>${task}</div>
+      <button class="primary big" id="curtainGo">I'm ${name}, show my cards</button>
+      ${c.peek ? '<button id="curtainCancel">Cancel</button>' : ''}
+    </div></div>`;
+  }
+
+  function renderLocalSetup() {
+    const charts = window.GemConfig.VALUE_CHARTS;
+    const saved = JSON.parse(localStorage.getItem('gemauction.localsetup') || 'null') || { names: ['', ''], bots: 2, chart: 'A' };
+    const hasSaved = !!localStorage.getItem(LOCAL_KEY);
+    return `<div class="card stack" id="localCard">
+      <h2>Play on this device</h2>
+      <div class="muted">Sit together and pass the device for secret bids. Bots fill the empty seats.</div>
+      ${hasSaved ? '<button class="primary" id="resumeLocal">Continue the unfinished game</button>' : ''}
+      <div class="stack" id="humans">${saved.names.map((n, i) => `<div class="row"><input class="hname" maxlength="16" placeholder="Player ${i + 1}" value="${esc(n)}">${i > 0 ? '<button class="small rm">×</button>' : ''}</div>`).join('')}</div>
+      <div class="row"><button class="small" id="addHuman">+ Add a person</button></div>
+      <div class="row">Bots <select id="bots"></select> <span class="muted small" id="total"></span></div>
+      <div class="row">Value chart <select id="chart">${Object.entries(charts).map(([id, c]) => `<option value="${id}" ${saved.chart === id ? 'selected' : ''}>${id} · ${esc(c.name)} (${c.values.join(' ')})</option>`).join('')}</select></div>
+      <button class="primary" id="startLocal">Start game</button>
+    </div>`;
+  }
+
+  function wireLocalSetup() {
+    const saved = JSON.parse(localStorage.getItem('gemauction.localsetup') || 'null') || { bots: 2 };
+    const $h = document.getElementById('humans');
+    const $bots = document.getElementById('bots');
+    const names = () => [...$h.querySelectorAll('.hname')].map((i, k) => i.value.trim() || `Player ${k + 1}`);
+    const sync = () => {
+      const h = $h.querySelectorAll('.hname').length;
+      const cur = Number($bots.value || saved.bots);
+      const min = Math.max(0, 3 - h), max = 5 - h;
+      $bots.innerHTML = Array.from({ length: max - min + 1 }, (_, i) => min + i).map((b) => `<option ${b === Math.min(max, Math.max(min, cur)) ? 'selected' : ''}>${b}</option>`).join('');
+      document.getElementById('total').textContent = `${h + Number($bots.value)} players`;
+      document.getElementById('addHuman').disabled = h >= 5;
+      $h.querySelectorAll('.rm').forEach((b) => (b.onclick = () => { b.parentElement.remove(); sync(); }));
+    };
+    $bots.onchange = sync;
+    document.getElementById('addHuman').onclick = () => {
+      const k = $h.querySelectorAll('.hname').length;
+      $h.insertAdjacentHTML('beforeend', `<div class="row"><input class="hname" maxlength="16" placeholder="Player ${k + 1}"><button class="small rm">×</button></div>`);
+      sync();
+    };
+    sync();
+    document.getElementById('startLocal').onclick = () => startLocal({ names: names(), bots: Number($bots.value), chart: document.getElementById('chart').value });
+    const r = document.getElementById('resumeLocal');
+    if (r) r.onclick = resumeLocal;
+  }
+
+  // ---------- online play without a server (peer to peer, WebRTC) ----------
+  // One browser hosts: it runs the room (rules, bots) and sends every guest only
+  // their own view. Guests send requests. A public PeerJS broker is used only to
+  // find each other; game data goes directly between the browsers.
+  const Room = window.GemRoom;
+  const PEER_PREFIX = 'gemauction-v1-';
+  const peerOpts = (() => {
+    const p = new URLSearchParams(location.search).get('peer'); // dev: ?peer=localhost:9000
+    if (!p) return { debug: 0 };
+    const [host, port] = p.split(':');
+    return { host, port: Number(port || 9000), path: '/', secure: false, debug: 0 };
+  })();
+  const clientId = localStorage.getItem('gemauction.clientId') || (() => {
+    const id = 'p-' + Math.random().toString(36).slice(2, 12);
+    localStorage.setItem('gemauction.clientId', id);
+    return id;
+  })();
+  const HOST_KEY = 'gemauction.hostroom';
+  let net = null; // host: { role, room, peer, conns, timer, opened } · guest: { role, peer, conn, retry }
+  let netStatus = '';
+  const $netbar = document.createElement('div');
+  $netbar.className = 'netbar hidden';
+  document.body.appendChild($netbar);
+  function setStatus(s) {
+    netStatus = s;
+    $netbar.textContent = s;
+    $netbar.classList.toggle('hidden', !s);
+  }
+  const newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
+  const inviteLink = (code) => `${location.origin}${location.pathname}?room=${code}`;
+
+  function hostRoom(name) {
+    try {
+      const room = Room.createRoom(newCode(), { id: clientId, name });
+      saveSession({ mode: 'host', code: room.code, playerId: clientId });
+      openHost(room);
+    } catch (e) { toast(e.message); }
+  }
+
+  function openHost(room) {
+    closeNet();
+    net = { role: 'host', room, peer: null, conns: new Map(), timer: null, opened: false };
+    const me = net;
+    setStatus('Opening the room…');
+    const start = () => {
+      if (net !== me) return;
+      const peer = new Peer(PEER_PREFIX + me.room.code, peerOpts);
+      me.peer = peer;
+      peer.on('open', () => { me.opened = true; setStatus(''); });
+      peer.on('connection', (conn) => {
+        conn.on('data', (msg) => net === me && hostHandle(conn, msg));
+        conn.on('close', () => {
+          if (net !== me) return;
+          for (const [id, c] of me.conns) if (c === conn) me.conns.delete(id);
+          hostBroadcast();
+        });
+        conn.on('error', () => {});
+      });
+      peer.on('disconnected', () => {
+        if (net !== me || peer.destroyed) return;
+        setStatus('Reconnecting…');
+        setTimeout(() => net === me && !peer.destroyed && peer.reconnect(), 1500);
+      });
+      peer.on('error', (e) => {
+        if (net !== me) return;
+        if (e.type === 'unavailable-id') {
+          peer.destroy();
+          if (!me.opened && !me.room.game && me.room.seats.length === 1) {
+            me.room.code = newCode(); // code collision on a brand-new room
+            saveSession({ ...session, code: me.room.code });
+            start();
+          } else {
+            setStatus('Reopening the room…'); // the old connection is still being released
+            setTimeout(start, 3000);
+          }
+        } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) {
+          setStatus('Connection problem, retrying…');
+          setTimeout(() => { if (net === me && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 3000);
+        } else console.warn('peer error', e.type, e);
+      });
+    };
+    start();
+    hostBroadcast();
+  }
+
+  function hostHandle(conn, msg) {
+    const r = net.room;
+    try {
+      if (msg.t === 'hello') {
+        const seat = Room.join(r, { id: String(msg.id), name: msg.name });
+        const old = net.conns.get(seat.id);
+        if (old && old !== conn) old.close();
+        net.conns.set(seat.id, conn);
+        conn.gemId = seat.id;
+      } else {
+        const id = conn.gemId;
+        if (!id) throw new Room.RoomError('Not joined.');
+        if (msg.t === 'lobby') Room.lobbyOp(r, id, msg.body || {});
+        else if (msg.t === 'act') Room.act(r, id, msg.action);
+        else if (msg.t === 'rematch') Room.rematch(r, id);
+        if (msg.t === 'lobby' && msg.body && msg.body.op === 'leave') { conn.send({ t: 'left' }); net.conns.delete(id); }
+      }
+    } catch (e) {
+      conn.send({ t: 'error', msg: e.message, fatal: msg.t === 'hello' });
+      if (!(e instanceof Room.RoomError)) console.error(e);
+    }
+    hostBroadcast();
+  }
+
+  function hostRequest(t, body) {
+    try {
+      if (t === 'lobby') Room.lobbyOp(net.room, clientId, body);
+      else if (t === 'act') Room.act(net.room, clientId, body);
+      else Room.rematch(net.room, clientId);
+    } catch (e) { toast(e.message); }
+    hostBroadcast();
+  }
+
+  function hostBroadcast() {
+    const me = net;
+    const r = me.room;
+    for (const [id, c] of me.conns) {
+      if (!r.seats.some((s) => s.id === id)) { try { c.send({ t: 'kicked' }); } catch {} me.conns.delete(id); }
+    }
+    const online = [clientId, ...me.conns.keys()];
+    for (const [id, c] of me.conns) if (c.open) c.send({ t: 'view', view: Room.view(r, id, online) });
+    localStorage.setItem(HOST_KEY, JSON.stringify(r));
+    view = Room.view(r, clientId, online);
+    render();
+    const botId = !me.timer && Room.nextBot(r);
+    if (botId) {
+      const delay = r.game.phase === 'bidding' ? 400 + Math.random() * 600 : 900 + Math.random() * 700;
+      me.timer = setTimeout(() => {
+        me.timer = null;
+        if (net !== me) return;
+        const b = Room.nextBot(me.room);
+        if (b) { try { Room.botMove(me.room, b); } catch (e) { console.error(e); } }
+        hostBroadcast();
+      }, delay);
+    }
+  }
+
+  function joinRoom(code, name) {
+    code = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z]{4}$/.test(code)) return toast('Enter the 4-letter room code.');
+    if (!String(name || '').trim()) return toast('Enter a name.');
+    saveSession({ mode: 'guest', code, playerId: clientId, name: name.trim() });
+    openGuest();
+  }
+
+  function openGuest() {
+    closeNet();
+    const s = session;
+    const me = { role: 'guest', peer: null, conn: null, retry: null };
+    net = me;
+    setStatus('Connecting to the host…');
+    const peer = new Peer(peerOpts);
+    me.peer = peer;
+    const connect = () => {
+      if (net !== me || peer.destroyed) return;
+      clearTimeout(me.retry);
+      const conn = peer.connect(PEER_PREFIX + s.code, { reliable: true });
+      me.conn = conn;
+      conn.on('open', () => { setStatus(''); conn.send({ t: 'hello', id: clientId, name: s.name }); });
+      conn.on('data', (msg) => net === me && guestHandle(msg));
+      conn.on('close', () => {
+        if (net !== me || me.conn !== conn) return;
+        setStatus('Lost the host, reconnecting…');
+        me.retry = setTimeout(connect, 2000);
+      });
+    };
+    peer.on('open', connect);
+    peer.on('disconnected', () => setTimeout(() => net === me && !peer.destroyed && peer.reconnect(), 1500));
+    peer.on('error', (e) => {
+      if (net !== me) return;
+      if (e.type === 'peer-unavailable') {
+        if (!view) return leaveNet('Room not found. Check the code; the host must keep the game open.');
+        setStatus('Host unreachable, retrying…');
+        me.retry = setTimeout(connect, 3000);
+      } else {
+        setStatus('Connection problem, retrying…');
+        me.retry = setTimeout(() => (peer.disconnected ? peer.reconnect() : connect()), 3000);
+      }
+    });
+  }
+
+  function guestHandle(msg) {
+    if (msg.t === 'view') { view = msg.view; setStatus(''); render(); }
+    else if (msg.t === 'error') { toast(msg.msg); if (msg.fatal) leaveNet(); }
+    else if (msg.t === 'kicked') leaveNet('You were removed from the room.');
+    else if (msg.t === 'left') leaveNet();
+  }
+
+  function guestSend(t, payload) {
+    if (!net || !net.conn || !net.conn.open) return toast('Not connected to the host yet.');
+    net.conn.send({ t, ...payload });
+  }
+
+  function closeNet() {
+    if (!net) return;
+    clearTimeout(net.timer);
+    clearTimeout(net.retry);
+    try { if (net.peer) net.peer.destroy(); } catch {}
+    net = null;
+  }
+
+  function leaveNet(msg) {
+    const wasHost = session && session.mode === 'host';
+    closeNet();
+    if (wasHost) localStorage.removeItem(HOST_KEY);
+    view = null;
+    saveSession(null);
+    setStatus('');
+    history.replaceState(null, '', location.pathname);
+    if (msg) toast(msg);
+    render();
+  }
+
+  // Requests from this page, routed to wherever the room lives.
+  function request(t, payload) {
+    if (session && session.mode === 'host') return hostRequest(t, payload);
+    if (session && session.mode === 'guest') return guestSend(t, t === 'lobby' ? { body: payload } : t === 'act' ? { action: payload } : {});
+    if (t === 'act') return postAct(payload);
+    if (t === 'lobby') return post(`/api/room/${session.code}/lobby`, { token: session.token, ...payload }).catch((e) => toast(e.message));
+    return post(`/api/room/${session.code}/rematch`, { token: session.token }).catch((e) => toast(e.message));
+  }
+
+  function saveSession(s) {
+    session = s;
+    if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY);
+  }
+
+  function connect() {
+    if (es) es.close();
+    es = new EventSource(`/api/room/${session.code}/stream?token=${encodeURIComponent(session.token)}`);
+    es.onmessage = (e) => { view = JSON.parse(e.data); render(); };
+    es.onerror = async () => {
+      // A 403/404 closes the stream for good: check whether the room still exists.
+      if (es.readyState === EventSource.CLOSED) {
+        const r = await fetch(`/api/room/${session.code}/check?token=${encodeURIComponent(session.token)}`).catch(() => null);
+        if (!r || r.status === 404 || r.status === 403) { leaveLocal('That room is no longer available.'); }
+        else setTimeout(connect, 1500);
+      }
+    };
+  }
+
+  function leaveLocal(msg) {
+    if (es) es.close();
+    es = null; view = null;
+    saveSession(null);
+    history.replaceState(null, '', '/');
+    if (msg) toast(msg);
+    render();
+  }
+
+  // ---------- screens ----------
+
+  function renderHome() {
+    $roomInfo.innerHTML = '';
+    const params = new URLSearchParams(location.search);
+    const preset = (params.get('room') || '').toUpperCase();
+    const savedName = localStorage.getItem('gemauction.name') || '';
+    $app.innerHTML = `
+      <div class="center">
+        <div class="card stack">
+          <h2>Play online</h2>
+          <div class="muted">Each person on their own phone or computer. One creates a room, the others join with its code.</div>
+          <label class="stack">Your name <input id="name" maxlength="20" value="${esc(savedName)}" autofocus></label>
+          <div class="row"><button class="primary" id="create">Create a room</button></div>
+          <hr style="border-color:var(--line);width:100%">
+          <div class="row"><input id="code" placeholder="ROOM" maxlength="4" style="width:100px;text-transform:uppercase" value="${esc(preset)}"><button id="join">Join room</button></div>
+        </div>
+        ${renderLocalSetup()}
+        <div class="card rules">
+          <h3>How it plays</h3>
+          <ul>
+            <li>3–5 players. Each round one auction card is revealed and everyone bids secretly at the same time.</li>
+            <li>Treasure cards win you gems from the offer. Loans give coins now, repaid at the end. Investments lock your bid and pay it back with interest.</li>
+            <li>The winner reveals one secret gem from their hand into the value display — that is what sets each colour's final value on the chart.</li>
+            <li>Complete missions with gems in your collection. The game ends when the last gem is auctioned. Most coins wins.</li>
+          </ul>
+        </div>
+      </div>`;
+    wireLocalSetup();
+    const name = () => { const n = document.getElementById('name').value.trim(); localStorage.setItem('gemauction.name', n); return n; };
+    document.getElementById('create').onclick = async () => {
+      if (STATIC) return hostRoom(name());
+      try { const r = await post('/api/create', { name: name() }); saveSession(r); history.replaceState(null, '', `/?room=${r.code}`); connect(); }
+      catch (e) { toast(e.message); }
+    };
+    document.getElementById('join').onclick = async () => {
+      if (STATIC) return joinRoom(document.getElementById('code').value, name());
+      try {
+        const r = await post('/api/join', { code: document.getElementById('code').value.trim(), name: name() });
+        saveSession(r); history.replaceState(null, '', `/?room=${r.code}`); connect();
+      } catch (e) { toast(e.message); }
+    };
+  }
+
+  function renderLobby() {
+    const isHost = view.hostId === view.me;
+    const link = inviteLink(view.code);
+    const charts = view.charts;
+    $app.innerHTML = `
+      <div class="center" style="max-width:620px">
+        <div class="card stack">
+          <div class="row" style="justify-content:space-between">
+            <div><div class="muted">Room code</div><div class="code">${view.code}</div></div>
+            <button id="copy">Copy invite link</button>
+          </div>
+          <h3>Players (${view.seats.length}/5, seating order = clockwise)</h3>
+          <div class="seats">
+            ${view.seats.map((s) => `
+              <div class="seat"><span><span class="dot ${s.online ? 'on' : ''}"></span>${esc(s.name)}${s.id === view.hostId ? ' <span class="badge">host</span>' : ''}${s.id === view.me ? ' <span class="badge">you</span>' : ''}</span>
+              ${isHost && s.id !== view.hostId ? `<button class="small" data-kick="${s.id}">Remove</button>` : ''}</div>`).join('')}
+          </div>
+          ${isHost ? `<div class="row"><button id="addBot" ${view.seats.length >= 5 ? 'disabled' : ''}>+ Add bot</button><button id="shuffle">Shuffle seats</button></div>` : ''}
+          <h3>Value chart</h3>
+          <table class="chart">
+            <tr><th></th>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<th>${i}</th>`).join('')}</tr>
+            ${Object.entries(charts).map(([id, c]) => `
+              <tr><td class="lbl">${isHost ? `<label><input type="radio" name="chart" value="${id}" ${view.chart === id ? 'checked' : ''}> ` : (view.chart === id ? '▶ ' : '')}<b>${id}</b> ${esc(c.name)}${isHost ? '</label>' : ''}</td>
+              ${c.values.map((v) => `<td class="${view.chart === id ? 'cur' : ''}">${v}</td>`).join('')}</tr>`).join('')}
+          </table>
+          <div class="muted" style="font-size:12px">Columns: number of that colour in the value display at game end → coins per gem. Chart A is recommended for a first game.</div>
+          <div class="row" style="justify-content:space-between">
+            <button id="leave">Leave</button>
+            ${isHost ? `<button class="primary" id="start" ${view.seats.length < 3 ? 'disabled' : ''}>Start game</button>` : '<span class="muted">Waiting for the host to start…</span>'}
+          </div>
+          ${view.seats.length < 3 ? '<div class="muted">At least 3 players are needed. Share the link or add bots.</div>' : ''}
+        </div>
+      </div>`;
+    document.getElementById('copy').onclick = () => navigator.clipboard.writeText(link).then(() => toast('Link copied')).catch(() => prompt('Invite link', link));
+    document.getElementById('leave').onclick = async () => {
+      if (session.mode === 'host') { if (confirm('Close this room for everyone?')) leaveNet(); return; }
+      if (session.mode === 'guest') { lobby('leave'); setTimeout(() => leaveNet(), 300); return; }
+      await lobby('leave'); leaveLocal();
+    };
+    if (isHost) {
+      document.getElementById('addBot').onclick = () => lobby('addBot');
+      document.getElementById('shuffle').onclick = () => lobby('shuffleSeats');
+      document.getElementById('start').onclick = () => lobby('start');
+      document.querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => lobby('kick', { playerId: b.dataset.kick })));
+      document.querySelectorAll('input[name=chart]').forEach((r) => (r.onchange = () => lobby('chart', { chart: r.value })));
+    }
+  }
+
+  // ---------- table view ----------
+  // Structure: opponents around the edge, shared cards in the middle,
+  // your own private hand / coins / collection along the bottom.
+
+  let drawerOpen = false;
+  let chartZoom = false;
+
+  const gemCard = (g, size = '', extra = '') => `<div class="pcard gemcard ${size} ${g ? '' : 'slot-empty'}" ${extra}>${g ? gem(g) : ''}</div>`;
+  const backCard = (size = '') => `<div class="pcard back ${size}"></div>`;
+  const deck = (count, kind, label) => `
+    <div class="deck ${kind}" title="${label}: ${count} left">
+      ${count ? `<div class="pcard back ${kind}"></div><div class="pcard back ${kind}"></div><div class="pcard back ${kind}"></div>` : '<div class="pcard slot-empty"></div>'}
+      <span class="count">${count}</span>
+    </div>`;
+
+  function lotCard(lot, size = '') {
+    if (!lot) return '<div class="pcard slot-empty"></div>';
+    if (lot.kind === 'treasure') {
+      const n = lot.effectiveGems;
+      return `<div class="pcard lot treasure ${size}" title="Treasure: take ${n} gem${n > 1 ? 's' : ''} from the offer"><div class="kind">Treasure</div><div class="pips">${'◆'.repeat(lot.gems)}</div>${n < lot.gems ? '<div class="sub">counts as 1</div>' : ''}</div>`;
+    }
+    if (lot.kind === 'loan') return `<div class="pcard lot loan ${size}" title="Loan: take ${lot.amount} now, repay ${lot.amount} at the end"><div class="kind">Loan</div><div class="amt">${lot.amount}</div></div>`;
+    return `<div class="pcard lot invest ${size}" title="Invest: your bid is locked here and returned with +${lot.amount} at the end"><div class="kind">Invest</div><div class="amt">+${lot.amount}</div></div>`;
+  }
+
+  const coins = (n, cls = '') => `<div class="coins ${cls}" title="${n} coins"><span class="coin"></span><b>${n}</b></div>`;
+
+  function missionCard(m, size = '') {
+    const req = Object.entries(m.required).flatMap(([g, c]) => Array(c).fill(g)).map((g) => gem(g, 'sm')).join('');
+    return `<div class="pcard mission ${size}" title="Mission: worth ${m.reward}"><div class="req">${req}</div><div class="reward">${m.reward}</div></div>`;
+  }
+
+  // Gems in a collection as small stacks per colour, plus loan/invest/mission cards.
+  function collection(g, p, size) {
+    const stacks = g.gemTypes.filter((t) => p.gems[t]).map((t) => `
+      <div class="cstack" style="--n:${Math.min(p.gems[t], 4)}">${Array.from({ length: Math.min(p.gems[t], 4) }, () => gemCard(t, size)).join('')}${p.gems[t] > 1 ? `<span class="badge-n">${p.gems[t]}</span>` : ''}</div>`).join('');
+    const others = [
+      ...p.loans.map((l) => `<div class="pcard lot loan ${size}" title="Loan: repay ${l.amount} at the end"><div class="kind">Loan</div><div class="amt">−${l.amount}</div></div>`),
+      ...p.invests.map((i) => `<div class="pcard lot invest ${size}" title="Investment: ${i.locked} locked + ${i.amount} at the end"><div class="kind">Invest</div><div class="amt">+${i.amount}</div><div class="locked">${coins(i.locked, 'tiny')}</div></div>`),
+      ...p.missions.map((m) => missionCard(m, size)),
+    ].join('');
+    return stacks + others || '<span class="empty-zone">no cards yet</span>';
+  }
+
+  // Bid token beside a seat: face-down while bidding, amount once revealed.
+  function bidToken(g, p) {
+    if (g.phase === 'bidding') return p.hasBid ? '<div class="token down" title="Bid placed">?</div>' : '<div class="token wait" title="Still deciding">…</div>';
+    if (g.phase === 'rps' && g.revealedBids) {
+      const tied = g.rps.tied.includes(p.id);
+      return `<div class="token up ${tied ? 'tied' : ''}" title="Bid">${g.revealedBids[p.id]}</div>`;
+    }
+    const la = g.lastAuction;
+    if (la && g.phase === 'reveal') return `<div class="token up ${la.winner === p.id ? 'won' : ''}" title="Bid">${la.bids[p.id]}</div>`;
+    return '';
+  }
+
+  function seat(g, p, pos) {
+    const acting = g.phase !== 'bidding' && g.waitingOn.includes(p.id);
+    const handCards = p.hand
+      ? p.hand.map((h) => gemCard(h, 'xs')).join('')
+      : Array.from({ length: p.handCount }, () => backCard('xs')).join('');
+    return `<div class="seat-zone ${pos} ${acting ? 'acting' : ''}">
+      <div class="seat-head">
+        <span class="seat-name">${esc(p.name)}</span>
+        ${g.prevWinner === p.id ? '<span class="crown" title="Won the last auction">♛</span>' : ''}
+        ${coins(p.coins)}
+        ${bidToken(g, p)}
+      </div>
+      <div class="seat-hand" title="Hand: ${p.handCount} secret gem${p.handCount === 1 ? '' : 's'}">${handCards}</div>
+      <div class="seat-coll">${collection(g, p, 'xs')}</div>
+    </div>`;
+  }
+
+  function valueDisplay(g) {
+    return `<div class="zone value-zone">
+      <div class="zone-label">Value display <button class="link" id="chartBtn" title="Show the value chart">chart ${esc(g.chart.id)}</button></div>
+      <div class="vd">${g.gemTypes.map((t) => {
+        const n = g.valueDisplay[t];
+        return `<div class="vd-col" title="${n} ${t} shown → ${g.currentValues[t]} per gem">
+          <div class="vd-val c-${t}">${g.currentValues[t]}</div>
+          <div class="cstack vstack" style="--n:${Math.max(n, 1)}">${n ? Array.from({ length: n }, () => gemCard(t, 'sm')).join('') : gemCard(null, 'sm')}${n > 1 ? `<span class="badge-n">${n}</span>` : ''}</div></div>`;
+      }).join('')}</div>
+    </div>`;
+  }
+
+  function chartModal(g) {
+    return `<div class="modal" id="chartModal"><div class="modal-card">
+      <h3>Value chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</h3>
+      <table class="chart"><tr><th>Gems shown</th>${g.chart.values.map((_, i) => `<th>${i}</th>`).join('')}</tr>
+      <tr><td class="lbl">Coins per gem</td>${g.chart.values.map((v) => `<td>${v}</td>`).join('')}</tr></table>
+      <p class="muted">Count a colour's cards in the value display, read its value here. Every hand is revealed at the end.</p>
+      <button id="closeModal">Close</button></div></div>`;
+  }
+
+  function promptBar(g, me) {
+    const name = (id) => esc(g.players.find((p) => p.id === id).name);
+    const lot = g.lot;
+    if (g.phase === 'bidding') {
+      const what = lot.kind === 'treasure'
+        ? `the ${g.gemOffer.filter(Boolean).slice(0, lot.effectiveGems).map((x) => `<b class="c-${x}">${x}</b>`).join(' + ')} gem${lot.effectiveGems > 1 ? 's' : ''}`
+        : lot.kind === 'loan' ? `a loan of <b>${lot.amount}</b>` : `an investment of <b>+${lot.amount}</b>`;
+      if (g.myBid !== null) return `<div class="prompt">You bid <b>${g.myBid}</b> for ${what}. Waiting for the others…</div>`;
+      if (bidDraftRound !== `${g.round}:${me.id}`) { bidDraft = '0'; bidDraftRound = `${g.round}:${me.id}`; }
+      return `<div class="prompt active">
+        <span>Secret bid for ${what}</span>
+        <div class="bidbox">
+          <button class="step" data-step="-1">−</button>
+          <input id="bid" type="number" min="0" max="${me.bidCap}" value="${esc(bidDraft)}">
+          <button class="step" data-step="1">+</button>
+          <button class="primary" id="bidBtn">Bid</button>
+        </div>
+        <span class="muted small">max ${me.bidCap}</span>
+      </div>`;
+    }
+    if (g.phase === 'rps') {
+      if (g.rps.tied.includes(me.id) && !g.rps.myChoice) {
+        return `<div class="prompt active"><span>Tie! Rock, paper, scissors${g.rps.round > 1 ? ` (try ${g.rps.round})` : ''}</span>
+          ${['rock', 'paper', 'scissors'].map((c) => `<button class="primary" data-rps="${c}" title="${c}">${{ rock: '✊', paper: '✋', scissors: '✌️' }[c]}</button>`).join('')}</div>`;
+      }
+      return `<div class="prompt">Tie between ${g.rps.tied.map(name).join(', ')}: rock, paper, scissors…</div>`;
+    }
+    if (g.phase === 'reveal') {
+      if (g.pendingReveal === me.id) return '<div class="prompt active">You won! Pick a gem from your hand to reveal.</div>';
+      return `<div class="prompt">${name(g.pendingReveal)} won and is revealing a gem…</div>`;
+    }
+    return '';
+  }
+
+  function lastLine(g) {
+    const la = g.lastAuction;
+    if (!la) return '';
+    const name = esc(g.players.find((p) => p.id === la.winner).name);
+    return `<div class="last" title="Last auction">${name} won for ${la.bid}${la.taken.length ? ` · ${la.taken.map((x) => gem(x, 'sm')).join('')}` : ''}${la.revealed ? ` · revealed ${gem(la.revealed, 'sm')}` : ''}</div>`;
+  }
+
+  function resultsModal(g) {
+    const r = g.result;
+    const win = new Set(r.winners);
+    const sorted = r.scores.slice().sort((a, b) => b.total - a.total);
+    const isHost = view.hostId === view.me;
+    return `<div class="modal"><div class="modal-card wide">
+      <h2>${win.size > 1 ? 'Shared victory!' : `${esc(sorted[0].name)} wins!`}</h2>
+      <div class="muted">Gem values: ${g.gemTypes.map((t) => `${gem(t, 'sm')}${r.values[t]}`).join('  ')}</div>
+      <table class="scores"><tr><th>Player</th><th>Coins</th><th>Gems</th><th>Loans</th><th>Invest</th><th>Missions</th><th>Total</th></tr>
+      ${sorted.map((s) => `<tr class="${win.has(s.id) ? 'win' : ''}"><td>${esc(s.name)}</td><td>${s.coins}</td><td>${s.gems}</td><td>${s.loans}</td><td>${s.invests}</td><td>${s.missions}</td><td>${s.total}</td></tr>`).join('')}
+      </table>
+      <div class="row">${view.local ? '<button class="primary" id="rematch">Play again</button><button id="exit">Change players</button>' : `${isHost ? '<button class="primary" id="rematch">Back to lobby</button>' : '<span class="muted">The host can start a new game.</span>'}<button id="exit">Leave room</button>`}<button id="hideResults">View table</button></div>
+    </div></div>`;
+  }
+  let resultsHidden = false;
+
+  function drawer(g) {
+    return `<aside class="drawer ${drawerOpen ? 'open' : ''}">
+      <div class="row" style="justify-content:space-between"><h3>History</h3><button class="small" id="closeDrawer">×</button></div>
+      <div class="log">${g.log.slice().reverse().map((l) => `<div><span class="r">R${l.round}</span>${esc(l.text)}</div>`).join('')}</div>
+    </aside>`;
+  }
+
+  // Opponents in clockwise order starting on your left, spread left → top → right.
+  function seatPositions(n) {
+    return { 1: ['top'], 2: ['left', 'right'], 3: ['left', 'top', 'right'], 4: ['left', 'top', 'top', 'right'] }[n];
+  }
+
+  function hiddenHand(g, me) {
+    const backs = Array.from({ length: me.handCount }, (_, i) => `<div class="pcard back" style="--i:${i - (me.handCount - 1) / 2}"></div>`).join('');
+    const peek = view.local && g.phase !== 'over'
+      ? `<div class="peek">${local.humans.map((id) => `<button class="small" data-peek="${id}">👁 ${esc(pname(id))}</button>`).join('')}</div>` : '';
+    return `<div class="fan">${backs || '<span class="empty-zone">empty</span>'}</div>${peek}`;
+  }
+
+  function publicBar(g) {
+    const names = g.waitingOn.map((id) => esc(g.players.find((p) => p.id === id).name)).join(', ');
+    return `<div class="prompt">${names ? `Waiting for ${names}…` : ''}</div>`;
+  }
+
+  function renderGame() {
+    const g = view.game;
+    const myIdx = g.players.findIndex((p) => p.id === g.me);
+    const me = g.players[myIdx];
+    const opps = g.players.slice(myIdx + 1).concat(g.players.slice(0, myIdx));
+    const pos = seatPositions(opps.length);
+    const at = (where) => opps.map((p, i) => (pos[i] === where ? seat(g, p, where) : '')).join('');
+    const focused = document.activeElement && document.activeElement.id === 'bid';
+    if (g.phase !== 'over') resultsHidden = false;
+    const canReveal = g.phase === 'reveal' && g.pendingReveal === me.id;
+
+    $roomInfo.innerHTML = `${view.local ? '' : `<span class="muted">Room</span> <b>${view.code}</b> · `}<span class="muted">Round ${g.round}</span> <button class="small" id="openDrawer">History</button>${view.local ? ' <button class="small" id="quitLocal">Quit</button>' : ''}`;
+    $app.innerHTML = `
+      <div class="table n${opps.length}">
+        <div class="seats-top">${at('top')}</div>
+        <div class="seats-left">${at('left')}</div>
+        <div class="seats-right">${at('right')}</div>
+
+        <div class="mid-area">
+          <div class="zone missions-zone">
+            <div class="zone-label">Missions</div>
+            <div class="cards">${g.missions.map((m) => missionCard(m, 'sm')).join('') || '<span class="empty-zone">all claimed</span>'}</div>
+          </div>
+          <div class="middle">
+            <div class="zone market">
+              <div class="market-row">
+                ${deck(g.gemDeckCount, 'gemback', 'Gem deck')}
+                <div class="offer-slot">${gemCard(g.gemOffer[0])}<span>1st</span></div>
+                <div class="offer-slot">${gemCard(g.gemOffer[1])}<span>2nd</span></div>
+              </div>
+              <div class="market-row">
+                ${deck(g.auctionDeckCount, 'aucback', 'Auction deck')}
+                <div class="offer-slot ${g.phase === 'bidding' ? 'live' : ''}">${lotCard(g.lot)}<span>on auction</span></div>
+                ${lastLine(g)}
+              </div>
+            </div>
+            ${valueDisplay(g)}
+          </div>
+        </div>
+
+        <div class="me-zone ${g.phase !== 'bidding' && g.waitingOn.includes(me.id) ? 'acting' : ''}">
+          ${g.phase === 'over' ? '' : view.local && !view.private ? publicBar(g) : promptBar(g, me)}
+          <div class="me-row">
+            <div class="zone hand-zone">
+              <div class="zone-label">🔒 ${view.local && local.humans.length > 1 ? `${esc(me.name)}'s hand` : 'Your hand'}${view.local && local.peeking ? ' <button class="small" id="hideHand">Hide</button>' : ''}</div>
+              ${me.hand === null ? hiddenHand(g, me) : `<div class="fan ${canReveal ? 'pick' : ''}">${me.hand.length ? me.hand.map((h, i) => gemCard(h, '', `style="--i:${i - (me.hand.length - 1) / 2}" ${canReveal ? `data-reveal="${h}" role="button" title="Reveal ${h}"` : ''}`)).join('') : '<span class="empty-zone">empty</span>'}</div>`}
+            </div>
+            <div class="zone purse">
+              <div class="zone-label">${esc(me.name)} ${g.prevWinner === me.id ? '<span class="crown">♛</span>' : ''}</div>
+              ${coins(me.coins, 'big')}
+              ${bidToken(g, me)}
+            </div>
+            <div class="zone coll-zone">
+              <div class="zone-label">Collection</div>
+              <div class="seat-coll">${collection(g, me, 'sm')}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      ${drawer(g)}
+      ${chartZoom ? chartModal(g) : ''}
+      ${g.phase === 'over' && !resultsHidden ? resultsModal(g) : ''}`;
+
+    const bid = document.getElementById('bid');
+    if (bid) {
+      const submit = () => act({ type: 'bid', amount: parseInt(bid.value || '0', 10) });
+      bid.oninput = () => { bidDraft = bid.value; };
+      bid.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
+      document.getElementById('bidBtn').onclick = submit;
+      document.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => {
+        const v = Math.max(0, Math.min(me.bidCap, (parseInt(bid.value || '0', 10) || 0) + Number(b.dataset.step)));
+        bid.value = bidDraft = String(v);
+      }));
+      if (focused) bid.focus();
+    }
+    document.querySelectorAll('[data-rps]').forEach((b) => (b.onclick = () => act({ type: 'rps', choice: b.dataset.rps })));
+    document.querySelectorAll('[data-reveal]').forEach((b) => (b.onclick = () => act({ type: 'reveal', gem: b.dataset.reveal })));
+    const on = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+    on('openDrawer', () => { drawerOpen = !drawerOpen; render(); });
+    on('closeDrawer', () => { drawerOpen = false; render(); });
+    on('chartBtn', () => { chartZoom = true; render(); });
+    on('closeModal', () => { chartZoom = false; render(); });
+    on('hideResults', () => { resultsHidden = true; render(); });
+    if (view.local) {
+      on('rematch', () => startLocal(local.setup));
+      on('exit', () => quitLocal());
+      on('hideHand', () => { local.peeking = false; local.viewer = null; localStep(); });
+      document.querySelectorAll('[data-peek]').forEach((b) => (b.onclick = () => { local.curtain = { id: b.dataset.peek, peek: true }; renderLocal(); }));
+      on('quitLocal', () => { if (confirm('Quit this game?')) quitLocal(); });
+    } else {
+      on('rematch', () => request('rematch'));
+      on('exit', () => (session.mode ? leaveNet() : leaveLocal()));
+    }
+  }
+
+  function render() {
+    if (local) return renderLocal();
+    if (!session) return renderHome();
+    if (!view) {
+      $app.innerHTML = `<div class="center muted">Connecting… <button class="small" id="cancelConn">Cancel</button></div>`;
+      document.getElementById('cancelConn').onclick = () => (session.mode ? leaveNet() : leaveLocal());
+      return;
+    }
+    if (!view.game) $roomInfo.innerHTML = `<span class="muted">Room</span> <b>${view.code}</b>`;
+    if (!view.seats.some((s) => s.id === view.me)) return session.mode ? leaveNet('You were removed from the room.') : leaveLocal('You were removed from the room.');
+    if (!view.game) return renderLobby();
+    renderGame();
+  }
+
+  // Joining a different room via link drops the saved session.
+  const linkRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  if (session && linkRoom && linkRoom !== session.code) saveSession(null);
+  if (session && session.mode === 'host') {
+    const saved = JSON.parse(localStorage.getItem(HOST_KEY) || 'null');
+    if (saved && saved.code === session.code) openHost(saved); else saveSession(null);
+  } else if (session && session.mode === 'guest') openGuest();
+  else if (session && STATIC) saveSession(null);
+  else if (session) connect();
+  render();
+})();
+
+</script>
+</body>
+</html>
