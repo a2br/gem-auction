@@ -238,3 +238,9 @@ test('seats name their bot; unknown or missing names play as the default bot', (
   delete r.seats[2].bot; // a seat saved before bots had names
   assert.deepStrictEqual(Room.view(r, 'h', ['h']).seats.map((s) => s.bot), [null, 'easy', bots.DEFAULT, bots.DEFAULT]);
 });
+
+test('createGame refuses chart names inherited from Object.prototype', () => {
+  for (const chart of ['toString', '__proto__', 'constructor']) {
+    assert.throws(() => E.createGame(players(3), { chart }), /Unknown value chart/, chart);
+  }
+});

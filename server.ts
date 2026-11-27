@@ -68,7 +68,12 @@ function loadRooms() {
     if (!(e instanceof Error && 'code' in e && e.code === 'ENOENT')) console.error('could not load rooms:', errorMessage(e));
     return;
   }
-  for (const r of data.rooms || []) rooms.set(r.code, { ...r, clients: new Set(), botTimer: null });
+  for (const r of data.rooms || []) {
+    // A room saved with an unknown chart would crash the server on its next
+    // bot turn, and again on every restart: skip it.
+    if (!C.isChartId(r.chart) || (r.game && !C.isChartId(r.game.chart))) { console.error(`skipped saved room ${r.code}: unknown chart`); continue; }
+    rooms.set(r.code, { ...r, clients: new Set(), botTimer: null });
+  }
   console.log(`restored ${rooms.size} room(s)`);
 }
 
@@ -155,10 +160,11 @@ function scheduleBots(room: ServerRoom) {
     const game = room.game;
     if (!game || game.phase === 'over') return;
     const seat = room.seats.find((s) => s.id === botId);
-    const act = bots.decideFor(game, botId, seat && seat.bot);
-    if (act) {
-      try { engine.applyAction(game, botId, act); } catch (e) { console.error('bot error', errorMessage(e)); return; }
-    }
+    // Inside a timer nothing catches a throw, which would end the process.
+    try {
+      const act = bots.decideFor(game, botId, seat && seat.bot);
+      if (act) engine.applyAction(game, botId, act);
+    } catch (e) { console.error('bot error', errorMessage(e)); return; }
     broadcast(room);
   }, 500 + Math.random() * 900);
 }
@@ -188,7 +194,8 @@ function send(res: http.ServerResponse, status: number, obj: unknown) {
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 function serveStatic(pathname: string, res: http.ServerResponse) {
-  let p = decodeURIComponent(pathname);
+  let p: string;
+  try { p = decodeURIComponent(pathname); } catch { res.writeHead(400); return res.end('Bad request'); }
   if (p === '/' || !path.extname(p)) p = '/index.html';
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
@@ -348,7 +355,10 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url ?? '/', 'http://x');
+  // A throw in this async handler is an unhandled rejection, which ends the
+  // process: a malformed request target gets 400 instead.
+  let url: URL;
+  try { url = new URL(req.url ?? '/', 'http://x'); } catch { res.writeHead(400); return res.end('Bad request'); }
   const parts = url.pathname.split('/').filter(Boolean);
   const module = MODULES.get(url.pathname);
   if (module !== undefined) {
@@ -379,4 +389,4 @@ if (import.meta.main) {
   server.listen(PORT, () => console.log(`Gem Auction ${BUILD} running on http://localhost:${PORT}`));
 }
 
-export { server, rooms };
+export { server, rooms, loadRooms };

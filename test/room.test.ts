@@ -62,3 +62,11 @@ test('peer-to-peer room: only the host moves seats, and only before the game', (
 });
 
 // The server's moveSeat endpoint is tested in server.test.ts.
+
+test('peer-to-peer room: chart names inherited from Object.prototype are refused', () => {
+  const room = Room.createRoom('ABCD', { id: 'h', name: 'H' });
+  for (const chart of ['toString', '__proto__', 'constructor']) {
+    assert.throws(() => Room.lobbyOp(room, 'h', { op: 'chart', chart }), /Unknown chart/, chart);
+  }
+  assert.strictEqual(room.chart, 'A');
+});
