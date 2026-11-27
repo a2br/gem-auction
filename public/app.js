@@ -13,11 +13,11 @@
   })();
   const setUrl = (u) => { try { history.replaceState(null, '', u); } catch {} };
   // confirm() is unavailable in some frames: ask for a second click instead.
-  function confirmClick(btn, fn) {
+  function confirmClick(btn, fn, label = 'Click again to confirm') {
     if (btn.dataset.armed) return fn();
     const old = btn.textContent;
     btn.dataset.armed = '1';
-    btn.textContent = 'Click again to confirm';
+    btn.textContent = label;
     setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = old; } }, 3000);
   }
 
@@ -46,7 +46,6 @@
   const ic = (p, fill = false) => `<svg class="ic" viewBox="0 0 24 24" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const ICON = {
     lock: ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
-    globe: ic('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
     device: ic('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>'),
     history: ic('<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'),
     help: ic('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 4M12 17.2v.1"/>'),
@@ -159,6 +158,7 @@
       trail: [], seen: Object.fromEntries(humans.map((id) => [id, 0])), catchup: null };
     store.setItem('gemauction.localsetup', JSON.stringify(setup));
     resetPacing(); // a new table (also after "Play again"): the deal plays out
+    leaveSetupUrl();
     localStep();
   }
 
@@ -169,12 +169,14 @@
     localStep();
   }
 
-  function quitLocal() {
+  // screen: where to land, 'main' (the home page) or 'device' (the setup, to
+  // change players after a game).
+  function quitLocal(screen = 'main') {
     if (local) { clearTimeout(local.timer); stopCatchUp(); }
     local = null; view = null;
     resetPacing();
     store.removeItem(LOCAL_KEY);
-    render();
+    goHome(screen);
   }
 
   function localAct(action) {
@@ -384,19 +386,21 @@
 
   function renderLocalSetup() {
     const charts = window.GemConfig.VALUE_CHARTS;
-    const saved = JSON.parse(store.getItem('gemauction.localsetup') || 'null') || { names: ['', ''], bots: 2, chart: 'A' };
+    // First time here: the name typed on the home page is player 1.
+    const saved = JSON.parse(store.getItem('gemauction.localsetup') || 'null') || { names: [store.getItem('gemauction.name') || '', ''], bots: 2, chart: 'A' };
     const hasSaved = !!store.getItem(LOCAL_KEY);
     return `<section class="card play-card" id="localCard">
       <div class="play-head"><span class="play-icon">${ICON.device}</span><div><h2>Play on this device</h2>
         <p class="muted">Pass one device around for secret moves. Bots fill empty seats.</p></div></div>
-      ${hasSaved ? '<button class="primary wide" id="resumeLocal">Continue the unfinished game</button>' : ''}
       <div class="field-label">Players</div>
       <div class="stack-sm" id="humans">${saved.names.map(humanRow).join('')}</div>
       <div class="row"><button class="small ghost" id="addHuman">+ Add a person</button></div>
       <div class="field-row"><label class="field-label" for="bots">Bots</label><select id="bots"></select><select id="botLevel" aria-label="Bot level">${botOptions(Bots.known(saved.botLevel))}</select><span class="muted small" id="total"></span></div>
       <div class="field-label">Value chart</div>
       ${chartPicker(charts, saved.chart || 'A', 'lchart', true)}
-      <button class="primary wide" id="startLocal">Start game</button>
+      <p class="muted small">Coins per gem with 0 to ${Object.values(charts)[0].values.length - 1} of a colour revealed. A is best for a first game.</p>
+      <button class="primary wide big" id="startLocal">Start game</button>
+      ${hasSaved ? '<p class="muted small setup-note">This replaces the unfinished game on this device.</p>' : ''}
     </section>`;
   }
 
@@ -424,8 +428,6 @@
     sync();
     const chart = () => (document.querySelector('input[name=lchart]:checked') || { value: 'A' }).value;
     document.getElementById('startLocal').onclick = () => startLocal({ names: names(), bots: Number($bots.value), botLevel: document.getElementById('botLevel').value, chart: chart() });
-    const r = document.getElementById('resumeLocal');
-    if (r) r.onclick = resumeLocal;
   }
 
   // ---------- online play without a server (peer to peer, WebRTC) ----------
@@ -891,31 +893,92 @@
     leaveLocal();
   }
 
+  // ---------- home ----------
+  // One path through the page: your name, then New game, which opens a room
+  // where you invite friends or add bots (the lobby). Joining with a code is
+  // the quiet second option. Playing on one shared device has its own setup
+  // screen (#device, so the browser's Back button returns home), and an
+  // unfinished game on this device comes first when there is one.
+  const DEVICE_HASH = '#device';
+  let homeScreen = location.hash === DEVICE_HASH ? 'device' : 'main';
+  const urlWithoutHash = () => location.href.split('#')[0];
+  function goHome(screen) {
+    if (screen !== homeScreen) {
+      try {
+        if (screen === 'device') history.pushState({ home: 'device' }, '', DEVICE_HASH);
+        else if (history.state && history.state.home === 'device') history.back();
+        else history.replaceState(null, '', urlWithoutHash());
+      } catch {}
+      homeScreen = screen;
+    }
+    render();
+  }
+  // Starting a game from the setup screen: a refresh or a later quit lands on
+  // the home page, not the setup.
+  function leaveSetupUrl() {
+    if (homeScreen === 'main') return;
+    homeScreen = 'main';
+    try { history.replaceState(null, '', urlWithoutHash()); } catch {}
+  }
+  window.addEventListener('popstate', () => {
+    const screen = location.hash === DEVICE_HASH ? 'device' : 'main';
+    if (screen === homeScreen) return;
+    homeScreen = screen;
+    if (!session && !local) render();
+  });
+
+  const heroGems = () => `<div class="hero-gems" aria-hidden="true">${['blue', 'green', 'pink', 'purple', 'yellow'].map((g, i) => gemCard(g, 'hero', `style="--i:${i - 2}"`)).join('')}</div>`;
+  const rulesTool = () => `<div class="tools"><button class="small ghost icon" id="rulesBtn" aria-label="How to play">${ICON.help}<span class="lbl">How to play</span></button></div>`;
+
+  // The unfinished pass-and-play game saved on this device, in a few words.
+  function savedLocalGame() {
+    let saved = null;
+    try { saved = JSON.parse(store.getItem(LOCAL_KEY) || 'null'); } catch {}
+    const ps = saved && saved.state && saved.state.players;
+    if (!Array.isArray(ps) || saved.state.phase === 'over') return null;
+    const bots = ps.filter((p) => p.isBot).length;
+    const who = list([...ps.filter((p) => !p.isBot).map((p) => esc(displayName(p.name))), ...(bots ? [`${bots} bot${bots > 1 ? 's' : ''}`] : [])]);
+    return { who, round: saved.state.round || 0 };
+  }
+
   function renderHome() {
     document.title = 'Gem Auction';
-    $roomInfo.innerHTML = `<div class="tools"><button class="small ghost icon" id="rulesBtn" aria-label="How to play">${ICON.help}<span class="lbl">How to play</span></button></div>`;
+    $roomInfo.innerHTML = rulesTool();
     const preset = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
     if (/^[A-Z]{4}$/.test(preset)) return renderInvite(preset);
+    if (homeScreen === 'device') return renderDeviceSetup();
     const savedName = store.getItem('gemauction.name') || '';
-    const artifactNote = IN_ARTIFACT ? ' Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).' : '';
-    const online = `<label class="field"><span class="field-label">Your name</span><input id="name" maxlength="20" value="${esc(savedName)}" autocomplete="nickname" placeholder="e.g. Mia"></label>
-         <button class="primary wide" id="create">Create a room</button>
-         <div class="or"><span>or join a room</span></div>
-         <div class="join-row"><input id="code" class="code-input" placeholder="CODE" maxlength="4" aria-label="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="join">Join</button></div>`;
+    const resume = savedLocalGame();
+    const next = IN_ARTIFACT ? 'Next, share the room code with friends or add bots.' : 'Next, invite friends with a link or add bots.';
+    const artifactNote = IN_ARTIFACT ? '<p class="muted small start-note">Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).</p>' : '';
     $app.innerHTML = `
       <div class="home">
         <section class="hero">
-          <div class="hero-gems" aria-hidden="true">${['blue', 'green', 'pink', 'purple', 'yellow'].map((g, i) => gemCard(g, 'hero', `style="--i:${i - 2}"`)).join('')}</div>
+          ${heroGems()}
           <h1>Gem Auction</h1>
           <p class="lede">A sealed-bid auction card game for 3 to 5 players.</p>
         </section>
-        <div class="play-grid">
-          <section class="card play-card">
-            <div class="play-head"><span class="play-icon">${ICON.globe}</span><div><h2>Play online</h2>
-              <p class="muted">Each player on their own device. Create a room and share the code.${artifactNote}</p></div></div>
-            ${online}
+        <div class="start">
+          ${resume ? `<section class="card resume-card">
+            <div class="resume-text"><div class="eyebrow">Unfinished game${resume.round ? ` · round ${resume.round}` : ''}</div>
+              <p>${resume.who}</p></div>
+            <div class="resume-actions"><button class="small ghost" id="discardLocal">Discard</button><button class="primary" id="resumeLocal">${ICON.play}<span>Continue</span></button></div>
+          </section>` : ''}
+          <section class="card start-card">
+            <label class="field"><span class="field-label">Your name</span><input id="name" maxlength="20" value="${esc(savedName)}" autocomplete="nickname" placeholder="e.g. Mia"></label>
+            <div class="start-go">
+              <button class="${resume ? '' : 'primary'} wide big" id="create">New game</button>
+              <p class="muted small">${next}</p>
+            </div>
+            <div class="or"><span>or join with a code</span></div>
+            <div class="join-row"><input id="code" class="code-input" placeholder="CODE" maxlength="4" aria-label="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="join">Join</button></div>
+            ${artifactNote}
           </section>
-          ${renderLocalSetup()}
+          <button class="device-link" id="toDevice" aria-labelledby="deviceTitle" aria-describedby="deviceSub">
+            <span class="play-icon">${ICON.device}</span>
+            <span class="device-text"><b id="deviceTitle">Play on this device</b><span class="muted" id="deviceSub">Pass it around for the secret moves</span></span>
+            <span class="device-arrow">${ICON.arrow}</span>
+          </button>
         </div>
         <section class="how" aria-labelledby="howTitle">
           <div class="how-head"><h2 id="howTitle">How to play</h2></div>
@@ -924,9 +987,17 @@
         </section>
       </div>
       ${rulesOpen ? rulesModal() : ''}`;
-    wireLocalSetup();
     wireRules();
-    const name = () => { const n = document.getElementById('name').value.trim(); store.setItem('gemauction.name', n); return n; };
+    const $name = document.getElementById('name');
+    // Kept as you type, so it carries over to the one-device setup.
+    $name.oninput = () => store.setItem('gemauction.name', $name.value.trim());
+    const name = () => { const n = $name.value.trim(); store.setItem('gemauction.name', n); return n; };
+    document.getElementById('toDevice').onclick = () => goHome('device');
+    if (resume) {
+      document.getElementById('resumeLocal').onclick = resumeLocal;
+      const d = document.getElementById('discardLocal');
+      d.onclick = () => confirmClick(d, () => { store.removeItem(LOCAL_KEY); render(); }, 'Really discard?');
+    }
     document.getElementById('create').onclick = async () => {
       if (STATIC) return hostRoom(name());
       try { const r = await post('/api/create', { name: name() }); saveSession(r); setUrl(`/?room=${r.code}`); connect(); }
@@ -943,15 +1014,29 @@
     document.getElementById('code').onkeydown = (e) => { if (e.key === 'Enter') join(); };
   }
 
+  // Pass-and-play setup, on its own screen: who is at the device, bots, chart.
+  function renderDeviceSetup() {
+    document.title = 'Play on this device · Gem Auction';
+    $app.innerHTML = `
+      <div class="setup-page">
+        <button class="ghost small back-link" id="backHome">${ICON.left}<span>Back</span></button>
+        ${renderLocalSetup()}
+      </div>
+      ${rulesOpen ? rulesModal() : ''}`;
+    wireLocalSetup();
+    wireRules();
+    document.getElementById('backHome').onclick = () => goHome('main');
+  }
+
   // An invite link (?room=CODE): one thing to do, join. The room's host and
   // player count come from the server when there is one.
   function renderInvite(code) {
     document.title = `Join room ${code} · Gem Auction`;
-    $roomInfo.innerHTML = `<div class="tools"><button class="small ghost icon" id="rulesBtn" aria-label="How to play">${ICON.help}<span class="lbl">How to play</span></button></div>`;
+    $roomInfo.innerHTML = rulesTool();
     $app.innerHTML = `
       <div class="invite-page">
         <section class="card invite-card">
-          <div class="hero-gems" aria-hidden="true">${['blue', 'green', 'pink', 'purple', 'yellow'].map((g, i) => gemCard(g, 'hero', `style="--i:${i - 2}"`)).join('')}</div>
+          ${heroGems()}
           <h1 id="inviteTitle">Join room <span class="code-inline">${esc(code)}</span></h1>
           <p class="muted" id="inviteSub">Gem Auction</p>
           <div class="invite-form" id="inviteForm">
@@ -1927,7 +2012,7 @@
     if (view.local) {
       on('skipCatchUp', () => endCatchUp(true));
       on('rematch', () => startLocal(local.setup));
-      on('exit', () => quitLocal());
+      on('exit', () => quitLocal('device'));
       on('hideHand', () => { local.peeking = false; local.viewer = null; localStep(); });
       document.querySelectorAll('[data-peek]').forEach((b) => (b.onclick = () => { local.curtain = { id: b.dataset.peek, peek: true }; renderLocal(); }));
       on('quitLocal', () => confirmClick(document.getElementById('quitLocal'), quitLocal));
