@@ -63,6 +63,9 @@
     play: ic('<path d="M7 4.5v15l12.5-7.5z"/>', true),
     grip: ic('<circle cx="9" cy="6" r=".9"/><circle cx="15" cy="6" r=".9"/><circle cx="9" cy="12" r=".9"/><circle cx="15" cy="12" r=".9"/><circle cx="9" cy="18" r=".9"/><circle cx="15" cy="18" r=".9"/>', true),
   };
+  // A key hint on a control (keys.js). Shown only where there is a keyboard
+  // and a mouse; screen readers get aria-keyshortcuts instead.
+  const keycap = (k) => `<kbd class="keycap hint" aria-hidden="true">${esc(k)}</kbd>`;
   // Names: bots are seated as "Ada (bot)"; show the name and a separate bot tag.
   const isBotName = (n) => / \(bot\)$/.test(n);
   const displayName = (n) => String(n).replace(/ \(bot\)$/, '');
@@ -309,6 +312,7 @@
   }
 
   let curtainTimer = null;
+  let curtainAt = 0; // when the pass-the-device screen last appeared (see the keyboard section)
   function localView(state, viewer, anchor) {
     const g = Engine.viewFor(state, viewer);
     g.me = anchor;
@@ -335,6 +339,7 @@
       if (!local || local.curtain !== c || local.catchup) return;
       local.curtainUp = c;
       $app.insertAdjacentHTML('beforeend', curtainHtml(g, c));
+      curtainAt = performance.now();
       const go = document.getElementById('curtainGo');
       if (go) go.onclick = () => {
         local.viewer = local.anchor = c.id;
@@ -378,7 +383,7 @@
       <div class="curtain-name">${name}</div>
       ${recap}
       <p class="curtain-task">${task}</p>
-      <button class="primary big" id="curtainGo">I'm ${name}, show my cards</button>
+      <button class="primary big" id="curtainGo" aria-keyshortcuts="Enter Space">I'm ${name}, show my cards${keycap('↵')}</button>
       ${c.peek ? '<button class="ghost" id="curtainCancel">Cancel</button>' : ''}
     </div></div>`;
   }
@@ -863,6 +868,7 @@
         <section><h3>Ties</h3><p>Round 1: rock-paper-scissors. Later: the tied player closest clockwise after the previous winner.</p></section>
         <section><h3>Setup</h3><p>3 players: 35 coins, 5 gems in hand. 4 players: 25 and 4. 5 players: 20 and 3.</p></section>
       </div>
+      <p class="keys-note kb-only">Playing with a keyboard? Press <kbd class="keycap">?</kbd> during a game for the shortcuts.</p>
       <div class="row end"><button class="primary" id="closeRules2">Got it</button></div>
     </div></div>`;
   }
@@ -1505,10 +1511,10 @@
         <div class="bidrow">
           <div class="bidbox">
             <button class="stepbtn" data-step="-1" aria-label="One less">−</button>
-            <input id="bid" type="number" inputmode="numeric" min="0" max="${me.bidCap}" value="${esc(bidDraft)}" aria-label="Your bid, 0 to ${me.bidCap}">
+            <input id="bid" type="number" inputmode="numeric" min="0" max="${me.bidCap}" value="${esc(bidDraft)}" aria-label="Your bid, 0 to ${me.bidCap}" title="Type your bid, ↑ ↓ to change it, Enter to bid">
             <button class="stepbtn" data-step="1" aria-label="One more">+</button>
           </div>
-          <button class="primary" id="bidBtn">Bid</button>
+          <button class="primary" id="bidBtn">Bid${keycap('↵')}</button>
           <span class="bid-cap" title="${lot.kind === 'loan' ? `Your ${me.coins} coins + the ${lot.amount} loan` : 'Your coins'}">max ${me.bidCap}</span>
         </div>
       </div>`;
@@ -1520,7 +1526,7 @@
         return `<div class="prompt active"><div class="prompt-main">
             <div class="prompt-title"><span class="your-move">Tie</span> with ${list(others)} at ${bid}${g.rps.round > 1 ? ` · again` : ''}${tipBtn()}</div>
             ${tip('First-round ties are settled by rock-paper-scissors. The winner pays their bid.')}</div>
-          <div class="rps">${['rock', 'paper', 'scissors'].map((c) => `<button class="rps-btn" data-rps="${c}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span></button>`).join('')}</div></div>`;
+          <div class="rps">${['rock', 'paper', 'scissors'].map((c) => `<button class="rps-btn" data-rps="${c}" aria-keyshortcuts="${c[0].toUpperCase()}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span>${keycap(c[0].toUpperCase())}</button>`).join('')}</div></div>`;
       }
       return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">Tie: ${list(g.rps.tied.map(name))} at ${bid}
         <span class="muted">· ${g.rps.myChoice ? `you chose ${EMO[g.rps.myChoice]}` : 'rock-paper-scissors'}</span></div></div></div>`;
@@ -1928,7 +1934,7 @@
       const now = g.currentValues[h];
       const next = valueAt(vals, g.valueDisplay[h] + 1);
       const what = next === null ? `all ${PER_TYPE} ${h} would be revealed, so nobody can hold ${h}` : `${h} goes from ${now} to ${next} each`;
-      return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect"><span class="num">${now}→${next === null ? '–' : next}</span></span></button>`;
+      return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
     }).join('');
     return `<div class="fan ${canReveal ? 'pick' : ''}" data-k="hand:${me.id}">${cards}</div>`;
   }
@@ -2012,7 +2018,8 @@
     const myIdx = g.players.findIndex((p) => p.id === g.me);
     const me = g.players[myIdx];
     const opps = g.players.slice(myIdx + 1).concat(g.players.slice(0, myIdx));
-    const focused = document.activeElement && document.activeElement.id === 'bid';
+    // The table is redrawn on every update: keep keyboard focus on the same control.
+    const focusId = document.activeElement && document.activeElement.id;
     if (g.phase !== 'over') resultsHidden = false;
     const privateView = (!view.local || view.private) && !view.catchup;
     const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
@@ -2035,7 +2042,7 @@
       </div>
       <div class="tools">
         <button class="small ghost icon" id="rulesBtn" title="How to play" aria-label="How to play">${ICON.help}<span class="lbl">Rules</span></button>
-        <button class="small ghost icon" id="openDrawer" title="History" aria-label="History">${ICON.history}<span class="lbl">History</span></button>
+        <button class="small ghost icon" id="openDrawer" title="History (H)" aria-label="History" aria-keyshortcuts="H">${ICON.history}<span class="lbl">History</span></button>
         <button class="small ghost icon" id="speedBtn" title="Animation speed (click to change)" aria-label="Animation speed: ${speedName}">${ICON.speed}<span class="lbl">${speedLabel()}</span></button>
         ${view.local ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
           : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${session.mode === 'host' ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="Leave">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`}
@@ -2055,7 +2062,15 @@
       </div>
       ${drawer(g)}
       ${rulesOpen ? rulesModal() : ''}
+      ${keysOpen ? keysModal() : ''}
       ${g.phase === 'over' && !resultsHidden ? resultsModal(g, view) : ''}`;
+    const refocus = focusId && document.getElementById(focusId);
+    if (refocus) {
+      refocus.focus({ preventScroll: true });
+      // focus() puts the caret at the start (number boxes can't set it):
+      // setting the value again moves it to the end, so typing carries on there
+      if (refocus.id === 'bid') { const v = refocus.value; refocus.value = ''; refocus.value = v; }
+    }
 
     // Grey out your controls once you act: the table may still be animating
     // the previous move, so the next view can take a moment. They stay off
@@ -2075,13 +2090,8 @@
         act({ type: 'bid', amount });
       };
       bid.oninput = () => { bidDraft = bid.value; };
-      bid.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
-      document.getElementById('bidBtn').onclick = submit;
-      document.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => {
-        const v = Math.max(0, Math.min(me.bidCap, (parseInt(bid.value || '0', 10) || 0) + Number(b.dataset.step)));
-        bid.value = bidDraft = String(v);
-      }));
-      if (focused) bid.focus();
+      document.getElementById('bidBtn').onclick = submit; // Enter in the box: see the keyboard section
+      document.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => stepBid(Number(b.dataset.step))));
     }
     document.querySelectorAll('[data-rps]').forEach((b) => (b.onclick = () => {
       sent(); pendingMove = { key: moveKey(raw), type: 'rps', value: b.dataset.rps }; act({ type: 'rps', choice: b.dataset.rps });
@@ -2114,6 +2124,7 @@
     on('tipsYes', () => setTips(true));
     on('tipsNo', () => setTips(false));
     wireRules();
+    wireKeys();
     const toggleHelp = (open) => {
       lotHelpRound = open ? g.round : null;
       const el = document.getElementById('lotExplain');
@@ -2142,15 +2153,118 @@
     }
   }
 
-  // Escape closes whatever is open on top of the table.
+  // ---------- keyboard ----------
+  // keys.js decides what a key means from what is on screen; this reads the
+  // page for it and acts, by clicking the same buttons a mouse would, so a
+  // key goes through the same checks (a move already sent, a refused move).
+  const Keys = window.GemKeys;
+  // The pass-the-device screen ignores Enter for this long after it appears,
+  // so the previous player's extra Enter can't show the next player's cards.
+  const CURTAIN_GUARD = 600;
+  const MODALS = { rulesModal: 'rules', keysModal: 'keys' };
+
+  let keysOpen = false;
+  let keysReturn = null; // id of what had focus before the shortcuts opened
+  function keysModal() {
+    const groups = Keys.SHEET.map(([title, rows]) => `<section class="keys-group"><h3>${esc(title)}</h3>
+      <dl class="keys-list">${rows.map(([ks, what]) => `<dt>${ks.map((k) => `<kbd class="keycap">${esc(k)}</kbd>`).join('')}</dt><dd>${esc(what)}</dd>`).join('')}</dl></section>`).join('');
+    return `<div class="modal" id="keysModal" role="dialog" aria-modal="true" aria-labelledby="keysTitle"><div class="modal-card keys-card">
+      <div class="modal-head"><h2 id="keysTitle">Keyboard shortcuts</h2><button class="icon ghost" id="closeKeys" aria-label="Close">${ICON.close}</button></div>
+      ${groups}</div></div>`;
+  }
+  function wireKeys() {
+    const m = document.getElementById('keysModal');
+    if (!m) return;
+    m.onclick = (e) => { if (e.target === m) setKeys(false); };
+    document.getElementById('closeKeys').onclick = () => setKeys(false);
+  }
+  function setKeys(open) {
+    keysOpen = open;
+    const m = document.getElementById('keysModal');
+    if (open && !m) {
+      keysReturn = document.activeElement && document.activeElement.id;
+      $app.insertAdjacentHTML('beforeend', keysModal());
+      wireKeys();
+      document.getElementById('closeKeys').focus();
+    } else if (!open && m) {
+      m.remove();
+      const back = keysReturn && document.getElementById(keysReturn);
+      if (back) back.focus();
+      keysReturn = null;
+    }
+  }
+
+  // Bid box: one more / one less (also the − and + buttons), within 0..max.
+  function stepBid(delta) {
+    const bid = document.getElementById('bid');
+    if (!bid) return;
+    const v = (parseInt(bid.value || '0', 10) || 0) + delta;
+    bid.value = bidDraft = String(Math.max(0, Math.min(Number(bid.max), v)));
+  }
+
+  function keyContext() {
+    const a = document.activeElement;
+    const tag = a ? a.tagName : '';
+    const focus = !a || a === document.body ? null : a.id === 'bid' ? 'bid'
+      : a.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ? 'field' : 'button';
+    const top = [...$app.querySelectorAll('.modal')].pop(); // same z-index: the last one is on top
+    // your controls are greyed out (and ignored) once a move is sent
+    const prompt = $app.querySelector('.dock > [data-k="prompt"]');
+    const live = !!prompt && !prompt.classList.contains('sent');
+    const cards = $app.querySelectorAll('.fan.pick [data-reveal]').length;
+    const curtain = document.querySelector('.curtain');
+    return {
+      table: !!$app.querySelector('.table'),
+      focus,
+      curtain: curtain ? { ready: performance.now() - curtainAt >= CURTAIN_GUARD, peek: !!document.getElementById('curtainCancel') } : null,
+      modal: top ? MODALS[top.id] || (top.dataset.k === 'results' ? 'results' : 'other') : null,
+      replay: !!replay && !!$app.querySelector('.replay'),
+      drawer: !!$app.querySelector('.drawer.open'),
+      explainer: !!$app.querySelector('#lotExplain:not(.hidden)'),
+      catchup: !!document.getElementById('skipCatchUp'),
+      move: !live ? null
+        : document.getElementById('bidBtn') ? { kind: 'bid' }
+          : prompt.querySelector('[data-rps]') ? { kind: 'rps' }
+            : cards ? { kind: 'reveal', cards } : null,
+    };
+  }
+
+  function closeLayer(what) {
+    if (what === 'keys') return setKeys(false);
+    if (what === 'rules') { rulesOpen = false; const m = document.getElementById('rulesModal'); if (m) m.remove(); return; }
+    if (what === 'replay') return closeReplay();
+    const btn = document.getElementById({ results: 'hideResults', drawer: 'closeDrawer', explainer: 'lotExplainClose', catchup: 'skipCatchUp' }[what]);
+    if (btn) btn.click();
+  }
+
+  function runKey(c) {
+    const click = (el) => { if (el && !el.disabled) el.click(); };
+    const bid = document.getElementById('bid');
+    switch (c.cmd) {
+      case 'curtain-go': return click(document.getElementById('curtainGo'));
+      case 'curtain-cancel': return click(document.getElementById('curtainCancel'));
+      case 'rps': return click($app.querySelector(`.dock [data-rps="${c.arg}"]`));
+      case 'reveal': return click($app.querySelectorAll('.fan.pick [data-reveal]')[c.arg]);
+      case 'bid-submit': return click(document.getElementById('bidBtn'));
+      // focus first: setting the value afterwards leaves the caret at its end
+      case 'bid-type': if (bid) { bid.focus(); bid.value = bidDraft = c.arg; } return;
+      case 'bid-step': if (bid) { bid.focus(); stepBid(c.arg); } return;
+      case 'bid-focus': if (bid) { bid.focus(); bid.select(); } return;
+      case 'blur': return document.activeElement && document.activeElement.blur();
+      case 'close': return closeLayer(c.arg);
+      case 'toggle':
+        if (c.arg === 'drawer') return click(document.getElementById('openDrawer'));
+        return setKeys(!keysOpen);
+      default: // 'swallow': a key the bid box would wrongly accept
+    }
+  }
+
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    const rm = document.getElementById('rulesModal');
-    if (rm) { rulesOpen = false; rm.remove(); return; }
-    if (replay) { closeReplay(); return; }
-    if (drawerOpen) { drawerOpen = false; const d = document.querySelector('.drawer'); if (d) d.classList.remove('open'); return; }
-    const ex = document.getElementById('lotExplain');
-    if (ex && !ex.classList.contains('hidden')) { lotHelpRound = null; ex.classList.add('hidden'); }
+    if (e.defaultPrevented || e.isComposing) return;
+    const c = Keys.resolve({ key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat }, keyContext());
+    if (!c) return;
+    e.preventDefault();
+    runKey(c);
   });
 
   // Replay: arrow keys step through the rounds, Home / End jump to the ends.
