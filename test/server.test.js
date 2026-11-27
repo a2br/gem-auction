@@ -1,0 +1,56 @@
+'use strict';
+// The HTTP server with players connected to their event streams.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'gem-test-'));
+const { server } = require('../server');
+
+let base;
+test.before(() => new Promise((resolve) => server.listen(0, () => { base = `http://localhost:${server.address().port}`; resolve(); })));
+test.after(() => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }));
+
+const post = (url, body) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  .then(async (r) => ({ status: r.status, ...(await r.json()) }));
+
+// Opens a player's event stream and resolves once the first update arrives.
+async function connect(code, token) {
+  const ctl = new AbortController();
+  const res = await fetch(`${base}/api/room/${code}/stream?token=${token}`, { signal: ctl.signal });
+  const reader = res.body.getReader();
+  let buf = '';
+  while (!buf.includes('data:')) buf += new TextDecoder().decode((await reader.read()).value);
+  reader.read().catch(() => {});
+  return ctl;
+}
+
+async function roomWithTwoPlayers() {
+  const a = await post('/api/create', { name: 'Mia' });
+  const b = await post('/api/join', { code: a.code, name: 'Theo' });
+  await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'addBot' });
+  const streams = [await connect(a.code, a.token), await connect(a.code, b.token)];
+  return { a, b, streams };
+}
+
+test('a connected player can leave mid-game: the server keeps running and a bot takes the seat', async () => {
+  const { a, b, streams } = await roomWithTwoPlayers();
+  await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'start' });
+  const left = await post(`/api/room/${a.code}/lobby`, { token: b.token, op: 'leave' });
+  assert.strictEqual(left.status, 200);
+  const info = await fetch(`${base}/api/room/${a.code}/info`).then((r) => r.json());
+  assert.strictEqual(info.players, 3);
+  assert.strictEqual((await fetch(`${base}/api/room/${a.code}/check?token=${b.token}`)).status, 403);
+  streams.forEach((s) => s.abort());
+});
+
+test('the host can remove a connected player from the lobby', async () => {
+  const { a, b, streams } = await roomWithTwoPlayers();
+  const kicked = await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'kick', playerId: b.playerId });
+  assert.strictEqual(kicked.status, 200);
+  const info = await fetch(`${base}/api/room/${a.code}/info`).then((r) => r.json());
+  assert.strictEqual(info.players, 2);
+  streams.forEach((s) => s.abort());
+});

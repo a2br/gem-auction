@@ -104,9 +104,20 @@ function roomView(room, playerId) {
   };
 }
 
+// Ends a player's event stream(s) and forgets them, so nothing writes to a
+// closed stream (that throws and would take the whole server down).
+function dropClients(room, playerId) {
+  for (const c of [...room.clients]) {
+    if (c.playerId !== playerId) continue;
+    room.clients.delete(c);
+    c.res.end();
+  }
+}
+
 function broadcast(room) {
   scheduleSave();
   for (const c of room.clients) {
+    if (c.res.writableEnded || c.res.destroyed) { room.clients.delete(c); continue; }
     c.res.write(`data: ${JSON.stringify(roomView(room, c.playerId))}\n\n`);
   }
   scheduleBots(room);
@@ -204,7 +215,8 @@ async function api(req, res, parts) {
     res.write('retry: 1500\n\n');
     const client = { res, playerId: seat.id };
     room.clients.add(client);
-    const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+    const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 25000);
+    res.on('error', () => room.clients.delete(client));
     req.on('close', () => { clearInterval(ping); room.clients.delete(client); broadcast(room); });
     broadcast(room);
     return;
@@ -230,7 +242,7 @@ async function api(req, res, parts) {
         if (!isHost) throw new HttpError(403, 'Only the host can remove players.');
         if (body.playerId === room.hostId) throw new HttpError(400, 'The host cannot be removed.');
         room.seats = room.seats.filter((s) => s.id !== body.playerId);
-        for (const c of room.clients) if (c.playerId === body.playerId) c.res.end();
+        dropClients(room, body.playerId);
         break;
       }
       case 'chart': {
@@ -261,7 +273,7 @@ async function api(req, res, parts) {
           delete seat.token;
           const p = room.game.players.find((x) => x.id === seat.id);
           if (p) Object.assign(p, { name, isBot: true });
-          for (const c of room.clients) if (c.playerId === seat.id) c.res.end();
+          dropClients(room, seat.id);
         } else {
           room.seats = room.seats.filter((s) => s.id !== seat.id);
         }
