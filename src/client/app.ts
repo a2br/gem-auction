@@ -564,7 +564,7 @@ const peerOpts = ((): PeerOptions => {
 const newPlayerId = () => 'p-' + Seats.randomId(9);
 
 // Messages between the host's browser and the guests' (PeerJS or the artifact relay).
-type HostMsg = { t: 'view'; view: RoomView } | { t: 'error'; msg: string; fatal?: boolean } | { t: 'kicked' } | { t: 'left' } | { t: 'closed' };
+type HostMsg = { t: 'view'; view: RoomView } | { t: 'error'; msg: string; fatal?: boolean } | { t: 'kicked' } | { t: 'left' } | { t: 'closed' } | { t: 'ping' };
 interface LobbyBody { op: string; bot?: string; playerId?: string; chart?: string; before?: string }
 /** What this page asks of the room, wherever the room lives. */
 type Req = { t: 'lobby'; body: LobbyBody } | { t: 'act'; action: Action } | { t: 'rematch' };
@@ -572,16 +572,22 @@ type GuestMsg = Req | { t: 'hello'; id: string; name: string; token?: string } |
 /** A message from the host. The host runs this same code and is trusted: only the kind of message is checked. */
 const isHostMsg = (m: unknown): m is HostMsg => {
   const t = field(m, 't');
-  return t === 'view' ? isRecord(field(m, 'view')) : t === 'error' ? typeof field(m, 'msg') === 'string' : t === 'kicked' || t === 'left' || t === 'closed';
+  return t === 'view' ? isRecord(field(m, 'view')) : t === 'error' ? typeof field(m, 'msg') === 'string' : t === 'kicked' || t === 'left' || t === 'closed' || t === 'ping';
 };
+// Heartbeat (PeerJS): a host whose tab is closed says nothing, and its guests'
+// connections can stay "open" for minutes. So the host pings every PULSE_MS,
+// and a guest that has heard pings from its host reconnects after SILENCE_MS
+// without a word (hosts from before this never ping, so are never timed out).
+const PULSE_MS = 5000;
+const SILENCE_MS = 15000;
 /** The host's end of a connection to one guest's tab (gemId: its seat, once it said hello). */
 interface GuestLink { open: boolean; gemId: string | null; send(msg: HostMsg): void; close(): void }
 /** A guest's end of its connection to the host. */
 interface HostLink { open: boolean; send(msg: GuestMsg): void }
 const peerGuestLink = (dc: DataConnection): GuestLink => ({ get open() { return dc.open; }, gemId: null, send: (m) => dc.send(m), close: () => dc.close() });
 // The host's connections: a seat may have several (one per tab it is open in).
-interface HostNet { role: 'host'; me: string; room: RoomState; peer: PeerInstance | null; conns: Set<GuestLink>; timer?: number; opened: boolean; rt?: ArtifactRoom | null; lock: HostLock }
-interface GuestNet { role: 'guest'; peer?: PeerInstance | null; rt?: ArtifactRoom | null; conn: HostLink | null; retry?: number; gotAny?: boolean }
+interface HostNet { role: 'host'; me: string; room: RoomState; peer: PeerInstance | null; conns: Set<GuestLink>; timer?: number; pulse?: number; opened: boolean; rt?: ArtifactRoom | null; lock: HostLock }
+interface GuestNet { role: 'guest'; peer?: PeerInstance | null; rt?: ArtifactRoom | null; conn: HostLink | null; retry?: number; watch?: number; gotAny?: boolean }
 let net: HostNet | GuestNet | null = null;
 let netStatus = '';
 const $netbar = document.createElement('div');
@@ -767,6 +773,7 @@ function openHost(room: RoomState, lock: HostLock) {
     });
   };
   start();
+  me.pulse = setInterval(() => { if (net === me) for (const c of me.conns) if (c.open) c.send({ t: 'ping' }); }, PULSE_MS);
   hostBroadcast();
 }
 
@@ -869,14 +876,29 @@ function openGuest() {
   setStatus('Connecting to the host…');
   const peer = new Peer(peerOpts);
   me.peer = peer;
+  let current: DataConnection | null = null;
+  let heard = 0; // when the host last sent anything
+  let pulses = false; // this host sends a heartbeat
+  me.watch = setInterval(() => {
+    if (net !== me || !current || !current.open || !pulses || Date.now() - heard < SILENCE_MS) return;
+    pulses = false;
+    current.close(); // the host went without a word: 'close' reconnects
+  }, PULSE_MS);
   const connect = () => {
     if (net !== me || peer.destroyed) return;
     clearTimeout(me.retry);
     const dc = peer.connect(PEER_PREFIX + s.code, { reliable: true });
     const conn: HostLink = { get open() { return dc.open; }, send: (m) => dc.send(m) };
     me.conn = conn;
+    current = dc;
+    pulses = false;
     dc.on('open', () => { setStatus(''); conn.send({ t: 'hello', id: s.playerId, name: s.name, token: s.token }); });
-    dc.on('data', (msg) => net === me && isHostMsg(msg) && guestHandle(msg));
+    dc.on('data', (msg) => {
+      if (net !== me || me.conn !== conn) return;
+      heard = Date.now();
+      if (field(msg, 't') === 'ping') pulses = true;
+      else if (isHostMsg(msg)) guestHandle(msg);
+    });
     dc.on('close', () => {
       if (net !== me || me.conn !== conn) return;
       setStatus('Lost the host, reconnecting…');
@@ -901,7 +923,7 @@ function openGuest() {
 
 function guestHandle(msg: HostMsg) {
   const s = session;
-  if (!s || s.mode !== 'guest') return;
+  if (!s || s.mode !== 'guest' || msg.t === 'ping') return;
   if (msg.t === 'view') {
     view = msg.view;
     setStatus('');
@@ -930,7 +952,7 @@ function closeNet(linger = 0) {
   const n = net;
   if (!n) return;
   net = null;
-  if (n.role === 'host') { clearTimeout(n.timer); n.lock.release(); } else { clearTimeout(n.retry); clearInterval(n.retry); }
+  if (n.role === 'host') { clearTimeout(n.timer); clearInterval(n.pulse); n.lock.release(); } else { clearTimeout(n.retry); clearInterval(n.retry); clearInterval(n.watch); }
   const close = () => {
     try { if (n.peer) n.peer.destroy(); } catch {}
     try { if (n.rt) n.rt.leave(); } catch {}
