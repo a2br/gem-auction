@@ -104,7 +104,7 @@ The highest total wins. Tied players share the victory. A total can be negative.
 
 ## Choices this version makes
 
-The source rules leave some points open. This version settles them as follows; to match a printed copy, edit `src/config.js`.
+The source rules leave some points open. This version settles them as follows; to match a printed copy, edit `src/config.ts`.
 
 - **Value charts:** only chart A's value for 4 gems (16) is given. The rest of chart A and charts B to E are this version's own.
 - **Cards:** the split of treasures (12 × 1 gem, 5 × 2 gems), the loan and investment amounts, and the 30 missions above.

@@ -256,10 +256,10 @@ details{margin:18px 0}summary{cursor:pointer;font-weight:600;min-height:44px;dis
 <li>The value charts now stop at 5 revealed (six of a colour revealed means nobody holds it). Re-running the level checks after that change gave identical results.</li>
 </ul>
 <h2>Reproduce</h2>
-<pre>for s in 1 2 3; do node selfplay/train.js --seed $s --gens 400; done   # about 1.5 min each
-node selfplay/rate.js        # 200,000-game rating tournament
-node selfplay/tiers.js       # picks the levels, writes src/bots/levels.js
-node selfplay/plot.js        # SVG plots in selfplay/results
-node scripts/eval-bot.js expert > selfplay/results/exploiters-expert.txt
-node selfplay/report.js      # this page</pre>
+<pre>for s in 1 2 3; do node selfplay/train.ts --seed $s --gens 400; done   # about 1.5 min each
+node selfplay/rate.ts        # 200,000-game rating tournament
+node selfplay/tiers.ts       # picks the levels, writes src/bots/levels.ts
+node selfplay/plot.ts        # SVG plots in selfplay/results
+node scripts/eval-bot.ts expert > selfplay/results/exploiters-expert.txt
+node selfplay/report.ts      # this page</pre>
 </main></body></html>

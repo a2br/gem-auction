@@ -1,0 +1,11 @@
+{
+  // Browser code, plus the shared game code it imports (which is therefore
+  // checked both with and without the DOM, and never sees Node's types).
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": []
+  },
+  "include": ["**/*.ts"],
+  "exclude": []
+}
