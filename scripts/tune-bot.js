@@ -1,16 +1,16 @@
 const E = require('../src/engine');
-const bot = require('../src/bot');
+const bot = require('../src/bots/default');
 const GAMES = +process.env.GAMES || 80;
 function play(n, seat, xStrat, P, seed) {
   const s = E.createGame(Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: '' })), { seed, chart: 'ABCDE'[seed % 5] });
   const rng = E.makeRng(seed * 13 + 1);
   while (s.phase !== 'over') { const id = E.waitingOn(s)[0];
-    let a; if (id === 'p' + seat) a = xStrat(s, id, rng); else a = bot.decide(s, id, rng, P);
+    let a; if (id === 'p' + seat) a = xStrat(s, id, rng); else a = bot.decide(E.viewFor(s, id), rng, P);
     E.applyAction(s, id, a); }
   return s.result.winners.includes('p' + seat) ? 1 / s.result.winners.length : 0;
 }
 const fixed = (k) => (s, id, rng) => { const v = E.viewFor(s, id); const me = v.players.find(p => p.id === id);
-  if (v.phase === 'bidding') return { type: 'bid', amount: Math.min(k, me.bidCap) }; return bot.decide(s, id, rng, { ...bot.DEFAULTS, samples: 60 }); };
+  if (v.phase === 'bidding') return { type: 'bid', amount: Math.min(k, me.bidCap) }; return bot.decide(E.viewFor(s, id), rng, { ...bot.DEFAULTS, samples: 60 }); };
 function score(P) {
   let worst = 0; const detail = [];
   for (const n of [3, 4, 5]) for (const k of [2, 3, 5]) {

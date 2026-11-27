@@ -2,19 +2,19 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const E = require('../src/engine');
-const bot = require('../src/bot');
+const bots = require('../src/bots');
 
 const players = (n) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}`, isBot: true }));
 const totalGems = (s) => s.gemDeck.length + s.gemOffer.filter(Boolean).length
   + s.players.reduce((a, p) => a + p.hand.length + Object.values(p.gems).reduce((x, y) => x + y, 0), 0)
   + Object.values(s.valueDisplay).reduce((a, b) => a + b, 0);
 
-function runWithBots(s, seed) {
+function runWithBots(s, seed, kinds = null) {
   const rng = E.makeRng(seed);
   let guard = 0;
   while (s.phase !== 'over') {
     const pid = E.waitingOn(s)[0];
-    E.applyAction(s, pid, bot.decide(s, pid, rng));
+    E.applyAction(s, pid, bots.decideFor(s, pid, kinds ? kinds[pid] : 'default', rng));
     if (++guard > 5000) throw new Error('game did not end');
   }
 }
@@ -186,4 +186,46 @@ test('view hides other hands and sealed bids', () => {
   assert.strictEqual(v.players[0].hasBid, true);
   assert.ok(!JSON.stringify(v).includes('"bids"'));
   assert.ok(!('gemDeck' in v) && !('auctionDeck' in v));
+});
+
+test('the easy bot plays whole games alongside the default one', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const n = 3 + (seed % 3);
+    const s = E.createGame(players(n), { seed, chart: 'ABCDE'[seed % 5] });
+    const kinds = Object.fromEntries(s.players.map((p, i) => [p.id, i % 2 ? 'easy' : 'default']));
+    runWithBots(s, seed, kinds);
+    const shown = Object.values(s.valueDisplay).reduce((a, b) => a + b, 0);
+    const collected = s.players.reduce((a, p) => a + Object.values(p.gems).reduce((x, y) => x + y, 0), 0);
+    assert.strictEqual(shown + collected, 30);
+  }
+});
+
+test('bots decide from their own view only', () => {
+  // Shuffle what a bot cannot see (other hands and the gem deck): its view and
+  // therefore its decision stay the same.
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = E.createGame(players(4), { seed });
+    E.applyAction(s, 'p1', { type: 'bid', amount: 1 });
+    const t = JSON.parse(JSON.stringify(s));
+    const hidden = [...t.players.slice(1).flatMap((p) => p.hand), ...t.gemDeck];
+    const mixed = hidden.slice().reverse();
+    let k = 0;
+    for (const p of t.players.slice(1)) p.hand = p.hand.map(() => mixed[k++]);
+    t.gemDeck = t.gemDeck.map(() => mixed[k++]);
+    assert.deepStrictEqual(E.viewFor(t, 'p0'), E.viewFor(s, 'p0'));
+    for (const kind of bots.names) {
+      assert.deepStrictEqual(bots.decideFor(t, 'p0', kind, E.makeRng(seed)), bots.decideFor(s, 'p0', kind, E.makeRng(seed)));
+    }
+  }
+});
+
+test('seats name their bot; unknown or missing names play as the default bot', () => {
+  const Room = require('../src/room');
+  const r = Room.createRoom('ABCD', { id: 'h', name: 'Host' });
+  Room.lobbyOp(r, 'h', { op: 'addBot', bot: 'easy' });
+  Room.lobbyOp(r, 'h', { op: 'addBot', bot: 'nope' });
+  assert.deepStrictEqual(r.seats.slice(1).map((s) => s.bot), ['easy', 'default']);
+  assert.strictEqual(bots.botFor(undefined), bots.bots.default);
+  delete r.seats[2].bot; // a seat saved before bots had names
+  assert.deepStrictEqual(Room.view(r, 'h', ['h']).seats.map((s) => s.bot), [null, 'easy', 'default']);
 });

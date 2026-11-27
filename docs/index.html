@@ -751,6 +751,53 @@ main { min-height: calc(100vh - var(--topbar-h)); }
   .your-move, .fan.pick .pcard, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
 }
 
+/* invite link */
+.invite-page { min-height: calc(100vh - var(--topbar-h)); display: grid; place-content: center; justify-items: center; gap: 18px; padding: 32px 16px; }
+.invite-card { width: min(400px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; padding: 28px 24px; }
+.invite-card h1 { font: 700 30px/1.15 var(--serif); }
+.invite-card .hero-gems { margin-bottom: 4px; }
+.invite-form { width: 100%; display: grid; gap: 12px; text-align: left; }
+.invite-form .hint { text-align: center; }
+
+/* leave: show the confirm text even where the top bar shows icons only */
+.tools .armed { border-color: var(--bad); color: var(--bad); }
+.tools .armed .lbl { display: inline !important; }
+
+/* =================== shorter desktop windows =================== */
+/* Your area stays in view at the bottom of the window, as on phones. */
+@media (min-width: 721px) {
+  .dock { position: sticky; bottom: 0; z-index: 12; }
+}
+/* Laptops: tighten spacing so the whole table fits without scrolling. */
+@media (min-width: 721px) and (max-height: 860px) {
+  .table { gap: 10px; padding: 10px 14px; }
+  .seat-zone { padding: 8px 10px; gap: 4px; }
+  .seat-status { min-height: 24px; }
+  .seat-coll { min-height: 26px; }
+  .zone { padding: 10px 12px; }
+  .zone-head { margin-bottom: 6px; }
+  .vrows { gap: 2px; }
+  .vrow { padding: 2px 0 12px; }
+  .pcard.mission { min-height: 80px; }
+  .dock { padding: 10px 14px; gap: 14px; }
+  .dock-me > div { padding: 8px 10px; }
+  .dock-me .zone-head { margin-bottom: 4px; }
+  .fan { min-height: 76px; }
+  .prompt { padding: 10px 14px; gap: 8px; }
+}
+@media (min-width: 721px) and (max-height: 720px) {
+  .vslot, .vzero, .pcard.vslot { height: 26px; }
+  .vslot, .pcard.vslot { width: 22px; --w: 22px; }
+  .pcard.vslot .gem { width: 14px; height: 14px; }
+  .vgem > .gem { width: 20px; height: 20px; }
+  .vval b { font-size: 20px; }
+  .vrow { padding: 1px 0 11px; }
+  .pcard.mission { min-height: 68px; padding: 6px 4px; }
+  .dock .pcard.md { --w: 48px; }
+  .fan { min-height: 66px; }
+  .prompt-title { font-size: 17px; }
+}
+
 </style>
 </head>
 <body>
@@ -773,7 +820,20 @@ main { min-height: calc(100vh - var(--topbar-h)); }
   <script>window.GEM_STATIC = true;
 (function () {
 var defs = {}, cache = {};
-function require(p) { var k = p.replace(/^.*\//, ""); if (!cache[k]) { var module = { exports: {} }; cache[k] = module; defs[k](module, module.exports, require); } return cache[k].exports; }
+function resolve(from, p) {
+  var parts = from.split('/').slice(0, -1).concat(p.replace(/\.js$/, '').split('/')), key = [];
+  parts.forEach(function (s) { if (s === '..') key.pop(); else if (s && s !== '.') key.push(s); });
+  key = key.join('/');
+  return defs[key] ? key : key + '/index';
+}
+function load(key) {
+  if (!cache[key]) {
+    var module = { exports: {} };
+    cache[key] = module;
+    defs[key](module, module.exports, function (p) { return load(resolve(key, p)); });
+  }
+  return cache[key].exports;
+}
 defs["config"] = function (module, exports, require) {
 'use strict';
 // Game data. The rules spec leaves several numbers to the printed cards;
@@ -1220,10 +1280,164 @@ function viewFor(s, playerId) {
 module.exports = { createGame, applyAction, viewFor, waitingOn, RuleError, gemValue, gemsLeft, bidCap, makeRng };
 
 };
-defs["bot"] = function (module, exports, require) {
+defs["room"] = function (module, exports, require) {
 'use strict';
-// Computer player. It only reads what its own seat could see (its hand plus
-// public information), via viewFor().
+// Room logic for peer-to-peer play: the hosting browser runs this and is the
+// single source of truth; guests send it requests and receive their own view.
+// (Mirrors what server.js does for server-hosted rooms.)
+
+const engine = require('./engine');
+const bots = require('./bots');
+const C = require('./config');
+
+class RoomError extends Error {}
+const BOT_NAMES = ['Ada', 'Bix', 'Cleo', 'Dorn', 'Esme', 'Fitz', 'Gus', 'Hana'];
+const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20);
+const rid = () => Math.random().toString(36).slice(2, 10);
+
+function createRoom(code, host) {
+  const name = cleanName(host.name);
+  if (!name) throw new RoomError('Enter a name.');
+  return { code, hostId: host.id, chart: 'A', seats: [{ id: host.id, name, isBot: false }], game: null };
+}
+
+/** Seat a person, or find their seat again when they reconnect. */
+function join(room, who) {
+  const existing = room.seats.find((s) => s.id === who.id);
+  if (existing) return existing;
+  const name = cleanName(who.name);
+  if (!name) throw new RoomError('Enter a name.');
+  if (room.game) throw new RoomError('This game has already started.');
+  if (room.seats.length >= 5) throw new RoomError('The room is full (5 players).');
+  if (room.seats.some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new RoomError('That name is taken in this room.');
+  const seat = { id: who.id, name, isBot: false };
+  room.seats.push(seat);
+  return seat;
+}
+
+function lobbyOp(room, actorId, body) {
+  const isHost = actorId === room.hostId;
+  if (!room.seats.some((s) => s.id === actorId)) throw new RoomError('You are not in this room.');
+  if (room.game && body.op !== 'leave') throw new RoomError('The game has started.');
+  const hostOnly = () => { if (!isHost) throw new RoomError('Only the host can do that.'); };
+  switch (body.op) {
+    case 'addBot': {
+      hostOnly();
+      if (room.seats.length >= 5) throw new RoomError('The room is full.');
+      const used = new Set(room.seats.map((s) => s.name));
+      const name = BOT_NAMES.find((b) => !used.has(`${b} (bot)`)) || 'Bot';
+      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true, bot: bots.names.includes(body.bot) ? body.bot : 'default' });
+      return;
+    }
+    case 'kick':
+      hostOnly();
+      if (body.playerId === room.hostId) throw new RoomError('The host cannot be removed.');
+      room.seats = room.seats.filter((s) => s.id !== body.playerId);
+      return;
+    case 'chart':
+      hostOnly();
+      if (!C.VALUE_CHARTS[body.chart]) throw new RoomError('Unknown chart.');
+      room.chart = body.chart;
+      return;
+    case 'shuffleSeats':
+      hostOnly();
+      for (let i = room.seats.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [room.seats[i], room.seats[j]] = [room.seats[j], room.seats[i]];
+      }
+      return;
+    case 'start':
+      hostOnly();
+      if (room.seats.length < 3) throw new RoomError('You need at least 3 players (add bots?).');
+      room.game = engine.createGame(room.seats.map(({ id, name, isBot }) => ({ id, name, isBot })), { chart: room.chart });
+      return;
+    case 'leave': {
+      if (isHost) throw new RoomError('The host cannot leave; close the room instead.');
+      const seat = room.seats.find((s) => s.id === actorId);
+      if (room.game && room.game.phase !== 'over') {
+        // Mid-game a bot takes the seat, so the others can finish.
+        const name = seat.name.endsWith(' (bot)') ? seat.name : `${seat.name} (bot)`;
+        Object.assign(seat, { name, isBot: true, bot: 'default' });
+        const p = room.game.players.find((x) => x.id === actorId);
+        if (p) Object.assign(p, { name, isBot: true });
+      } else {
+        room.seats = room.seats.filter((s) => s.id !== actorId);
+      }
+      return;
+    }
+    default:
+      throw new RoomError('Unknown lobby operation.');
+  }
+}
+
+function act(room, actorId, action) {
+  if (!room.game) throw new RoomError('The game has not started.');
+  try {
+    engine.applyAction(room.game, actorId, action);
+  } catch (e) {
+    if (e instanceof engine.RuleError) throw new RoomError(e.message);
+    throw e;
+  }
+}
+
+function rematch(room, actorId) {
+  if (actorId !== room.hostId) throw new RoomError('Only the host can start a new game.');
+  if (!room.game || room.game.phase !== 'over') throw new RoomError('The game is not over.');
+  room.game = null;
+}
+
+/** Which bot must move next, if any (the caller adds a delay so it feels natural). */
+function nextBot(room) {
+  if (!room.game || room.game.phase === 'over') return null;
+  return engine.waitingOn(room.game).find((id) => room.seats.some((s) => s.id === id && s.isBot)) || null;
+}
+
+function botMove(room, botId) {
+  const seat = room.seats.find((s) => s.id === botId);
+  const a = bots.decideFor(room.game, botId, seat && seat.bot);
+  if (a) engine.applyAction(room.game, botId, a);
+}
+
+function view(room, playerId, onlineIds) {
+  const online = new Set(onlineIds);
+  return {
+    code: room.code,
+    hostId: room.hostId,
+    chart: room.chart,
+    charts: C.VALUE_CHARTS,
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, bot: s.isBot ? (s.bot || 'default') : null, online: s.isBot || online.has(s.id) })),
+    me: playerId,
+    game: room.game ? engine.viewFor(room.game, playerId) : null,
+  };
+}
+
+module.exports = { RoomError, createRoom, join, lobbyOp, act, rematch, nextBot, botMove, view };
+
+};
+defs["bots/index"] = function (module, exports, require) {
+'use strict';
+// Bot registry. A bot is a module exporting { name, label, decide(view, rng) }:
+// it gets viewFor(state, itsId), so it can only use what its seat could see,
+// and returns its next action (or null). Seats name their bot with `bot`;
+// seats saved before bots had names play as the default one.
+
+const { viewFor } = require('../engine');
+
+const bots = {
+  default: require('./default'),
+  easy: require('./easy'),
+};
+
+const botFor = (name) => bots[name] || bots.default;
+const decideFor = (state, playerId, name, rng = Math.random) => botFor(name).decide(viewFor(state, playerId), rng);
+
+module.exports = { bots, names: Object.keys(bots), botFor, decideFor };
+
+};
+defs["bots/default"] = function (module, exports, require) {
+'use strict';
+// The normal bot. Like every bot it decides from viewFor(state, itsId), so it
+// sees only what its seat could see: its own hand plus public information.
 //
 // Idea: coins and gems are both just points at the end, so a gem is worth its
 // expected final value, and paying less than that is profit. The bot estimates
@@ -1231,8 +1445,7 @@ defs["bot"] = function (module, exports, require) {
 // all be revealed eventually + a share of the cards hidden in other hands), reads
 // the chart, adds mission bonuses, and bids a fraction of that value.
 
-const C = require('./config');
-const { viewFor } = require('./engine');
+const C = require('../config');
 
 // Expected final value per gem of each colour, by sampling how the cards I
 // cannot see might be split between other hands (revealed at the end) and the deck.
@@ -1297,8 +1510,8 @@ const DEFAULTS = {
   investFrac: 0.35, investMult: 0.24, loan: 0.57, samples: 300,
 };
 
-function decide(state, playerId, rng = Math.random, P = DEFAULTS) {
-  const v = viewFor(state, playerId);
+function decide(v, rng = Math.random, P = DEFAULTS) {
+  const playerId = v.me;
   const me = v.players.find((p) => p.id === playerId);
   const opps = v.players.filter((p) => p.id !== playerId);
 
@@ -1356,134 +1569,55 @@ function decide(state, playerId, rng = Math.random, P = DEFAULTS) {
   return null;
 }
 
-module.exports = { decide, DEFAULTS };
+module.exports = { name: 'default', label: 'Normal', decide, DEFAULTS };
 
 };
-defs["room"] = function (module, exports, require) {
+defs["bots/easy"] = function (module, exports, require) {
 'use strict';
-// Room logic for peer-to-peer play: the hosting browser runs this and is the
-// single source of truth; guests send it requests and receive their own view.
-// (Mirrors what server.js does for server-hosted rooms.)
+// The easy bot, for new players. It values a gem at what its colour would be
+// worth with the gems shown now plus its own hand, without guessing what the
+// other hands hold, and its bids are noisy, so it often overpays or misses.
 
-const engine = require('./engine');
-const bot = require('./bot');
-const C = require('./config');
+function decide(v, rng = Math.random) {
+  const me = v.players.find((p) => p.id === v.me);
+  const vals = v.chart.values;
+  const inHand = (g) => me.hand.filter((h) => h === g).length;
+  const worth = (g) => vals[Math.min(v.valueDisplay[g] + inHand(g), vals.length - 1)];
 
-class RoomError extends Error {}
-const BOT_NAMES = ['Ada', 'Bix', 'Cleo', 'Dorn', 'Esme', 'Fitz', 'Gus', 'Hana'];
-const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 20);
-const rid = () => Math.random().toString(36).slice(2, 10);
-
-function createRoom(code, host) {
-  const name = cleanName(host.name);
-  if (!name) throw new RoomError('Enter a name.');
-  return { code, hostId: host.id, chart: 'A', seats: [{ id: host.id, name, isBot: false }], game: null };
-}
-
-/** Seat a person, or find their seat again when they reconnect. */
-function join(room, who) {
-  const existing = room.seats.find((s) => s.id === who.id);
-  if (existing) return existing;
-  const name = cleanName(who.name);
-  if (!name) throw new RoomError('Enter a name.');
-  if (room.game) throw new RoomError('This game has already started.');
-  if (room.seats.length >= 5) throw new RoomError('The room is full (5 players).');
-  if (room.seats.some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new RoomError('That name is taken in this room.');
-  const seat = { id: who.id, name, isBot: false };
-  room.seats.push(seat);
-  return seat;
-}
-
-function lobbyOp(room, actorId, body) {
-  const isHost = actorId === room.hostId;
-  if (!room.seats.some((s) => s.id === actorId)) throw new RoomError('You are not in this room.');
-  if (room.game && body.op !== 'leave') throw new RoomError('The game has started.');
-  const hostOnly = () => { if (!isHost) throw new RoomError('Only the host can do that.'); };
-  switch (body.op) {
-    case 'addBot': {
-      hostOnly();
-      if (room.seats.length >= 5) throw new RoomError('The room is full.');
-      const used = new Set(room.seats.map((s) => s.name));
-      const name = BOT_NAMES.find((b) => !used.has(`${b} (bot)`)) || 'Bot';
-      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true });
-      return;
+  if (v.phase === 'bidding' && !me.hasBid) {
+    const lot = v.lot;
+    let bid = 0;
+    if (lot.kind === 'treasure') {
+      const gems = v.gemOffer.filter(Boolean).slice(0, lot.effectiveGems);
+      bid = gems.reduce((a, g) => a + worth(g), 0) * (0.15 + rng() * 0.5);
+    } else if (lot.kind === 'invest') {
+      bid = rng() < 0.5 ? lot.amount * rng() : 0;
+    } else {
+      bid = rng() < 0.4 ? lot.amount * 0.3 * rng() : 0;
     }
-    case 'kick':
-      hostOnly();
-      if (body.playerId === room.hostId) throw new RoomError('The host cannot be removed.');
-      room.seats = room.seats.filter((s) => s.id !== body.playerId);
-      return;
-    case 'chart':
-      hostOnly();
-      if (!C.VALUE_CHARTS[body.chart]) throw new RoomError('Unknown chart.');
-      room.chart = body.chart;
-      return;
-    case 'shuffleSeats':
-      hostOnly();
-      for (let i = room.seats.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [room.seats[i], room.seats[j]] = [room.seats[j], room.seats[i]];
-      }
-      return;
-    case 'start':
-      hostOnly();
-      if (room.seats.length < 3) throw new RoomError('You need at least 3 players (add bots?).');
-      room.game = engine.createGame(room.seats.map(({ id, name, isBot }) => ({ id, name, isBot })), { chart: room.chart });
-      return;
-    case 'leave':
-      if (room.game) throw new RoomError('You cannot leave a game in progress.');
-      if (isHost) throw new RoomError('The host cannot leave; close the room instead.');
-      room.seats = room.seats.filter((s) => s.id !== actorId);
-      return;
-    default:
-      throw new RoomError('Unknown lobby operation.');
+    return { type: 'bid', amount: Math.max(0, Math.min(me.bidCap, Math.round(bid))) };
   }
-}
 
-function act(room, actorId, action) {
-  if (!room.game) throw new RoomError('The game has not started.');
-  try {
-    engine.applyAction(room.game, actorId, action);
-  } catch (e) {
-    if (e instanceof engine.RuleError) throw new RoomError(e.message);
-    throw e;
+  if (v.phase === 'rps' && v.rps.tied.includes(me.id) && !v.rps.myChoice) {
+    return { type: 'rps', choice: ['rock', 'paper', 'scissors'][Math.floor(rng() * 3)] };
   }
+
+  if (v.phase === 'reveal' && v.pendingReveal === me.id) {
+    // The colour that adds most to its own collection, otherwise any.
+    let best = null;
+    for (const g of new Set(me.hand)) {
+      const gain = (vals[Math.min(v.valueDisplay[g] + 1, vals.length - 1)] - vals[Math.min(v.valueDisplay[g], vals.length - 1)]) * me.gems[g] + rng();
+      if (!best || gain > best.gain) best = { g, gain };
+    }
+    return { type: 'reveal', gem: best.g };
+  }
+  return null;
 }
 
-function rematch(room, actorId) {
-  if (actorId !== room.hostId) throw new RoomError('Only the host can start a new game.');
-  if (!room.game || room.game.phase !== 'over') throw new RoomError('The game is not over.');
-  room.game = null;
-}
-
-/** Which bot must move next, if any (the caller adds a delay so it feels natural). */
-function nextBot(room) {
-  if (!room.game || room.game.phase === 'over') return null;
-  return engine.waitingOn(room.game).find((id) => room.seats.some((s) => s.id === id && s.isBot)) || null;
-}
-
-function botMove(room, botId) {
-  const a = bot.decide(room.game, botId);
-  if (a) engine.applyAction(room.game, botId, a);
-}
-
-function view(room, playerId, onlineIds) {
-  const online = new Set(onlineIds);
-  return {
-    code: room.code,
-    hostId: room.hostId,
-    chart: room.chart,
-    charts: C.VALUE_CHARTS,
-    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, online: s.isBot || online.has(s.id) })),
-    me: playerId,
-    game: room.game ? engine.viewFor(room.game, playerId) : null,
-  };
-}
-
-module.exports = { RoomError, createRoom, join, lobbyOp, act, rematch, nextBot, botMove, view };
+module.exports = { name: 'easy', label: 'Easy', decide };
 
 };
-window.GemConfig = require("config"); window.GemEngine = require("engine"); window.GemBot = require("bot"); window.GemRoom = require("room");
+window.GemConfig = load("config"); window.GemEngine = load("engine"); window.GemBots = load("bots/index"); window.GemRoom = load("room");
 })();
 </script>
   <script>
@@ -2139,7 +2273,10 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
   // only bots are thinking the table is shown with every hand hidden.
   const STATIC = !!window.GEM_STATIC;
   const Engine = window.GemEngine;
-  const Bot = window.GemBot;
+  const Bots = window.GemBots;
+  // Bot levels for the pickers, from the registry (src/bots/index.js).
+  const botOptions = (sel) => Object.values(Bots.bots).map((b) => `<option value="${b.name}" ${b.name === sel ? 'selected' : ''}>${esc(b.label)}</option>`).join('');
+  const botTag = (kind) => `<span class="tag">${kind && kind !== 'default' ? `${esc(Bots.botFor(kind).label.toLowerCase())} bot` : 'bot'}</span>`;
   const LOCAL_KEY = 'gemauction.localgame';
   let local = null; // { state, humans, viewer, anchor, curtain, peeking, setup, timer }
 
@@ -2207,7 +2344,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     if (botId) {
       const delay = (s.phase === 'bidding' ? 300 + Math.random() * 500 : 900 + Math.random() * 700) + lag();
       local.timer = setTimeout(() => {
-        const a = Bot.decide(s, botId);
+        const a = Bots.decideFor(s, botId, local.setup.botLevel);
         if (a) Engine.applyAction(s, botId, a);
         localStep();
       }, delay);
@@ -2220,7 +2357,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     g.me = local.anchor;
     view = {
       code: null, local: true, private: !!local.viewer, hostId: local.anchor, me: local.anchor,
-      seats: local.state.players.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, online: true })),
+      seats: local.state.players.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, bot: p.isBot ? local.setup.botLevel || 'default' : null, online: true })),
       game: g,
     };
     const d = draw(view, true);
@@ -2285,7 +2422,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       <div class="field-label">Players</div>
       <div class="stack-sm" id="humans">${saved.names.map(humanRow).join('')}</div>
       <div class="row"><button class="small ghost" id="addHuman">+ Add a person</button></div>
-      <div class="field-row"><label class="field-label" for="bots">Bots</label><select id="bots"></select><span class="muted small" id="total"></span></div>
+      <div class="field-row"><label class="field-label" for="bots">Bots</label><select id="bots"></select><select id="botLevel" aria-label="Bot level">${botOptions(saved.botLevel || 'default')}</select><span class="muted small" id="total"></span></div>
       <div class="field-label">Value chart</div>
       ${chartPicker(charts, saved.chart || 'A', 'lchart', true)}
       <button class="primary wide" id="startLocal">Start game</button>
@@ -2315,7 +2452,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     };
     sync();
     const chart = () => (document.querySelector('input[name=lchart]:checked') || { value: 'A' }).value;
-    document.getElementById('startLocal').onclick = () => startLocal({ names: names(), bots: Number($bots.value), chart: chart() });
+    document.getElementById('startLocal').onclick = () => startLocal({ names: names(), bots: Number($bots.value), botLevel: document.getElementById('botLevel').value, chart: chart() });
     const r = document.getElementById('resumeLocal');
     if (r) r.onclick = resumeLocal;
   }
@@ -2771,21 +2908,26 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     if (m) m.onclick = (e) => { if (e.target === m) close(); };
   }
 
+  // Leaving an online game: mid-game a bot takes your seat; a peer-to-peer
+  // host closes the room. The confirm click survives table redraws.
+  let leaveArmedUntil = 0;
+  const leaveArmed = () => Date.now() < leaveArmedUntil;
+  async function leaveGame() {
+    leaveArmedUntil = 0;
+    if (session.mode === 'host') return leaveNet();
+    if (session.mode === 'guest') { lobby('leave'); setTimeout(() => leaveNet(), 300); return; }
+    await lobby('leave');
+    leaveLocal();
+  }
+
   function renderHome() {
     document.title = 'Gem Auction';
     $roomInfo.innerHTML = `<div class="tools"><button class="small ghost icon" id="rulesBtn" aria-label="How to play">${ICON.help}<span class="lbl">How to play</span></button></div>`;
-    const params = new URLSearchParams(location.search);
-    const preset = (params.get('room') || '').toUpperCase();
+    const preset = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+    if (/^[A-Z]{4}$/.test(preset)) return renderInvite(preset);
     const savedName = store.getItem('gemauction.name') || '';
     const artifactNote = IN_ARTIFACT ? ' Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).' : '';
-    const online = preset
-      ? `<p class="invite">You’re invited to room <b class="code-inline">${esc(preset)}</b>.</p>
-         <label class="field"><span class="field-label">Your name</span><input id="name" maxlength="20" value="${esc(savedName)}" autocomplete="nickname" placeholder="e.g. Mia"></label>
-         <input type="hidden" id="code" value="${esc(preset)}">
-         <button class="primary wide" id="join">Join room ${esc(preset)}</button>
-         <div class="or"><span>or</span></div>
-         <button class="ghost wide" id="create">Create a new room instead</button>`
-      : `<label class="field"><span class="field-label">Your name</span><input id="name" maxlength="20" value="${esc(savedName)}" autocomplete="nickname" placeholder="e.g. Mia"></label>
+    const online = `<label class="field"><span class="field-label">Your name</span><input id="name" maxlength="20" value="${esc(savedName)}" autocomplete="nickname" placeholder="e.g. Mia"></label>
          <button class="primary wide" id="create">Create a room</button>
          <div class="or"><span>or join a room</span></div>
          <div class="join-row"><input id="code" class="code-input" placeholder="CODE" maxlength="4" aria-label="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="join">Join</button></div>`;
@@ -2827,8 +2969,56 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       } catch (e) { toast(e.message); }
     };
     document.getElementById('join').onclick = join;
-    const codeEl = document.getElementById('code');
-    if (codeEl.type !== 'hidden') codeEl.onkeydown = (e) => { if (e.key === 'Enter') join(); };
+    document.getElementById('code').onkeydown = (e) => { if (e.key === 'Enter') join(); };
+  }
+
+  // An invite link (?room=CODE): one thing to do, join. The room's host and
+  // player count come from the server when there is one.
+  function renderInvite(code) {
+    document.title = `Join room ${code} · Gem Auction`;
+    $roomInfo.innerHTML = `<div class="tools"><button class="small ghost icon" id="rulesBtn" aria-label="How to play">${ICON.help}<span class="lbl">How to play</span></button></div>`;
+    $app.innerHTML = `
+      <div class="invite-page">
+        <section class="card invite-card">
+          <div class="hero-gems" aria-hidden="true">${['blue', 'green', 'pink', 'purple', 'yellow'].map((g, i) => gemCard(g, 'hero', `style="--i:${i - 2}"`)).join('')}</div>
+          <h1 id="inviteTitle">Join room <span class="code-inline">${esc(code)}</span></h1>
+          <p class="muted" id="inviteSub">Gem Auction</p>
+          <div class="invite-form" id="inviteForm">
+            <label class="field"><span class="field-label">Your name</span><input id="name" maxlength="20" value="${esc(store.getItem('gemauction.name') || '')}" autocomplete="nickname" placeholder="e.g. Mia"></label>
+            <button class="primary wide big" id="join">Join</button>
+          </div>
+          <button class="link" id="rulesBtn2">How to play</button>
+        </section>
+        <button class="link muted" id="homeLink">Start a different game</button>
+      </div>
+      ${rulesOpen ? rulesModal() : ''}`;
+    wireRules();
+    const $name = document.getElementById('name');
+    if (!$name.value) $name.focus();
+    const join = async () => {
+      const name = $name.value.trim();
+      store.setItem('gemauction.name', name);
+      if (STATIC) return joinRoom(code, name);
+      try {
+        const r = await post('/api/join', { code, name });
+        saveSession(r); setUrl(`/?room=${r.code}`); connect();
+      } catch (e) { toast(e.message); }
+    };
+    document.getElementById('join').onclick = join;
+    $name.onkeydown = (e) => { if (e.key === 'Enter') join(); };
+    document.getElementById('homeLink').onclick = () => { setUrl(location.pathname); renderHome(); };
+    if (STATIC) return;
+    fetch(`/api/room/${code}/info`).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((info) => {
+      if (!document.getElementById('inviteTitle')) return;
+      if (info.host) document.getElementById('inviteTitle').innerHTML = `Join ${esc(displayName(info.host))}’s game`;
+      document.getElementById('inviteSub').textContent = `Room ${info.code} · ${info.players} of 5 seats taken`;
+      const stop = info.started ? 'This game has already started.' : info.full ? 'This room is full.' : '';
+      if (stop) document.getElementById('inviteForm').innerHTML = `<p class="hint">${stop}</p>`;
+    }).catch((status) => {
+      if (status === 404 && document.getElementById('inviteForm')) {
+        document.getElementById('inviteForm').innerHTML = '<p class="hint">This room no longer exists.</p>';
+      }
+    });
   }
 
   const lobbyInfo = (code) => `<div class="game-meta"><span class="chip room-chip" title="Room code">Room ${esc(code)}</span></div>`;
@@ -2838,7 +3028,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     const isHost = view.hostId === view.me;
     const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
     const n = view.seats.length;
-    const tags = (s) => [s.isBot ? '<span class="tag">bot</span>' : '', s.id === view.hostId ? '<span class="tag gold">host</span>' : '', s.id === view.me ? '<span class="tag you">you</span>' : ''].join('');
+    const tags = (s) => [s.isBot ? botTag(s.bot) : '', s.id === view.hostId ? '<span class="tag gold">host</span>' : '', s.id === view.me ? '<span class="tag you">you</span>' : ''].join('');
     $app.innerHTML = `
       <div class="lobby">
         <section class="card lobby-card">
@@ -2858,7 +3048,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
             </li>`).join('')}
             ${Array.from({ length: Math.max(0, 3 - n) }, (_, i) => `<li class="seat-row empty"><span class="seat-no">${n + i + 1}</span><span class="avatar empty"></span><span class="muted">Empty seat</span></li>`).join('')}
           </ol>
-          ${isHost ? `<div class="row"><button id="addBot" ${n >= 5 ? 'disabled' : ''}>${ICON.bot}<span>Add a bot</span></button><button class="ghost" id="shuffle">Shuffle seats</button></div>` : ''}
+          ${isHost ? `<div class="row"><button id="addBot" ${n >= 5 ? 'disabled' : ''}>${ICON.bot}<span>Add a bot</span></button><select id="botKind" aria-label="Bot level" ${n >= 5 ? 'disabled' : ''}>${botOptions(store.getItem('gemauction.botKind') || 'default')}</select><button class="ghost" id="shuffle">Shuffle seats</button></div>` : ''}
           <div class="section-head"><h3>Value chart</h3></div>
           ${chartPicker(view.charts, view.chart, 'chart', isHost)}
           <p class="muted small">Coins per gem with 0 to 6 of a colour revealed. A is best for a first game.</p>
@@ -2876,7 +3066,11 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       await lobby('leave'); leaveLocal();
     };
     if (isHost) {
-      document.getElementById('addBot').onclick = () => lobby('addBot');
+      document.getElementById('addBot').onclick = () => {
+        const kind = document.getElementById('botKind').value;
+        store.setItem('gemauction.botKind', kind);
+        lobby('addBot', { bot: kind });
+      };
       document.getElementById('shuffle').onclick = () => lobby('shuffleSeats');
       document.getElementById('start').onclick = () => lobby('start');
       document.querySelectorAll('[data-kick]').forEach((b) => (b.onclick = () => lobby('kick', { playerId: b.dataset.kick })));
@@ -2974,7 +3168,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     return '';
   }
 
-  function seat(g, p) {
+  function seat(g, p, kind) {
     const acting = g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(p.id);
     // at the end every hand goes face up into the value display (endReveal: what it held)
     const handCards = p.endReveal ? `<span class="revealed" title="Revealed at the end">${p.endReveal.map((h) => gem(h)).join('')}</span>`
@@ -2984,7 +3178,7 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
     return `<div class="seat-zone ${acting ? 'acting' : ''} ${g.phase === 'bidding' && p.hasBid ? 'has-bid' : ''}" data-k="seat:${p.id}">
       <div class="seat-head">
         <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
-        <span class="seat-name"><b>${esc(displayName(p.name))}</b>${p.isBot || isBotName(p.name) ? '<span class="tag">bot</span>' : ''}${g.prevWinner === p.id ? `<span class="crown" data-k="crown:${p.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</span>
+        <span class="seat-name"><b>${esc(displayName(p.name))}</b>${p.isBot || isBotName(p.name) ? botTag(kind) : ''}${g.prevWinner === p.id ? `<span class="crown" data-k="crown:${p.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</span>
         ${coins(p.coins, '', `coins:${p.id}`)}
       </div>
       <div class="seat-status">${bidSlot(g, p)}<span class="bidlabel">${status}</span>
@@ -3296,11 +3490,12 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
         <button class="small ghost icon" id="rulesBtn" title="How to play" aria-label="How to play">${ICON.help}<span class="lbl">Rules</span></button>
         <button class="small ghost icon" id="openDrawer" title="History" aria-label="History">${ICON.history}<span class="lbl">History</span></button>
         <button class="small ghost icon" id="speedBtn" title="Animation speed (click to change)" aria-label="Animation speed: ${speedName}">${ICON.speed}<span class="lbl">${speedLabel()}</span></button>
-        ${view.local ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>` : ''}
+        ${view.local ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
+          : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${session.mode === 'host' ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="Leave">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`}
       </div>`;
     $app.innerHTML = `${firstBar()}
       <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsOn ? 'tips-on' : ''}">
-        <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p)).join('')}</section>
+        <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, (view.seats.find((s) => s.id === p.id) || {}).bot)).join('')}</section>
         <section class="zone missions-zone" aria-label="Missions">
           <div class="zone-head"><h3>Missions</h3></div>
           <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
@@ -3392,7 +3587,15 @@ window.GemConfig = require("config"); window.GemEngine = require("engine"); wind
       on('quitLocal', () => confirmClick(document.getElementById('quitLocal'), quitLocal));
     } else {
       on('rematch', () => request('rematch'));
-      on('exit', () => (session.mode ? leaveNet() : leaveLocal()));
+      on('exit', leaveGame);
+      on('leaveGame', () => {
+        if (leaveArmed()) return leaveGame();
+        leaveArmedUntil = Date.now() + 3000;
+        const b = document.getElementById('leaveGame');
+        b.classList.add('armed');
+        b.querySelector('.lbl').textContent = 'Click again to leave';
+        setTimeout(() => { const x = document.getElementById('leaveGame'); if (x && !leaveArmed()) { x.classList.remove('armed'); x.querySelector('.lbl').textContent = 'Leave'; } }, 3100);
+      });
     }
   }
 

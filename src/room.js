@@ -4,7 +4,7 @@
 // (Mirrors what server.js does for server-hosted rooms.)
 
 const engine = require('./engine');
-const bot = require('./bot');
+const bots = require('./bots');
 const C = require('./config');
 
 class RoomError extends Error {}
@@ -43,7 +43,7 @@ function lobbyOp(room, actorId, body) {
       if (room.seats.length >= 5) throw new RoomError('The room is full.');
       const used = new Set(room.seats.map((s) => s.name));
       const name = BOT_NAMES.find((b) => !used.has(`${b} (bot)`)) || 'Bot';
-      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true });
+      room.seats.push({ id: 'bot-' + rid(), name: `${name} (bot)`, isBot: true, bot: bots.names.includes(body.bot) ? body.bot : 'default' });
       return;
     }
     case 'kick':
@@ -68,11 +68,20 @@ function lobbyOp(room, actorId, body) {
       if (room.seats.length < 3) throw new RoomError('You need at least 3 players (add bots?).');
       room.game = engine.createGame(room.seats.map(({ id, name, isBot }) => ({ id, name, isBot })), { chart: room.chart });
       return;
-    case 'leave':
-      if (room.game) throw new RoomError('You cannot leave a game in progress.');
+    case 'leave': {
       if (isHost) throw new RoomError('The host cannot leave; close the room instead.');
-      room.seats = room.seats.filter((s) => s.id !== actorId);
+      const seat = room.seats.find((s) => s.id === actorId);
+      if (room.game && room.game.phase !== 'over') {
+        // Mid-game a bot takes the seat, so the others can finish.
+        const name = seat.name.endsWith(' (bot)') ? seat.name : `${seat.name} (bot)`;
+        Object.assign(seat, { name, isBot: true, bot: 'default' });
+        const p = room.game.players.find((x) => x.id === actorId);
+        if (p) Object.assign(p, { name, isBot: true });
+      } else {
+        room.seats = room.seats.filter((s) => s.id !== actorId);
+      }
       return;
+    }
     default:
       throw new RoomError('Unknown lobby operation.');
   }
@@ -101,7 +110,8 @@ function nextBot(room) {
 }
 
 function botMove(room, botId) {
-  const a = bot.decide(room.game, botId);
+  const seat = room.seats.find((s) => s.id === botId);
+  const a = bots.decideFor(room.game, botId, seat && seat.bot);
   if (a) engine.applyAction(room.game, botId, a);
 }
 
@@ -112,7 +122,7 @@ function view(room, playerId, onlineIds) {
     hostId: room.hostId,
     chart: room.chart,
     charts: C.VALUE_CHARTS,
-    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, online: s.isBot || online.has(s.id) })),
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, bot: s.isBot ? (s.bot || 'default') : null, online: s.isBot || online.has(s.id) })),
     me: playerId,
     game: room.game ? engine.viewFor(room.game, playerId) : null,
   };
