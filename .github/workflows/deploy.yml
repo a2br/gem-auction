@@ -1,0 +1,47 @@
+# Every push and pull request runs the tests. A push to main that passes them
+# deploys to fly.io (app gem-anatole). "Run workflow" on main redeploys by hand.
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# One run per branch at a time. On main, runs queue instead of cancelling each
+# other, so a deploy is never cut off halfway and commits reach fly.io in the
+# order they were pushed (a newer push replaces a run that is still waiting).
+# On pull requests, a new push cancels the outdated run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # same as the Dockerfile
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: superfly/flyctl-actions/setup-flyctl@1.6
+      # --ha=false: the app is one machine whose rooms live on its volume.
+      # The image is tagged with the commit, so `flyctl status` shows what runs.
+      - run: flyctl deploy --remote-only --ha=false --image-label "git-${GITHUB_SHA::12}"
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

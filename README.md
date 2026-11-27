@@ -38,7 +38,8 @@ When a game ends, the results show everyone's starting hands (which decided the 
 - `selfplay/` – the genetic algorithm, rating tournament, level picker and plots that produced the levels; results and charts in `selfplay/README.md` and `selfplay/results/report.html`.
 - `src/room.js` – lobby/room logic run by the hosting browser in peer-to-peer games.
 - `server.js` – HTTP + Server-Sent Events. Rooms are held in memory and saved to `DATA_DIR`, so restarts and deploys don't end games.
-- `Dockerfile`, `fly.toml` – the hosted server on fly.io: one machine with a volume; deploy with `flyctl deploy --ha=false`.
+- `Dockerfile`, `fly.toml` – the hosted server on fly.io: one machine with a volume.
+- `.github/workflows/deploy.yml` – every push and pull request runs `npm test`; a push to `main` that passes deploys to fly.io (the `FLY_API_TOKEN` repo secret is a deploy token for the app). To redeploy without a commit, use **Run workflow** on the Actions tab. A manual `flyctl deploy --ha=false` still works, but the next push to `main` replaces it.
 - `public/` – browser client (vanilla JS); `public/vendor/peerjs.min.js` is PeerJS 1.5.5 (MIT).
 - `docs/` – built single-file version for GitHub Pages (`npm run build`).
 
