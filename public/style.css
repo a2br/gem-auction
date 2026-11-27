@@ -193,13 +193,42 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .lede { max-width: 560px; color: var(--text-2); font-size: 17px; }
 .hero-gems { display: flex; gap: 10px; margin-bottom: 6px; }
 .hero-gems .pcard { transform: rotate(calc(var(--i) * 4deg)) translateY(calc(var(--i) * var(--i) * 3px)); }
-.play-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
 .card { background: linear-gradient(180deg, var(--ink-2), #111925); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .play-card { display: grid; gap: 14px; }
 .play-head { display: flex; gap: 14px; align-items: flex-start; }
 .play-head p { margin-top: 4px; font-size: 14px; }
 .play-icon { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--gold-soft); color: var(--gold-2); }
 .play-icon .ic { width: 22px; height: 22px; }
+/* The top spans the same width as How to play below it: the title on the
+   left, starting a game on the right. On phones they stack, both full width. */
+.home-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 440px); gap: 28px 56px; align-items: center; padding: 12px 0 8px; }
+.home-top .hero { text-align: left; justify-items: start; padding-top: 0; }
+.home-top .hero h1 { font-size: 56px; }
+.home-top .hero-gems { margin-bottom: 10px; padding-left: 4px; }
+.hero-more { max-width: 460px; color: var(--text-3); font-size: 15px; }
+.start { width: 100%; display: grid; gap: 12px; }
+.start-card { display: grid; gap: 16px; }
+.start-go { display: grid; gap: 8px; text-align: center; }
+.start-note { text-align: center; }
+/* text and buttons side by side; the buttons drop below the text on phones */
+.resume-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 14px 14px 18px; border-color: rgba(242,184,75,.45); }
+.resume-text { flex: 1 1 190px; min-width: 0; display: grid; gap: 3px; }
+.resume-text p { font-weight: 600; overflow-wrap: anywhere; }
+.resume-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.resume-actions .ic { width: 14px; height: 14px; }
+/* the way to the one-device setup: a quiet row under the main card */
+button.device-link { width: 100%; justify-content: flex-start; gap: 14px; padding: 12px 14px; text-align: left; font-weight: 400;
+  background: transparent; border: 1px dashed var(--line-2); border-radius: var(--r-lg); }
+button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); border-color: #4a5f7d; }
+.device-link .play-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--ink-3); color: var(--text-2); }
+.device-link .play-icon .ic { width: 19px; height: 19px; }
+.device-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.device-text .muted { font-size: 13px; }
+.device-arrow { color: var(--text-3); display: inline-flex; transition: transform .15s var(--ease-out), color .15s; }
+.device-link:hover .device-arrow { color: var(--gold); transform: translateX(3px); }
+.setup-page { width: min(560px, 100%); margin: 0 auto; padding: 22px 16px 60px; display: grid; gap: 10px; }
+.back-link { justify-self: start; margin-left: -8px; }
+.setup-note { text-align: center; margin-top: -6px; }
 .field { display: grid; gap: 6px; }
 .field-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .field-row { display: flex; align-items: center; gap: 10px; }
@@ -212,16 +241,21 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .code-inline { font-family: var(--mono); letter-spacing: .15em; }
 #humans .row { flex-wrap: nowrap; }
 .how { display: grid; gap: 16px; }
+.home .how { margin-top: 20px; }
 .how-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .how-head h2 { font: 700 26px/1.1 var(--serif); }
 .how-foot { display: flex; justify-content: center; }
 .howsteps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
 .howstep { position: relative; background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: grid; gap: 8px; align-content: start; }
-.howstep h3 { font-size: 15px; }
+.howstep h3 { font-size: 15px; display: flex; align-items: center; gap: 8px; }
 .howstep p { font-size: 13.5px; color: var(--text-2); }
-.step-no { position: absolute; top: 12px; left: 12px; width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: var(--gold-ink); font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+/* the step number sits before the title, clear of the illustration's corners */
+.step-no { width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: var(--gold-ink); font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .ill { height: 86px; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px; }
 .ill-lots .pcard:nth-child(1) { transform: rotate(-8deg) translateY(4px); } .ill-lots .pcard:nth-child(3) { transform: rotate(8deg) translateY(4px); }
+/* the three auction cards: big enough for their names (TREASURE is the longest) */
+.ill-lots .pcard.lot { --w: 58px; padding-inline: 3px; }
+.ill-lots .pcard.lot .kind { letter-spacing: .04em; }
 .ill-arrow { color: var(--gold); display: inline-flex; }
 .ill .vcells.mini { display: flex; gap: 3px; padding-bottom: 14px; }
 .ill-bids .token { width: 34px; height: 34px; font-size: 15px; }
@@ -243,6 +277,7 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 /* ---------- lobby ---------- */
 .lobby { max-width: 680px; margin: 0 auto; padding: 32px 18px 60px; }
 .lobby-card { display: grid; gap: 16px; }
+.lobby-card .row select { width: auto; }
 .room-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .code { font: 700 40px/1.1 var(--mono); letter-spacing: .22em; color: var(--gold-2); }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 4px; }
@@ -588,6 +623,8 @@ main { min-height: calc(100vh - var(--topbar-h)); }
   .prompt .rps { min-width: 330px; }
 }
 @media (max-width: 1100px) {
+  .home-top { gap: 28px 36px; }
+  .home-top .hero h1 { font-size: 48px; }
   .table { grid-template-columns: minmax(0, 1fr) minmax(320px, 360px); grid-template-areas: "opps opps" "stage values" "missions values" "dock dock"; grid-template-rows: auto auto 1fr auto; }
   .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .howsteps { grid-template-columns: repeat(2, 1fr); }
@@ -595,8 +632,11 @@ main { min-height: calc(100vh - var(--topbar-h)); }
   .lot-explain { left: 50%; top: calc(100% + 14px); transform: translateX(-50%); }
 }
 @media (max-width: 860px) {
-  .play-grid { grid-template-columns: 1fr; }
   .meter, .meter-label { display: none; }
+  .home-top { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 28px; }
+  .home-top .hero h1 { font-size: 40px; }
+  .home-top .hero-gems { gap: 8px; }
+  .home-top .hero-gems .pcard { --w: 50px; }
 }
 
 /* ---------- phones ---------- */
@@ -613,14 +653,16 @@ main { min-height: calc(100vh - var(--topbar-h)); }
   .game-meta { gap: 8px; font-size: 13px; }
   .meter { display: block; width: 44px; }
   .home { padding: 22px 14px 40px; gap: 22px; }
-  .hero h1 { font-size: 36px; }
+  .hero h1, .home-top .hero h1 { font-size: 36px; }
+  .home-top { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 0; }
+  .home-top .hero { text-align: center; justify-items: center; }
+  .home-top .hero-gems { padding-left: 0; }
+  .home-top .hero-gems .pcard { --w: 46px; }
   .lede { font-size: 15.5px; }
   .hero-gems .pcard { --w: 46px; }
   .card { padding: 18px 16px; }
   .howsteps, .rules-card .howsteps, .rules-more { grid-template-columns: 1fr; }
-  .howstep { grid-template-columns: 96px 1fr; column-gap: 12px; padding: 14px 14px 14px 12px; }
-  .howstep .ill { grid-row: span 2; height: auto; transform: scale(.8); margin: 0; }
-  .howstep h3 { align-self: end; }
+  .howstep { padding: 14px; gap: 6px; }
   .chart-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
   .chart-opt { padding: 8px 6px 6px; }
   .chart-name { font-size: 12px; }
