@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const MODULES = ['config', 'engine', 'room', 'bots/index', 'bots/default', 'bots/easy'];
+const MODULES = ['config', 'engine', 'room', 'bots/index', 'bots/policy', 'bots/levels'];
 
 function engineBundle() {
   let out = `(function () {

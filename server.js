@@ -97,7 +97,7 @@ function roomView(room, playerId) {
     hostId: room.hostId,
     chart: room.chart,
     charts: C.VALUE_CHARTS,
-    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, bot: s.isBot ? (s.bot || 'default') : null, online: s.isBot || online.has(s.id) })),
+    seats: room.seats.map((s) => ({ id: s.id, name: s.name, isBot: s.isBot, bot: s.isBot ? bots.known(s.bot) : null, online: s.isBot || online.has(s.id) })),
     me: playerId,
     build: BUILD,
     game: room.game ? engine.viewFor(room.game, playerId) : null,
@@ -223,7 +223,7 @@ async function api(req, res, parts) {
         if (room.seats.length >= 5) throw new HttpError(409, 'The room is full.');
         const used = new Set(room.seats.map((s) => s.name));
         const name = BOT_NAMES.find((b) => !used.has(`${b} (bot)`)) || 'Bot';
-        room.seats.push({ id: id(), name: `${name} (bot)`, isBot: true, bot: bots.names.includes(body.bot) ? body.bot : 'default' });
+        room.seats.push({ id: id(), name: `${name} (bot)`, isBot: true, bot: bots.known(body.bot) });
         break;
       }
       case 'kick': {
@@ -257,7 +257,7 @@ async function api(req, res, parts) {
         if (room.game && room.game.phase !== 'over') {
           // Mid-game a bot takes the seat, so the others can finish.
           const name = seat.name.endsWith(' (bot)') ? seat.name : `${seat.name} (bot)`;
-          Object.assign(seat, { name, isBot: true, bot: 'default' });
+          Object.assign(seat, { name, isBot: true, bot: bots.DEFAULT });
           delete seat.token;
           const p = room.game.players.find((x) => x.id === seat.id);
           if (p) Object.assign(p, { name, isBot: true });

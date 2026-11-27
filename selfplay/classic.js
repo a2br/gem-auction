@@ -1,6 +1,7 @@
 'use strict';
-// The normal bot. Like every bot it decides from viewFor(state, itsId), so it
-// sees only what its seat could see: its own hand plus public information.
+// The hand-tuned bot that shipped before the self-play bots, kept as a fixed
+// benchmark ("Classic"). It only reads what its own seat could see (its hand
+// plus public information), via viewFor().
 //
 // Idea: coins and gems are both just points at the end, so a gem is worth its
 // expected final value, and paying less than that is profit. The bot estimates
@@ -8,7 +9,8 @@
 // all be revealed eventually + a share of the cards hidden in other hands), reads
 // the chart, adds mission bonuses, and bids a fraction of that value.
 
-const C = require('../config');
+const C = require('../src/config');
+const { viewFor } = require('../src/engine');
 
 // Expected final value per gem of each colour, by sampling how the cards I
 // cannot see might be split between other hands (revealed at the end) and the deck.
@@ -73,8 +75,8 @@ const DEFAULTS = {
   investFrac: 0.35, investMult: 0.24, loan: 0.57, samples: 300,
 };
 
-function decide(v, rng = Math.random, P = DEFAULTS) {
-  const playerId = v.me;
+function decide(state, playerId, rng = Math.random, P = DEFAULTS) {
+  const v = viewFor(state, playerId);
   const me = v.players.find((p) => p.id === playerId);
   const opps = v.players.filter((p) => p.id !== playerId);
 
@@ -132,4 +134,4 @@ function decide(v, rng = Math.random, P = DEFAULTS) {
   return null;
 }
 
-module.exports = { name: 'default', label: 'Normal', decide, DEFAULTS };
+module.exports = { decide, DEFAULTS, expectedValues };
