@@ -7,7 +7,7 @@ No dependencies: Node ≥ 18 only.
 
 **Hosted version (`docs/index.html`, no server):** open the page on each device.
 - *Play online*: one person creates a room and shares the 4-letter code or link; the others join. The creator's browser hosts the game (keep that tab open); data goes directly between browsers (WebRTC). The free public PeerJS broker is only used so the browsers can find each other.
-- *Play on this device*: pass-and-play on one screen, with a "pass the device to …" screen before every secret move.
+- *Play on this device*: pass-and-play on one screen, with a "pass the device to …" screen before every secret move. When you take the device, the table turns to your seat as you left it and replays, animated, everything that happened since (Skip jumps to now).
 - Bots can fill empty seats in both modes.
 
 **Node server version:** `npm start` (http://localhost:3000) runs server-hosted rooms instead.
