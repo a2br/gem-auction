@@ -276,6 +276,13 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .invite { padding: 10px 12px; border-radius: 10px; background: var(--gold-soft); color: var(--gold-2); }
 .code-inline { font-family: var(--mono); letter-spacing: .15em; }
 #humans .row { flex-wrap: nowrap; }
+/* watching bots: one row per bot, its level */
+.watch-row { flex-wrap: nowrap; }
+.watch-row .seat-n { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--ink-3); color: var(--text-2); }
+.watch-row .seat-n .ic { width: 17px; height: 17px; }
+.watch-row select { flex: 1; }
+.watch-resume { padding: 12px 14px 12px 16px; border-color: rgba(242,184,75,.45); }
+.watch-resume > div { flex: 1; min-width: 0; }
 .how { display: grid; gap: 16px; }
 .home .how { margin-top: 20px; }
 .how-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -385,6 +392,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .seat-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .seat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .seat-head .coins { font-size: 16px; }
+/* watching bots: turn the table to this seat */
+.seat-head button.follow { min-height: 26px; padding: 2px 6px; color: var(--text-3); }
+.seat-head button.follow:hover { color: var(--gold-2); }
+.seat-head button.follow .ic { width: 16px; height: 16px; }
 .seat-status { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 .seat-zone.has-bid .bidlabel { color: var(--good); }
 .seat-zone.acting .bidlabel { color: var(--gold-2); }
@@ -544,6 +555,11 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .prompt.catchup .prompt-title { flex-wrap: nowrap; align-items: flex-start; font-size: 17px; }
 .prompt.catchup .prompt-title .ic { margin-top: 3px; color: var(--gold-2); }
 .catchup-end { display: flex; align-items: center; gap: 12px; }
+/* watching bots: what is going on, pause and skip */
+.prompt.watch-bar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-color: var(--line-2); }
+.prompt.watch-bar .prompt-title { font-size: 17px; }
+.watch-ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.watch-ctl button .ic { width: 15px; height: 15px; }
 .catchup-end .pips { display: inline-flex; gap: 4px; flex-wrap: wrap; max-width: 120px; }
 .catchup-end .pips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text-3); transition: background .2s, border-color .2s; }
 .catchup-end .pips i.on { background: var(--gold); border-color: var(--gold); }

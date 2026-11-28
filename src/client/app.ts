@@ -109,6 +109,8 @@ const ICON = {
   star: ic('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', true),
   left: ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   play: ic('<path d="M7 4.5v15l12.5-7.5z"/>', true),
+  pause: ic('<path d="M8.5 5v14M15.5 5v14"/>'),
+  skip: ic('<path d="M5 5l9 7-9 7zM19 5v14"/>'),
   grip: ic('<circle cx="9" cy="6" r=".9"/><circle cx="15" cy="6" r=".9"/><circle cx="9" cy="12" r=".9"/><circle cx="15" cy="12" r=".9"/><circle cx="9" cy="18" r=".9"/><circle cx="15" cy="18" r=".9"/>', true),
 };
 // A key hint on a control (keys.ts). Shown only where there is a keyboard
@@ -189,8 +191,14 @@ const STATIC = !!window.GEM_STATIC;
 // Bot levels for the pickers, from the registry (src/bots/index.ts).
 const botOptions = (sel: string) => Object.values(Bots.bots).map((b) => `<option value="${b.name}" ${b.name === sel ? 'selected' : ''}>${esc(b.label)}</option>`).join('');
 const botTag = (kind: string | null | undefined) => `<span class="tag">${esc(Bots.botFor(kind).label.toLowerCase())} bot</span>`;
+// A seat's bot tag; watching bots, each one's name is already its level.
+const seatTag = (p: { name: string; isBot: boolean }, kind: string | null | undefined) => (!(p.isBot || isBotName(p.name)) || (local && local.setup.watch) ? '' : botTag(kind));
 const LOCAL_KEY = 'gemauction.localgame';
-interface LocalSetup { names: string[]; bots: number; botLevel?: string; chart: string }
+/**
+ * Who plays a game on this device. watch: bots only, watched with every hand
+ * face up; `levels` then gives each bot its own level (bot i plays seat 'b'+i).
+ */
+interface LocalSetup { names: string[]; bots: number; botLevel?: string; chart: string; watch?: boolean; levels?: string[] }
 /** The "pass the device to …" screen; peek: someone asked to look at their hand. */
 interface Curtain { id: string; peek?: boolean }
 /** A catch-up being played (see "catching up" below). */
@@ -223,10 +231,44 @@ interface LocalGame {
   /** The last version each person watched. */
   seen: Record<string, number>;
   catchup: CatchUp | null;
+  /** Watching bots: the game waits until it is let go on. */
+  paused: boolean;
 }
-/** What is saved (LOCAL_KEY) to continue an unfinished game; older saves have no trail. */
+/** What is saved (LOCAL_KEY, or WATCH_KEY for bots watched) to continue an unfinished game; older saves have no trail. */
 type SavedLocalGame = Pick<LocalGame, 'state' | 'setup' | 'humans' | 'anchor'> & Partial<Pick<LocalGame, 'trail' | 'seen'>>;
 let local: LocalGame | null = null;
+
+// ---------- watching bots ----------
+// A game of bots only, run like a game on this device with nobody at it: no
+// curtain, nothing secret, so every hand is face up. The table is drawn from
+// the seat of the bot being followed (click another seat to follow it). It
+// is saved apart from a pass-and-play game, so watching never replaces one.
+// Each bot is named after its level ("Expert", "Hard 2"), so the history, the
+// results and the replay all say which level did what.
+const WATCH_KEY = 'gemauction.watchgame';
+const WATCH_SETUP_KEY = 'gemauction.watchsetup';
+const saveKey = (setup: LocalSetup) => (setup.watch ? WATCH_KEY : LOCAL_KEY);
+const watching = () => !!local && !!local.setup.watch;
+/** The screen a game on this device is shown on. */
+const gameScreen = (setup: LocalSetup): Places.Screen => (setup.watch ? 'watching' : 'local');
+const isGameScreen = (s: Places.Screen) => s === 'local' || s === 'watching';
+/** The level a bot plays: its own in a watched game, else the one for all bots. */
+const levelOf = (setup: LocalSetup, id: string) => {
+  const i = /^b\d$/.test(id) ? Number(id.slice(1)) : -1;
+  return Bots.known(setup.levels && i >= 0 ? setup.levels[i] : setup.botLevel);
+};
+/** Bot names for a watched game: each level's name, numbered when it plays more than one seat. */
+function levelNames(levels: string[]) {
+  const label = (l: string) => Bots.botFor(l).label;
+  const seen: Record<string, number> = {};
+  return levels.map((l) => {
+    const many = levels.filter((x) => label(x) === label(l)).length > 1;
+    seen[label(l)] = (seen[label(l)] || 0) + 1;
+    return `${label(l)}${many ? ` ${seen[label(l)]}` : ''} (bot)`;
+  });
+}
+/** How long bots take to move, watching: follows the animation speed (and is quick with animations off). */
+const watchPace = () => SPEEDS[speedName] || 0.1;
 
 // Only called while a game on this device is on.
 const playing = () => { if (!local) throw new Error('No game on this device'); return local; };
@@ -239,37 +281,39 @@ const pname = (id: string) => {
 
 function startLocal(setup: LocalSetup) {
   const seats = setup.names.map((n, i) => ({ id: 'h' + i, name: n, isBot: false }));
-  ['Ada', 'Bix', 'Cleo', 'Dorn'].slice(0, setup.bots).forEach((n, i) => seats.push({ id: 'b' + i, name: `${n} (bot)`, isBot: true }));
+  const botNames = setup.watch && setup.levels ? levelNames(setup.levels) : ['Ada', 'Bix', 'Cleo', 'Dorn'].map((n) => `${n} (bot)`);
+  botNames.slice(0, setup.bots).forEach((name, i) => seats.push({ id: 'b' + i, name, isBot: true }));
   for (let i = seats.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [seats[i], seats[j]] = [seats[j], seats[i]]; }
   const state = Engine.createGame(seats, { chart: setup.chart });
   const humans = seats.filter((s) => !s.isBot).map((s) => s.id);
-  // everyone watches the deal together, so each person has seen version 0
-  local = { state, setup, humans, viewer: null, anchor: humans[0], curtain: null, curtainUp: null, peeking: false, timer: undefined,
-    trail: [], seen: Object.fromEntries(humans.map((id) => [id, 0])), catchup: null };
-  store.setItem('gemauction.localsetup', JSON.stringify(setup));
+  // everyone watches the deal together, so each person has seen version 0;
+  // watching, the table follows the first bot of the setup
+  local = { state, setup, humans, viewer: null, anchor: humans[0] ?? 'b0', curtain: null, curtainUp: null, peeking: false, timer: undefined,
+    trail: [], seen: Object.fromEntries(humans.map((id) => [id, 0])), catchup: null, paused: false };
+  store.setItem(setup.watch ? WATCH_SETUP_KEY : 'gemauction.localsetup', JSON.stringify(setup));
   resetPacing(); // a new table (also after "Play again"): the deal plays out
-  setPlace({ room: null, screen: 'local' }, 'replace'); // the setup's history entry becomes the game's
+  setPlace({ room: null, screen: gameScreen(setup) }, 'replace'); // the setup's history entry becomes the game's
   localStep();
 }
 
-// The game saved on this device, back on the table (false if there is none to continue).
-function resumeLocal() {
-  if (!savedLocalGame()) return false;
+// The game saved on this device (or the bots being watched), back on the
+// table (false if there is none to continue).
+function resumeLocal(key = LOCAL_KEY) {
+  if (!savedLocalGame(key)) return false;
   let saved: SavedLocalGame | null = null;
-  try { saved = JSON.parse(store.getItem(LOCAL_KEY) || 'null'); } catch {}
+  try { saved = JSON.parse(store.getItem(key) || 'null'); } catch {}
   if (!saved) return false;
-  local = { trail: [], seen: {}, ...saved, viewer: null, curtain: null, curtainUp: null, peeking: false, timer: undefined, catchup: null };
+  local = { trail: [], seen: {}, ...saved, viewer: null, curtain: null, curtainUp: null, peeking: false, timer: undefined, catchup: null, paused: false };
   localStep();
   return true;
 }
 
-// screen: where to land, 'main' (the home page) or 'device' (the setup, to
-// change players after a game).
-function quitLocal(screen: 'main' | 'device' = 'main') {
-  if (local) { clearTimeout(local.timer); stopCatchUp(); }
+// screen: where to land, 'main' (the home page), or the setup to change
+// players after a game ('device', or 'watch' for bots).
+function quitLocal(screen: 'main' | 'device' | 'watch' = 'main') {
+  if (local) { clearTimeout(local.timer); stopCatchUp(); store.removeItem(saveKey(local.setup)); }
   local = null; view = null;
   resetPacing();
-  store.removeItem(LOCAL_KEY);
   goHome(screen);
 }
 
@@ -290,9 +334,10 @@ function localAct(action: Action) {
 
 function saveLocal() {
   const L = playing();
+  const key = saveKey(L.setup);
   const base: SavedLocalGame = { state: L.state, setup: L.setup, humans: L.humans, anchor: L.anchor };
-  try { store.setItem(LOCAL_KEY, JSON.stringify({ ...base, trail: L.trail, seen: L.seen })); } catch {
-    try { store.setItem(LOCAL_KEY, JSON.stringify(base)); } catch {}
+  try { store.setItem(key, JSON.stringify({ ...base, trail: L.trail, seen: L.seen })); } catch {
+    try { store.setItem(key, JSON.stringify(base)); } catch {}
   }
 }
 
@@ -380,7 +425,8 @@ function endCatchUp(skip?: boolean) {
   renderLocal(!skip);
 }
 
-function localStep() {
+// animate: show the change with the table's animations (not after Skip to end).
+function localStep(animate = true) {
   const L = playing();
   const s = L.state;
   clearTimeout(L.timer);
@@ -388,9 +434,9 @@ function localStep() {
   record();
   saveLocal();
   if (s.phase === 'over') {
-    L.viewer = null; L.curtain = null;
-    store.removeItem(LOCAL_KEY);
-    return renderLocal();
+    L.viewer = null; L.curtain = null; L.paused = false;
+    store.removeItem(saveKey(L.setup));
+    return renderLocal(animate);
   }
   const waiting = Engine.waitingOn(s);
   const humansWaiting = waiting.filter(isHuman);
@@ -406,16 +452,39 @@ function localStep() {
     L.viewer = null;
     L.curtain = null;
   }
-  renderLocal();
+  renderLocal(animate);
   const botId = waiting.find((id) => !isHuman(id));
-  if (botId) {
-    const delay = (s.phase === 'bidding' ? 300 + Math.random() * 500 : 900 + Math.random() * 700) + lag();
+  if (botId && !L.paused) {
+    const think = (s.phase === 'bidding' ? 300 + Math.random() * 500 : 900 + Math.random() * 700) * (L.setup.watch ? watchPace() : 1);
     L.timer = setTimeout(() => {
-      const a = Bots.decideFor(s, botId, L.setup.botLevel);
+      const a = Bots.decideFor(s, botId, levelOf(L.setup, botId));
       if (a) Engine.applyAction(s, botId, a);
       localStep();
-    }, delay);
+    }, think + lag());
   }
+}
+
+// Watching: stop the bots after the move they are making, or let them go on.
+function setPaused(paused: boolean) {
+  const L = playing();
+  if (L.state.phase === 'over' || L.paused === paused) return;
+  L.paused = paused;
+  if (paused) { clearTimeout(L.timer); L.timer = undefined; renderLocal(false); } else localStep(false);
+}
+// Watching: play the rest of the game at once, to its results.
+function skipToEnd() {
+  const L = playing();
+  clearTimeout(L.timer);
+  L.timer = undefined;
+  const s = L.state;
+  // every move waits on a bot here; a bot with no move would loop forever
+  while (s.phase !== 'over') {
+    const id = Engine.waitingOn(s).find((x) => !isHuman(x));
+    const a = id && Bots.decideFor(s, id, levelOf(L.setup, id));
+    if (!id || !a) break;
+    Engine.applyAction(s, id, a);
+  }
+  localStep(false);
 }
 
 let curtainTimer: number | undefined;
@@ -423,10 +492,12 @@ let curtainAt = 0; // when the pass-the-device screen last appeared (see the key
 function localView(state: GameState, viewer: string | null, anchor: string): LocalView {
   const g = Engine.viewFor(state, viewer);
   g.me = anchor;
-  const botLevel = playing().setup.botLevel;
+  const setup = playing().setup;
+  // watching bots: nothing is secret, every hand is face up
+  if (setup.watch) g.players = g.players.map((p, i) => (p.endReveal ? p : { ...p, hand: state.players[i].hand.slice().sort() }));
   return {
     code: null, local: true, private: !!viewer, hostId: anchor, me: anchor,
-    seats: state.players.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, bot: p.isBot ? Bots.known(botLevel) : null, online: true })),
+    seats: state.players.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot, bot: p.isBot ? levelOf(setup, p.id) : null, online: true })),
     game: g,
   };
 }
@@ -546,6 +617,66 @@ function wireLocalSetup() {
   sync();
   const chart = () => { const c = document.querySelector('input[name=lchart]:checked'); return c instanceof HTMLInputElement ? c.value : 'A'; };
   $('startLocal').onclick = () => startLocal({ names: names(), bots: Number($bots.value), botLevel: byId('botLevel', HTMLSelectElement).value, chart: chart() });
+}
+
+// Watching bots: how many, each one's level, the chart. The last setup is kept.
+// The first time, one bot of each level.
+function watchSetup(): { levels: string[]; chart: string } {
+  let saved: unknown = null;
+  try { saved = JSON.parse(store.getItem(WATCH_SETUP_KEY) || 'null'); } catch {}
+  const levels = isRecord(saved) && Array.isArray(saved.levels) ? saved.levels.map(Bots.known).slice(0, 5) : Bots.names.slice(0, 5);
+  while (levels.length < 3) levels.push(Bots.DEFAULT);
+  const chart = isRecord(saved) && Config.isChartId(saved.chart) ? saved.chart : 'A';
+  return { levels, chart };
+}
+const watchRow = (level: string, i: number) => `<div class="row watch-row"><span class="seat-n" aria-hidden="true">${ICON.bot}</span>
+  <select class="wlevel" aria-label="Bot ${i + 1} level">${botOptions(level)}</select><button class="small ghost rm" aria-label="Remove this bot">×</button></div>`;
+
+function renderWatchSetup() {
+  document.title = 'Watch bots play · Gem Auction';
+  const { levels, chart } = watchSetup();
+  const resume = savedLocalGame(WATCH_KEY);
+  $app.innerHTML = `
+    <div class="setup-page">
+      <button class="ghost small back-link" id="backHome">${ICON.left}<span>Back</span></button>
+      ${resume ? `<section class="card game-row watch-resume"><div><b>Bots playing</b><div class="muted small">${list(resume.players.map((p) => esc(displayName(p.name))))} · round ${resume.round}</div></div>
+        <button class="small primary" id="resumeWatch">Go back to them</button></section>` : ''}
+      <section class="card play-card" id="watchCard">
+        <div class="play-head"><span class="play-icon">${ICON.bot}</span><div><h2>Watch bots play</h2>
+          <p class="muted">Bots only, every hand face up. When it ends, the replay steps through it round by round.</p></div></div>
+        <div class="field-row"><span class="field-label">Bots</span><span class="muted small">Each is named after its level; seats are shuffled.</span></div>
+        <div class="stack-sm" id="watchBots">${levels.map(watchRow).join('')}</div>
+        <div class="row"><button class="small ghost" id="addWatchBot">+ Add a bot</button></div>
+        <div class="field-label">Value chart</div>
+        ${chartPicker(Config.VALUE_CHARTS, chart, 'wchart', true)}
+        <button class="primary wide big" id="startWatch">Start watching</button>
+        ${resume ? '<p class="muted small setup-note">This replaces the game the bots are playing.</p>' : ''}
+      </section>
+    </div>
+    ${rulesOpen ? rulesModal() : ''}`;
+  wireRules();
+  $('backHome').onclick = () => goHome('main');
+  const resumeBtn = document.getElementById('resumeWatch');
+  if (resumeBtn) resumeBtn.onclick = () => { setPlace({ room: null, screen: 'watching' }, 'push'); route(); };
+  const $list = $('watchBots');
+  const rows = () => all('.wlevel', HTMLSelectElement, $list);
+  const sync = () => {
+    const n = rows().length;
+    all('.rm', HTMLButtonElement, $list).forEach((b) => { b.disabled = n <= 3; b.onclick = () => { b.parentElement?.remove(); sync(); }; });
+    byId('addWatchBot', HTMLButtonElement).disabled = n >= 5;
+    rows().forEach((r, i) => r.setAttribute('aria-label', `Bot ${i + 1} level`));
+  };
+  $('addWatchBot').onclick = () => {
+    $list.insertAdjacentHTML('beforeend', watchRow(Bots.DEFAULT, rows().length));
+    sync();
+    $list.lastElementChild?.querySelector('select')?.focus();
+  };
+  sync();
+  $('startWatch').onclick = () => {
+    const ls = rows().map((r) => Bots.known(r.value));
+    const c = document.querySelector('input[name=wchart]:checked');
+    startLocal({ names: [], bots: ls.length, levels: ls, chart: c instanceof HTMLInputElement ? c.value : 'A', watch: true });
+  };
 }
 
 // ---------- online play without a server (peer to peer, WebRTC) ----------
@@ -1215,11 +1346,13 @@ function route() {
   const code = tabRoom;
   const seat = code ? seatFor(code) : null;
   if (session && code === session.code && !session.joining && seat && seat.playerId === session.playerId) return render();
-  if (!code && tabScreen === 'local' && local) return render();
+  if (!code && local && tabScreen === gameScreen(local.setup)) return render();
   closeGame();
-  if (!code && tabScreen === 'local') {
-    if (resumeLocal()) return;
-    setPlace({ room: null, screen: 'main' }, 'replace'); // nothing to continue: the home page
+  if (!code && isGameScreen(tabScreen)) {
+    const watch = tabScreen === 'watching';
+    if (resumeLocal(watch ? WATCH_KEY : LOCAL_KEY)) return;
+    // nothing to continue: the home page, or the setup for bots to watch
+    setPlace({ room: null, screen: watch ? 'watch' : 'main' }, 'replace');
   }
   if (code && seat) {
     session = { ...seat, code };
@@ -1266,7 +1399,7 @@ function dropRoom(code: string, msg?: string) {
 // saved as it goes, so it can be continued from there too.
 function toHome() {
   if (tabRoom || session) return go(null);
-  if (local || tabScreen === 'local') {
+  if (local || isGameScreen(tabScreen)) {
     if (local) suspendLocal();
     setPlace({ room: null, screen: 'main' }, 'push');
     return render();
@@ -1362,13 +1495,13 @@ function leaveGame() {
 // the quiet second option. Playing on one shared device has its own setup
 // screen (/device, so the browser's Back button returns home), and an
 // unfinished game on this device comes first when there is one.
-function goHome(screen: 'main' | 'device') {
+function goHome(screen: 'main' | 'device' | 'watch') {
   if (screen !== tabScreen) {
-    if (screen === 'main' && tabScreen === 'device' && field(history.state, 'home') === 'device') {
+    if (screen === 'main' && (tabScreen === 'device' || tabScreen === 'watch') && field(history.state, 'home') === tabScreen) {
       // the setup was opened from the home page: its Back is the browser's
       tabScreen = 'main';
       try { history.back(); } catch {}
-    } else if (screen === 'device' && tabScreen === 'main') setPlace({ room: null, screen }, 'push', { home: 'device' });
+    } else if (screen !== 'main' && tabScreen === 'main') setPlace({ room: null, screen }, 'push', { home: screen });
     else setPlace({ room: null, screen }, 'replace'); // a game on this device ended: it leaves no entry to come back to
   }
   render();
@@ -1382,7 +1515,7 @@ window.addEventListener('popstate', () => {
   const was = { room: tabRoom, screen: tabScreen };
   tabRoom = p.room;
   tabScreen = p.room ? 'main' : p.screen;
-  if (p.room !== was.room || tabScreen === 'local' || was.screen === 'local') return route();
+  if (p.room !== was.room || isGameScreen(tabScreen) || isGameScreen(was.screen)) return route();
   if (tabScreen === was.screen) return;
   if (!session && !local) render();
 });
@@ -1390,13 +1523,14 @@ window.addEventListener('popstate', () => {
 const heroGems = () => `<div class="hero-gems" aria-hidden="true">${Config.GEM_TYPES.map((g, i) => gemCard(g, 'hero', `style="--i:${i - 2}"`)).join('')}</div>`;
 const rulesTool = () => `<div class="tools"><button class="small ghost icon" id="rulesBtn" aria-label="How to play">${ICON.help}<span class="lbl">How to play</span></button></div>`;
 
-// The unfinished pass-and-play game saved on this device, in a few words.
-function savedLocalGame() {
+// The unfinished pass-and-play game saved on this device (or the bots being
+// watched: WATCH_KEY), in a few words.
+function savedLocalGame(key = LOCAL_KEY) {
   let saved: SavedLocalGame | null = null;
-  try { saved = JSON.parse(store.getItem(LOCAL_KEY) || 'null'); } catch {}
+  try { saved = JSON.parse(store.getItem(key) || 'null'); } catch {}
   const ps = saved && saved.state && saved.state.players;
   if (!saved || !Array.isArray(ps) || saved.state.phase === 'over') return null;
-  return { who: whoPlays(ps), round: saved.state.round || 0 };
+  return { who: whoPlays(ps), players: ps, round: saved.state.round || 0 };
 }
 // "Mia, Theo and 2 bots"
 function whoPlays(ps: { name: string; isBot: boolean }[]) {
@@ -1555,6 +1689,7 @@ function renderHome() {
   $roomInfo.innerHTML = rulesTool();
   if (tabRoom) return renderInvite(tabRoom);
   if (tabScreen === 'device') return renderDeviceSetup();
+  if (tabScreen === 'watch') return renderWatchSetup();
   const savedName = store.getItem('gemauction.name') || '';
   const next = IN_ARTIFACT ? 'Next, share the room code with friends or add bots.' : 'Next, invite friends with a link or add bots.';
   const artifactNote = IN_ARTIFACT ? '<p class="muted small start-note">Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).</p>' : '';
@@ -1584,6 +1719,11 @@ function renderHome() {
           <span class="device-text"><b id="deviceTitle">Play on this device</b><span class="muted" id="deviceSub">Pass it around for the secret moves</span></span>
           <span class="device-arrow">${ICON.arrow}</span>
         </button>
+        <button class="device-link" id="toWatch" aria-labelledby="watchTitle" aria-describedby="watchSub">
+          <span class="play-icon">${ICON.bot}</span>
+          <span class="device-text"><b id="watchTitle">Watch bots play</b><span class="muted" id="watchSub">Every hand face up, then the replay</span></span>
+          <span class="device-arrow">${ICON.arrow}</span>
+        </button>
       </div>
       </div>
       <section class="how" aria-labelledby="howTitle">
@@ -1601,6 +1741,7 @@ function renderHome() {
   $name.oninput = () => store.setItem('gemauction.name', $name.value.trim());
   const name = () => { const n = $name.value.trim(); store.setItem('gemauction.name', n); return n; };
   $('toDevice').onclick = () => goHome('device');
+  $('toWatch').onclick = () => goHome('watch');
   const $create = byId('create', HTMLButtonElement);
   $create.onclick = () => {
     if (STATIC) return hostRoom(name());
@@ -1951,7 +2092,8 @@ function bidLabel(g: View, p: PlayerView) {
   return '';
 }
 
-function seat(g: View, p: PlayerView, kind: string | null | undefined) {
+// follow: watching bots, a button that turns the table to this seat.
+function seat(g: View, p: PlayerView, kind: string | null | undefined, follow = false) {
   const acting = g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(p.id);
   // at the end every hand goes face up into the value display (endReveal: what it held)
   const handCards = p.endReveal ? `<span class="revealed" title="Revealed at the end">${p.endReveal.map((h) => gem(h)).join('')}</span>`
@@ -1961,7 +2103,8 @@ function seat(g: View, p: PlayerView, kind: string | null | undefined) {
   return `<div class="seat-zone ${acting ? 'acting' : ''} ${g.phase === 'bidding' && p.hasBid ? 'has-bid' : ''}" data-k="seat:${p.id}">
     <div class="seat-head">
       <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
-      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${p.isBot || isBotName(p.name) ? botTag(kind) : ''}${g.prevWinner === p.id ? `<span class="crown" data-k="crown:${p.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</span>
+      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${g.prevWinner === p.id ? `<span class="crown" data-k="crown:${p.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</span>
+      ${follow ? `<button class="small ghost icon follow" data-follow="${esc(p.id)}" title="Follow ${esc(displayName(p.name))}: the table turns to its seat" aria-label="Follow ${esc(displayName(p.name))}">${ICON.eye}</button>` : ''}
       ${coins(p.coins, '', `coins:${p.id}`)}
     </div>
     <div class="seat-status">${bidSlot(g, p)}<span class="bidlabel">${status}</span>
@@ -2193,7 +2336,7 @@ function resultsModal(g: View, view: AnyView) {
       prev = s.total;
       return `<li class="${win.has(s.id) ? 'win' : ''}">
         <span class="rank">${rank}</span>
-        <div class="who"><b>${esc(displayName(s.name))}</b>${s.id === view.me ? ' <span class="tag you">you</span>' : ''}
+        <div class="who"><b>${esc(displayName(s.name))}</b>${s.id === view.me && !watching() ? ' <span class="tag you">you</span>' : ''}
           <div class="breakdown">${part('Coins', s.coins)}${part('Gems', s.gems)}${part('Missions', s.missions, true)}${part('Invest', s.invests, true)}${part('Loans', s.loans)}</div>
           <div class="gem-detail">${gemsOf(s.id)}</div></div>
         <div class="bar" aria-hidden="true"><i style="width:${Math.max(2, (Math.max(0, s.total) / best) * 100)}%"></i></div>
@@ -2201,7 +2344,8 @@ function resultsModal(g: View, view: AnyView) {
       </li>`;
     }).join('')}</ol>
     ${rev ? insightsHtml(g, rev, sorted.map((x) => x.id)) : ''}
-    <div class="row">${view.local ? '<button class="primary" id="rematch">Play again</button><button id="exit">Change players</button>' : `${isHost ? '<button class="primary" id="rematch">Back to lobby</button>' : '<span class="muted">The host can start a new game.</span>'}<button id="exit">Leave room</button>`}<button class="ghost" id="hideResults">Show table</button></div>
+    <div class="row">${watching() ? '<button class="primary" id="rematch">Watch another</button><button id="exit">Change bots</button>'
+      : view.local ? '<button class="primary" id="rematch">Play again</button><button id="exit">Change players</button>' : `${isHost ? '<button class="primary" id="rematch">Back to lobby</button>' : '<span class="muted">The host can start a new game.</span>'}<button id="exit">Leave room</button>`}<button class="ghost" id="hideResults">Show table</button></div>
   </div></div>`;
 }
 let resultsHidden = false;
@@ -2441,7 +2585,7 @@ function rpSeat(st: Snapshot, p: Player, fr: ReviewRound | null, g: View, end: b
   return `<div class="seat-zone rp-seat ${won ? 'won' : ''}">
     <div class="seat-head">
       <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
-      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${p.isBot || isBotName(p.name) ? botTag(kind) : ''}${p.id === g.me && !p.isBot && !multi ? '<span class="tag you">you</span>' : ''}${!end && st.prevWinner === i ? `<span class="crown" title="Won the last auction (ties go clockwise from here)">${ICON.crown}</span>` : ''}</span>
+      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${p.id === g.me && !p.isBot && !multi ? '<span class="tag you">you</span>' : ''}${!end && st.prevWinner === i ? `<span class="crown" title="Won the last auction (ties go clockwise from here)">${ICON.crown}</span>` : ''}</span>
       ${coins(p.coins)}
     </div>
     <div class="seat-status"><span class="bidslot">${token}</span><span class="bidlabel">${label}</span>
@@ -2581,6 +2725,31 @@ function publicBar(g: View) {
   return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">${names.length ? `Waiting for ${list(names)}…` : '…'}</div></div></div>`;
 }
 
+// Watching bots: what is going on, and the controls in place of a player's.
+// It changes at once, while the table may still be animating the last move,
+// so it never names an auction's winner: the table shows that when it gets there.
+function watchBar(g: View) {
+  const L = playing();
+  const what = g.phase === 'reveal' ? 'The winner reveals a gem'
+    : g.phase === 'rps' ? 'A tie: rock, paper, scissors'
+      : g.lot ? `Bidding on ${lotPhrase(g.lot)}` : '…';
+  const left = g.phase === 'bidding' ? g.waitingOn.map((id) => esc(displayName(pl(g, id).name))) : [];
+  return `<div class="prompt watch-bar"><div class="prompt-main">
+      <div class="prompt-title"><span><span class="muted">Round ${g.round} ·</span> ${what}</span></div>
+      <div class="prompt-sub">${L.paused ? 'Paused' : left.length ? `${list(left)} still to bid` : ''}</div></div>
+    <div class="watch-ctl">
+      <button class="small ${L.paused ? 'primary' : ''}" id="watchPause" aria-keyshortcuts="Space">${L.paused ? `${ICON.play}<span>Go on</span>` : `${ICON.pause}<span>Pause</span>`}${keycap('Space')}</button>
+      <button class="small ghost" id="watchSkip" title="Play the rest of the game at once, to the results">${ICON.skip}<span>Skip to end</span></button>
+    </div></div>`;
+}
+// Watching bots: draw the table from another bot's seat.
+function follow(id: string | undefined) {
+  const L = playing();
+  if (!id || !L.state.players.some((p) => p.id === id)) return;
+  L.anchor = id;
+  renderLocal(false);
+}
+
 // Pass-and-play: shown in place of your controls while the table replays
 // what happened since you last had the device.
 function catchUpBar(r: { step: number; total: number }) {
@@ -2593,11 +2762,13 @@ function catchUpBar(r: { step: number; total: number }) {
 function dock(g: GameView, me: PlayerView, view: AnyView, canReveal: boolean) {
   const mine = view.catchup || (view.local && !view.private) ? false
     : (g.phase === 'bidding' && g.myBid === null) || (g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(me.id));
-  const multi = view.local && !!local && local.humans.length > 1;
+  const watch = watching();
+  const multi = view.local && !!local && (local.humans.length > 1 || watch);
   const who = esc(displayName(me.name));
-  // (no data-k on the catch-up bar: the animations would re-enter it every round)
-  return `<section class="dock ${mine ? 'acting' : ''}" data-k="seat:${me.id}" aria-label="Your area">
-    <div class="dock-prompt" ${view.catchup ? '' : 'data-k="prompt"'} aria-live="polite">${view.catchup ? catchUpBar(view.catchup) : g.phase === 'over' ? overBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
+  // (no data-k on the catch-up bar: the animations would re-enter it every
+  // round; watching, only the status waits for the table, not the controls)
+  return `<section class="dock ${mine ? 'acting' : ''}" data-k="seat:${me.id}" aria-label="${watch ? 'The bot you follow' : 'Your area'}">
+    <div class="dock-prompt" ${view.catchup || (watch && g.phase !== 'over') ? '' : 'data-k="prompt"'} aria-live="polite">${view.catchup ? catchUpBar(view.catchup) : g.phase === 'over' ? overBar(g) : watch ? watchBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
     <div class="dock-me">
       <div class="purse">
         <div class="purse-name"><span class="avatar me">${esc(initial(me.name))}</span><b>${who}</b>${g.prevWinner === me.id ? `<span class="crown" data-k="crown:${me.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</div>
@@ -2606,7 +2777,7 @@ function dock(g: GameView, me: PlayerView, view: AnyView, canReveal: boolean) {
         <div class="purse-bid">${bidSlot(g, me)}</div>
       </div>
       <div class="hand-zone ${canReveal ? 'pick' : ''}">
-        <div class="zone-head"><h3 title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</h3>${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
+        <div class="zone-head">${watch ? `<h3 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h3>` : `<h3 title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</h3>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
         ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : !isOwn(me) ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
         <div class="zone-note tip">Secret. You reveal one each time you win; the rest at the end.</div>
       </div>
@@ -2664,7 +2835,8 @@ function renderGame(view: AnyView & { game: View }) {
   const myBid = privateView && g.phase === 'bidding' && g.myBid === null;
   spot = canReveal ? 'reveal' : myRps ? 'rps' : '';
   // several games can be open in tabs: name the room in the title
-  document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}${view.local ? 'On this device · ' : `${view.code} · `}Gem Auction`;
+  const watch = watching();
+  document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}${watch ? 'Watching bots · ' : view.local ? 'On this device · ' : `${view.code} · `}Gem Auction`;
 
   // once won, the auction card leaves the slot (it is the winner's now)
   const onAuction = g.lot && !(g.lastAuction && g.lastAuction.round === g.round) ? g.lot : null;
@@ -2681,13 +2853,13 @@ function renderGame(view: AnyView & { game: View }) {
     <div class="tools">
       <button class="small ghost icon" id="rulesBtn" title="How to play" aria-label="How to play">${ICON.help}<span class="lbl">Rules</span></button>
       <button class="small ghost icon" id="openDrawer" title="History (H)" aria-label="History" aria-keyshortcuts="H">${ICON.history}<span class="lbl">History</span></button>
-      <button class="small ghost icon" id="speedBtn" title="Animation speed (click to change)" aria-label="Animation speed: ${speedName}">${ICON.speed}<span class="lbl">${speedLabel()}</span></button>
+      <button class="small ghost icon" id="speedBtn" title="${watch ? 'Speed of the bots and the animations' : 'Animation speed'} (click to change)" aria-label="${watch ? 'Speed' : 'Animation speed'}: ${speedName}">${ICON.speed}<span class="lbl">${speedLabel()}</span></button>
       ${view.local ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
         : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${session?.mode === 'host' ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="Leave">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`}
     </div>`;
-  $app.innerHTML = `${firstBar()}
+  $app.innerHTML = `${watch ? '' : firstBar()}
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsOn ? 'tips-on' : ''}">
-      <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot)).join('')}</section>
+      <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>
       <section class="zone missions-zone" aria-label="Missions">
         <div class="zone-head"><h3>Missions</h3></div>
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
@@ -2778,7 +2950,10 @@ function renderGame(view: AnyView & { game: View }) {
   if (view.local) {
     on('skipCatchUp', () => endCatchUp(true));
     on('rematch', () => startLocal(playing().setup));
-    on('exit', () => quitLocal('device'));
+    on('exit', () => quitLocal(watch ? 'watch' : 'device'));
+    on('watchPause', () => setPaused(!playing().paused));
+    on('watchSkip', skipToEnd);
+    $$('[data-follow]').forEach((b) => (b.onclick = () => follow(b.dataset.follow)));
     on('hideHand', () => { const L = playing(); L.peeking = false; L.viewer = null; localStep(); });
     $$('[data-peek]').forEach((b) => (b.onclick = () => { playing().curtain = { id: b.dataset.peek ?? '', peek: true }; renderLocal(); }));
     on('quitLocal', () => confirmClick($('quitLocal'), quitLocal));
@@ -2864,6 +3039,7 @@ function keyContext(): KeyContext {
     drawer: !!$app.querySelector('.drawer.open'),
     explainer: !!$app.querySelector('#lotExplain:not(.hidden)'),
     catchup: !!document.getElementById('skipCatchUp'),
+    watching: !!document.getElementById('watchPause'),
     move: !prompt || prompt.classList.contains('sent') ? null
       : document.getElementById('bidBtn') ? { kind: 'bid' }
         : prompt.querySelector('[data-rps]') ? { kind: 'rps' }
@@ -2896,6 +3072,7 @@ function runKey(c: Command) {
     case 'bid-focus': if (bid) { bid.focus(); bid.select(); } return;
     case 'blur': { const a = document.activeElement; if (a instanceof HTMLElement || a instanceof SVGElement) a.blur(); return; }
     case 'close': return closeLayer(c.arg);
+    case 'watch-pause': return click(document.getElementById('watchPause'));
     case 'toggle':
       if (c.arg === 'drawer') return click(document.getElementById('openDrawer'));
       return setKeys(!keysOpen);

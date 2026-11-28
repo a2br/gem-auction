@@ -125,6 +125,14 @@ test('pass and play: Escape skips the catch-up, once nothing else is open', () =
   assert.deepStrictEqual(press('h', { catchup: true }), { cmd: 'toggle', arg: 'drawer' });
 });
 
+test('watching bots: Space pauses and goes on, unless a button or a dialog has it', () => {
+  assert.deepStrictEqual(press(' ', { watching: true }), { cmd: 'watch-pause' });
+  assert.strictEqual(press(' ', {}), null, 'only while watching');
+  assert.strictEqual(press(' ', { watching: true, focus: 'button' }), null, 'Space presses the focused button');
+  assert.strictEqual(press(' ', { watching: true, modal: 'results' }), null);
+  assert.deepStrictEqual(press('h', { watching: true }), { cmd: 'toggle', arg: 'drawer' });
+});
+
 test('with a dialog open only its own key works', () => {
   assert.deepStrictEqual(press('?', { modal: 'keys' }), { cmd: 'toggle', arg: 'keys' });
   assert.strictEqual(press('h', { modal: 'keys' }), null);
