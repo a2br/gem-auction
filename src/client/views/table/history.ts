@@ -1,12 +1,15 @@
-// The history drawer: the game as a ledger of auctions, newest first. Each
-// round is its card, who won what and for how much, everyone's bid, how a tie
-// was broken, the gem revealed (with what that colour was worth after it) and
-// the missions taken. The round being played heads the list as it goes, and
-// the end of the game tops it. Drawn from the game's past rounds; games saved
-// before those were kept show their text log instead.
+// The history drawer: the game as a ledger of auctions, newest first, two
+// lines a round. The first says who won what and for how much, with chips for
+// the gem revealed (and what its colour is worth after it) and any mission
+// taken; the second, the other bids, highest first, how a tie was broken and
+// each rock-paper-scissors throw beside the bid of who threw it. The round
+// being played heads the list as it goes, and the end of the game tops it.
+// Drawn from the game's past rounds; games saved before those were kept show
+// their text log instead.
 
 import { valueAt } from '../../ui/board.ts';
-import { gem, missionGems, stakeSlots } from '../../ui/cards.ts';
+import * as Config from '../../../game/config.ts';
+import { gem, stakeSlots } from '../../ui/cards.ts';
 import { displayName, esc } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
 import { reviewOf } from './review.ts';
@@ -22,10 +25,13 @@ function lotMini(lot: Lot) {
 }
 
 // What the winner got, after "won".
-function prize(a: LastAuction) {
-  if (a.lot.kind === 'treasure') return a.taken.length ? `<span class="hx-gems">${a.taken.map((t) => gem(t)).join('')}</span>` : 'nothing';
-  return a.lot.kind === 'loan' ? `the loan of ${a.lot.amount}` : `the investment <b>+${a.lot.amount}</b>`;
+function prize(lot: Lot, taken: Gem[]) {
+  if (lot.kind === 'treasure') return taken.length ? `<span class="hx-gems">${taken.map((t) => gem(t)).join('')}</span>` : 'nothing';
+  return lot.kind === 'loan' ? `the loan <b>${lot.amount}</b>` : `<b>+${lot.amount}</b>`;
 }
+
+// A mission in words, for a tooltip: "2 pink + 1 purple", or its any-colour slots.
+const missionWords = (m: PastRound['claimed'][number]['mission']) => (Config.isAnyMission(m) ? Config.anyMissionText(m.groups) : Config.missionNeeds(m).map(([g, n]) => `${n} ${g}`).join(' + '));
 
 const coin = (n: number) => `<span class="hx-coin"><span class="coin" aria-hidden="true"></span><b class="num">${n}</b></span>`;
 
@@ -45,81 +51,71 @@ function names(g: View) {
   };
 }
 
-// Everyone's bid, highest first: the winner's in gold, others tied with it outlined.
-function bids(c: Ctx, a: LastAuction) {
-  const order = c.g.players.map((p) => p.id).filter((id) => a.bids[id] !== undefined).sort((x, y) => a.bids[y] - a.bids[x]);
-  return `<div class="hx-bids" aria-label="Bids">${order.map((id) => {
-    const cls = id === a.winner ? 'won' : a.bids[id] === a.bid ? 'tied' : '';
-    return `<span class="hx-bid ${cls}"><span class="who">${c.name(id)}</span><b class="num">${a.bids[id]}</b></span>`;
-  }).join('')}</div>`;
+// The second line: how a tie was settled, then the other bids, highest first
+// (those tied with the winner in bold), each with its rock-paper-scissors throws.
+function bidsLine(c: Ctx, a: LastAuction, prevWinner: string | null) {
+  const nameOf = (id: string) => c.g.players.find((p) => p.id === id)?.name ?? '';
+  const throws = (id: string) => (a.rpsHistory ?? []).map((t) => t.find((x) => x.name === nameOf(id))).filter((x) => x !== undefined).map((x) => EMO[x.choice]).join('');
+  const others = c.g.players.map((p) => p.id).filter((id) => id !== a.winner && a.bids[id] !== undefined).sort((x, y) => a.bids[y] - a.bids[x]);
+  const tie = a.tieBreak === 'tie-clockwise'
+    ? `<span class="hx-tie" title="Tie at ${a.bid}: it went to the closest clockwise after ${prevWinner ? esc(displayName(nameOf(prevWinner))) : 'the last winner'}">↻ tie</span>`
+    : a.tieBreak === 'rps' ? `<span class="hx-tie" title="Tie at ${a.bid}, settled by rock-paper-scissors (${a.rpsHistory ? a.rpsHistory.length : 1} throw${a.rpsHistory && a.rpsHistory.length > 1 ? 's' : ''}); ${esc(displayName(nameOf(a.winner)))} threw ${throws(a.winner)}">${throws(a.winner) || '✊'} tie</span>` : '';
+  return `<p class="hx-sub">${tie}${others.map((id) => {
+    const t = a.tieBreak === 'rps' ? throws(id) : '';
+    return `<span class="${a.bids[id] === a.bid ? 'tied' : ''}">${c.name(id)} <b class="num">${a.bids[id]}</b>${t ? ` <span class="hx-throws">${t}</span>` : ''}</span>`;
+  }).join('<i aria-hidden="true">·</i>')}</p>`;
 }
 
-// How a tie was settled: clockwise from the previous winner, or the throws.
-function tieNote(c: Ctx, a: LastAuction, prevWinner: string | null) {
-  if (a.tieBreak === 'tie-clockwise') {
-    return `<p class="hx-note"><span class="hx-ic" aria-hidden="true">↻</span>Tie at ${a.bid}: closest clockwise after ${prevWinner ? c.name(prevWinner) : 'the last winner'}</p>`;
-  }
-  if (a.tieBreak === 'rps' && a.rpsHistory) {
-    const throws = a.rpsHistory.map((t) => `<span class="hx-throw">${t.map((x) => `<span>${EMO[x.choice]} ${esc(displayName(x.name))}</span>`).join('')}</span>`).join('');
-    return `<p class="hx-note rps"><span class="hx-ic" aria-hidden="true">✊</span>Tie at ${a.bid}, settled by rock-paper-scissors ${throws}</p>`;
-  }
-  return '';
-}
+const roundNum = (c: Ctx, round: number, live = false) => (c.replayable && !live
+  ? `<button class="hx-r" data-replay="${round - 1}" title="See round ${round} in the replay" aria-label="Round ${round}: see it in the replay">${round}</button>`
+  : `<span class="hx-r" aria-label="Round ${round}">${round}</span>`);
 
 function roundEntry(c: Ctx, r: PastRound | { auction: LastAuction; claimed: PastRound['claimed'] }, prevWinner: string | null, live: boolean) {
   const a = r.auction;
   const after = c.shown[a.round - 1];
-  const revealed = a.revealed
-    ? `<p class="hx-note"><span class="hx-ic">${gem(a.revealed)}</span>Revealed ${a.revealed}${after ? `: worth <b class="num">${valueAt(c.g.chart.values, after[a.revealed]) ?? '–'}</b> each now` : ''}</p>`
-    : live ? `<p class="hx-note muted"><span class="hx-ic" aria-hidden="true">…</span>${c.name(a.winner)} is revealing a gem</p>`
-      : `<p class="hx-note muted"><span class="hx-ic" aria-hidden="true">–</span>No gem left in hand to reveal</p>`;
-  const missions = r.claimed.map((m) => `<p class="hx-note mission"><span class="hx-ic">${ICON.star}</span>${c.name(m.playerId)} takes the mission <span class="hx-mgems">${missionGems(m.mission)}</span> <b>+${m.mission.reward}</b></p>`).join('');
-  const num = c.replayable
-    ? `<button class="hx-r" data-replay="${a.round - 1}" title="See round ${a.round} in the replay" aria-label="Round ${a.round}: see it in the replay">${a.round}</button>`
-    : `<span class="hx-r" aria-label="Round ${a.round}">${a.round}</span>`;
+  const worth = a.revealed && after ? valueAt(c.g.chart.values, after[a.revealed]) : null;
+  const chips = [
+    a.revealed ? `<span class="hx-chip" title="Revealed ${a.revealed}${worth !== null ? `: worth ${worth} each now` : ''}">${gem(a.revealed)}${worth !== null ? `<span class="to">→</span><b class="num">${worth}</b>` : ''}</span>`
+      : live ? '<span class="hx-chip muted" title="Revealing a gem from their hand">revealing…</span>' : '',
+    ...r.claimed.map((m) => `<span class="hx-chip mission" title="${esc(displayName(c.g.players.find((p) => p.id === m.playerId)?.name ?? ''))} takes the ${Config.missionName(m.mission)} (${missionWords(m.mission)}), worth ${m.mission.reward}">${ICON.star}<b>+${m.mission.reward}</b></span>`),
+  ].join('');
   return `<li class="hx-round k-${a.lot.kind} ${live ? 'live' : ''}">
-    ${num}
+    ${roundNum(c, a.round, live)}
     <div class="hx-body">
-      <p class="hx-head">${lotMini(a.lot)}<span><b>${c.name(a.winner)}</b> won ${prize(a)} for ${coin(a.bid)}</span></p>
-      ${bids(c, a)}
-      ${tieNote(c, a, prevWinner)}${revealed}${missions}
+      <p class="hx-main">${lotMini(a.lot)}<span class="hx-what"><b>${c.name(a.winner)}</b> won ${prize(a.lot, a.taken)} for ${coin(a.bid)}</span>${chips ? `<span class="hx-chips">${chips}</span>` : ''}</p>
+      ${bidsLine(c, a, prevWinner)}
     </div>
   </li>`;
 }
 
-// The round being bid on (or tied on) right now.
+// The round being bid on (or tied on) right now: one line.
 function nowEntry(c: Ctx) {
   const g = c.g;
   const lot = g.lot;
   if (!lot || g.phase === 'over' || g.phase === 'reveal') return '';
-  const stake = stakeSlots(g, lot).map((i) => gem(g.gemOffer[i])).join('');
-  const what = lot.kind === 'treasure' ? `<span class="hx-gems">${stake}</span>` : lot.kind === 'loan' ? `the loan of ${lot.amount}` : `the investment <b>+${lot.amount}</b>`;
+  const what = prize(lot, stakeSlots(g, lot).map((i) => g.gemOffer[i]).filter((x) => x !== null));
   const n = g.players.length, inBids = g.players.filter((p) => p.hasBid).length;
   const status = g.phase === 'rps' && g.rps && g.revealedBids
-    ? `<p class="hx-note"><span class="hx-ic" aria-hidden="true">✊</span>Tie at ${g.revealedBids[g.rps.tied[0]]} between ${g.rps.tied.map(c.name).join(', ')}: rock-paper-scissors${g.rps.round > 1 ? `, throw ${g.rps.round}` : ''}</p>`
-    : `<p class="hx-note"><span class="pips" aria-hidden="true">${g.players.map((p) => `<i class="${p.hasBid ? 'on' : ''}"></i>`).join('')}</span>${inBids} of ${n} sealed bids in</p>`;
+    ? `<span class="hx-chip" title="Tie at ${g.revealedBids[g.rps.tied[0]]}: rock-paper-scissors${g.rps.round > 1 ? `, throw ${g.rps.round}` : ''}">✊ tie at <b class="num">${g.revealedBids[g.rps.tied[0]]}</b></span>`
+    : `<span class="hx-chip" title="${inBids} of ${n} sealed bids in"><span class="pips" aria-hidden="true">${g.players.map((p) => `<i class="${p.hasBid ? 'on' : ''}"></i>`).join('')}</span>${inBids}/${n}</span>`;
   return `<li class="hx-round now k-${lot.kind}">
     <span class="hx-r" aria-label="Round ${g.round}, now">${g.round}</span>
-    <div class="hx-body">
-      <p class="hx-head">${lotMini(lot)}<span>Up for auction: ${what}</span><span class="hx-tag">Now</span></p>
-      ${status}
-    </div>
+    <div class="hx-body"><p class="hx-main">${lotMini(lot)}<span class="hx-what">Up for auction: ${what}</span><span class="hx-chips">${status}</span></p></div>
   </li>`;
 }
 
-// The end: the winners, every score, and the hands turned face up.
+// The end: every score (the winners' in gold), and the hands turned face up.
 function endEntry(c: Ctx) {
   const g = c.g, r = g.result;
   if (g.phase !== 'over' || !r) return '';
   const scores = r.scores.slice().sort((x, y) => y.total - x.total);
   const hands = g.players.filter((p) => p.endReveal && p.endReveal.length)
-    .map((p) => `<p class="hx-note"><span class="hx-ic" aria-hidden="true">✋</span>${c.name(p.id)} turns over <span class="hx-gems">${(p.endReveal ?? []).map((h) => gem(h)).join('')}</span></p>`).join('');
+    .map((p) => `<span>${c.name(p.id)} <span class="hx-gems">${(p.endReveal ?? []).map((h) => gem(h)).join('')}</span></span>`);
   return `<li class="hx-round end">
     <span class="hx-r" aria-hidden="true">${ICON.crown}</span>
     <div class="hx-body">
-      <p class="hx-head"><span><b>Game over</b></span></p>
-      <div class="hx-bids">${scores.map((s) => `<span class="hx-bid ${r.winners.includes(s.id) ? 'won' : ''}"><span class="who">${c.name(s.id)}</span><b class="num">${s.total}</b></span>`).join('')}</div>
-      ${hands}
+      <p class="hx-main"><span class="hx-what hx-scores">${scores.map((s) => `<span class="${r.winners.includes(s.id) ? 'hx-win' : ''}">${c.name(s.id)} <b class="num">${s.total}</b></span>`).join('<i aria-hidden="true">·</i>')}</span></p>
+      ${hands.length ? `<p class="hx-sub"><span class="hx-tie">turned over</span>${hands.join('<i aria-hidden="true">·</i>')}</p>` : ''}
     </div>
   </li>`;
 }
