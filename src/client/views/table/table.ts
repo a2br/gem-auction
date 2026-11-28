@@ -2,24 +2,29 @@
 // right), the auction in the middle with missions on its left and the value
 // board on its right, and your own area (what to do now, coins, secret hand,
 // collection) in the dock along the bottom. On phones everything stacks and
-// the dock sticks to the bottom of the screen.
+// the dock sticks to the bottom of the screen; on a phone held sideways the
+// dock stands beside the table (style.css, "phones held sideways").
 
 import * as Config from '../../../game/config.ts';
 import * as Engine from '../../../game/engine.ts';
-import { cycleSpeed, showingGame, speed, speedLabel } from '../../pacing.ts';
+import { inviteLink } from '../../nav.ts';
+import { cycleSpeed, showingGame, speed } from '../../pacing.ts';
 import { act, armLeave, leaveArmed, leaveGame, request } from '../../play/actions.ts';
 import { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPaused, skipToEnd, startLocal, watching } from '../../play/local.ts';
-import { page, state } from '../../state.ts';
+import { IN_ARTIFACT, page } from '../../state.ts';
 import { boardHtml } from '../../ui/board.ts';
 import { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } from '../../ui/cards.ts';
 import { announce } from '../../ui/announce.ts';
-import { $, $$, $app, $roomInfo, confirmClick } from '../../ui/dom.ts';
+import { $, $$, $app, $roomInfo, enterScreen } from '../../ui/dom.ts';
 import { focusSpot, restoreFocus } from '../../ui/focus.ts';
 import { displayName, esc } from '../../ui/html.ts';
+import { toast } from '../../ui/toast.ts';
 import { ICON } from '../../ui/icons.ts';
 import { rulesIfOpen, wireRules } from '../rules.ts';
 import { keysModal, keysShown, wireKeys } from '../shortcuts.ts';
 import { dock, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } from './dock.ts';
+import { historyDrawer } from './history.ts';
+import { railHtml, speedGlyph, speedTitle } from './rail.ts';
 import { openReplay, showReplay } from './replay.ts';
 import { resultsModal } from './results.ts';
 import { reviewOf } from './review.ts';
@@ -75,18 +80,6 @@ function valueBoard(g: View, me: PlayerView, canReveal: boolean) {
   </section>`;
 }
 
-function drawer(g: View) {
-  const rounds: { round: number; lines: string[] }[] = [];
-  for (const l of g.log) {
-    if (!rounds.length || rounds[rounds.length - 1].round !== l.round) rounds.push({ round: l.round, lines: [] });
-    rounds[rounds.length - 1].lines.push(l.text);
-  }
-  return `<aside class="drawer ${drawerOpen ? 'open' : ''}" aria-label="History" ${drawerOpen ? '' : 'inert'}>
-    <div class="drawer-head"><h2>History</h2><button class="icon ghost" id="closeDrawer" aria-label="Close history">${ICON.close}</button></div>
-    <div class="log">${rounds.reverse().map((r) => `<section><h3>Round ${r.round}</h3>${r.lines.map((t) => `<p>${esc(t)}</p>`).join('')}</section>`).join('')}</div>
-  </aside>`;
-}
-
 let resultsHidden = false;
 let lotHelpRound: number | null = null; // round whose loan/invest explainer is open
 
@@ -133,23 +126,11 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   // once won, the auction card leaves the slot (it is the winner's now)
   const onAuction = g.lot && !(g.lastAuction && g.lastAuction.round === g.round) ? g.lot : null;
   const helpable = !!onAuction && onAuction.kind !== 'treasure';
-  const won = g.players.reduce((a, p) => a + Object.values(p.gems).reduce((x, y) => x + y, 0), 0);
-  const pct = Math.round((won / Math.max(1, won + g.gemsLeft)) * 100);
-  $roomInfo.innerHTML = `
-    <div class="game-meta">
-      ${view.local ? '' : `<span class="chip room-chip" title="Room code">${esc(view.code)}</span>`}
-      <span class="round">Round ${g.round}</span>
-      <span class="meter" role="img" aria-label="${g.gemsLeft} gems left to auction"><i style="width:${pct}%"></i></span>
-      <span class="meter-label">${g.gemsLeft} gem${g.gemsLeft === 1 ? '' : 's'} left</span>
-    </div>
-    ${watch ? '' : firstBar()}
-    <div class="tools">
-      <button class="small ghost icon" id="rulesBtn" title="How to play" aria-label="Rules">${ICON.help}<span class="lbl">Rules</span></button>
-      <button class="small ghost icon" id="openDrawer" title="History (H)" aria-label="History" aria-keyshortcuts="H">${ICON.history}<span class="lbl">History</span></button>
-      <button class="small ghost icon" id="speedBtn" title="${watch ? 'Speed of the bots and the animations' : 'Animation speed'} (click to change)" aria-label="${watch ? 'Speed' : 'Animation speed'}: ${speed()}">${ICON.speed}<span class="lbl">${speedLabel()}</span></button>
-      ${view.local ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
-        : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${state.session?.mode === 'host' ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="${leaveArmed() ? 'Click again to leave' : 'Leave'}">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`}
-    </div>`;
+  // the history keeps its scroll through redraws
+  const logEl = document.querySelector('.drawer .log');
+  const logScroll = logEl ? logEl.scrollTop : 0;
+  $roomInfo.innerHTML = railHtml(view, g) + (watch ? '' : firstBar());
+  enterScreen(`table:${view.code ?? (watch ? 'watching' : 'local')}`);
   $app.innerHTML = `
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
       <h1 class="sr-only">${watch ? 'Watching bots' : 'Gem Auction'}, round ${g.round}</h1>
@@ -163,10 +144,12 @@ export function renderGame(view: AnyView & { game: View }): Spot {
       ${dock(g, me, view, canReveal)}
       <div class="fx-layer" aria-hidden="true" inert></div>
     </div>
-    ${drawer(g)}
+    ${historyDrawer(g, drawerOpen)}
     ${rulesIfOpen()}
     ${keysShown() ? keysModal() : ''}
     ${g.phase === 'over' && !resultsHidden ? resultsModal(g, view) : ''}`;
+  const newLog = document.querySelector('.drawer .log');
+  if (newLog) newLog.scrollTop = logScroll;
   const refocus = restoreFocus(focusAt);
   if (refocus) {
     refocus.focus({ preventScroll: true });
@@ -235,7 +218,16 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   on('hideResults', () => { resultsHidden = true; page.redraw(); document.getElementById('showResults')?.focus({ preventScroll: true }); });
   $$('[data-replay]').forEach((b) => (b.onclick = () => openReplay(Number(b.dataset.replay))));
   on('showResults', () => { resultsHidden = false; page.redraw(); });
-  on('speedBtn', () => cycleSpeed(document.getElementById('speedBtn')));
+  on('speedBtn', () => {
+    cycleSpeed();
+    const b = document.getElementById('speedBtn');
+    if (b) { b.innerHTML = speedGlyph(); b.title = speedTitle(watch); b.setAttribute('aria-label', `${watch ? 'Speed' : 'Animation speed'}: ${speed()}`); }
+  });
+  on('roomTicket', () => {
+    if (view.local) return;
+    const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
+    navigator.clipboard.writeText(link).then(() => toast(IN_ARTIFACT ? `Room code ${view.code} copied` : 'Invite link copied', 'ok')).catch(() => toast(link, 'ok'));
+  });
   on('tipBtn', () => setTips(!tipsShown()));
   on('tipsYes', () => setTips(true));
   on('tipsNo', () => setTips(false));
@@ -262,7 +254,16 @@ export function renderGame(view: AnyView & { game: View }): Spot {
     $$('[data-follow]').forEach((b) => (b.onclick = () => follow(b.dataset.follow)));
     on('hideHand', () => { const L = playing(); L.peeking = false; L.viewer = null; localStep(); });
     $$('[data-peek]').forEach((b) => (b.onclick = () => { playing().curtain = { id: b.dataset.peek ?? '', peek: true }; renderLocal(); }));
-    on('quitLocal', () => confirmClick($('quitLocal'), quitLocal));
+    // a second click quits; the button says so meanwhile (it is only an icon otherwise)
+    on('quitLocal', () => {
+      const b = $('quitLocal'), l = b.querySelector('.lbl');
+      if (b.classList.contains('armed')) return quitLocal();
+      b.classList.add('armed');
+      if (l) l.textContent = 'Click again to quit';
+      b.setAttribute('aria-label', 'Click again to quit');
+      announce('Click again to quit');
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); if (l) l.textContent = 'Quit'; b.setAttribute('aria-label', 'Quit'); } }, 3000);
+    });
   } else {
     // the label of the Leave button
     const leaveLabel = (text: string) => {

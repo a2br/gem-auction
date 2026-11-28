@@ -15,7 +15,24 @@ export const all = <T extends Element>(selector: string, type: abstract new () =
 export const $$ = (selector: string) => all(selector, HTMLElement);
 
 export const $app = $('app');
+/**
+ * Where the table and the replay are laid out for a phone: a phone, or one
+ * held sideways (short and wide). The same query as style.css's block that
+ * starts "The table on phones".
+ */
+export const PHONE_LAYOUT = '(max-width: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px)';
 export const $roomInfo = $('roomInfo');
+// The screen on show (the home page, a setup, a lobby, a table, the replay).
+// Each is drawn in place of the last, so a new one would open as far down as
+// the last was scrolled: on a phone, where you scroll down to a Start button,
+// a game opened halfway down the table. A different screen starts at the top;
+// the same one (a table redrawn on every move) stays where it is.
+let shownScreen = '';
+export function enterScreen(name: string) {
+  if (name === shownScreen) return;
+  shownScreen = name;
+  window.scrollTo(0, 0);
+}
 // confirm() is unavailable in some frames: ask for a second click instead.
 export function confirmClick(btn: HTMLElement, fn: () => void, label = 'Click again to confirm') {
   if (btn.dataset.armed) return fn();

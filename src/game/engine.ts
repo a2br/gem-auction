@@ -5,7 +5,7 @@
 import * as C from './config.ts';
 import { isRecord } from './util.ts';
 import type {
-  Action, GameRecord, GameState, Gem, Lot, Mission, Player, Review, ReviewPlayer, ReviewRound, Rng, Rps, Snapshot, TieBreak, View,
+  Action, GameRecord, GameState, Gem, Lot, Mission, PastRound, Player, Review, ReviewPlayer, ReviewRound, Rng, Rps, Snapshot, TieBreak, View,
 } from './types.ts';
 
 export class RuleError extends Error {}
@@ -92,6 +92,7 @@ export function createGame(players: { id: string; name: string; isBot?: boolean 
     pendingReveal: null,
     lastAuction: null,
     log: [],
+    pastRounds: [],
     result: null,
     // Everything needed to deal this exact game again, plus every move made
     // (see "game record" below). Secret until the game is over.
@@ -287,29 +288,34 @@ function revealGem(s: GameState, seat: number, gem: unknown): Gem {
   return g;
 }
 
-function claimMissions(s: GameState) {
+function claimMissions(s: GameState): PastRound['claimed'] {
   // MISS-1..4. MISS-5 (simultaneous qualification) is UNSPECIFIED; only the auction
   // winner's collection changes in a round so it cannot arise, but if it did the
   // player closest clockwise starting with the auction winner gets it.
   const n = s.players.length;
   const start = s.prevWinner ?? 0;
+  const claimed: PastRound['claimed'] = [];
   for (let k = 0; k < n; k++) {
     const p = s.players[(start + k) % n];
     for (const m of s.missions.slice()) {
       if (C.missionDone(m, p.gems)) {
         s.missions = s.missions.filter((x) => x !== m);
         p.missions.push(m);
+        claimed.push({ playerId: p.id, mission: m });
         log(s, `${p.name} completes a mission (${missionText(m)}) worth ${m.reward}.`);
       }
     }
   }
+  return claimed;
 }
 
 const missionText = (m: Mission) => (C.isAnyMission(m) ? C.anyMissionText(m.groups) : C.missionNeeds(m).map(([g, c]) => `${c}× ${g}`).join(', '));
 
 function finishRound(s: GameState): void {
   s.pendingReveal = null;
-  claimMissions(s); // step 5
+  const claimed = claimMissions(s); // step 5
+  // the history; lastAuction is this round's (awardLot set it, nothing changes it after)
+  if (s.pastRounds && s.lastAuction) s.pastRounds.push({ auction: { ...s.lastAuction }, claimed });
   if (gemsLeft(s) === 0) return endGame(s); // END-1
   startRound(s);
 }
@@ -417,6 +423,7 @@ export function viewFor(s: GameState, playerId: string | null): View {
       bidCap: s.phase === 'bidding' ? bidCap(s, p) : null,
     })),
     log: s.log.slice(-80),
+    pastRounds: s.pastRounds ?? null,
     result: s.result,
     // The record holds the seed (hence every hand and the deck order) and the
     // sealed bids, so it is only shown once nothing is secret any more.
@@ -432,7 +439,7 @@ export function viewFor(s: GameState, playerId: string | null): View {
 // happened. A record without an edition is from before editions: edition 1.
 
 const snapshot = (s: GameState): Snapshot => {
-  const { log: _log, record: _record, ...rest } = s; // the log and record only grow; not needed per round
+  const { log: _log, pastRounds: _past, record: _record, ...rest } = s; // these only grow; not needed per round
   return JSON.parse(JSON.stringify(rest));
 };
 

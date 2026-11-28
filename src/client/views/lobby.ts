@@ -7,7 +7,7 @@ import { inviteLink } from '../nav.ts';
 import { leaveGame, lobby } from '../play/actions.ts';
 import { post } from '../play/server.ts';
 import { IN_ARTIFACT, page, state, store } from '../state.ts';
-import { $, $$, $app, all, byId, confirmClick } from '../ui/dom.ts';
+import { $, $$, $app, all, byId, confirmClick, enterScreen } from '../ui/dom.ts';
 import { displayName, esc, initial } from '../ui/html.ts';
 import { ICON } from '../ui/icons.ts';
 import { botOptions, botTag, chartPicker } from '../ui/pickers.ts';
@@ -57,6 +57,7 @@ export function renderLobby() {
     : `<p class="muted small seat-note">Sitting around one table? ${isHost ? `Drag the players into the order you sit in. You have ${sides}.` : `You should have ${sides}. The host can change the order.`}</p>`;
   const active = document.activeElement;
   const focused = active instanceof HTMLElement ? active.dataset.grip : null;
+  enterScreen(`lobby:${view.code}`);
   $app.innerHTML = `
     <div class="lobby">
       <section class="card lobby-card">

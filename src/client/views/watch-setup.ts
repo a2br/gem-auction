@@ -5,7 +5,7 @@ import * as Config from '../../game/config.ts';
 import { goHome, setPlace } from '../nav.ts';
 import { savedLocalGame, startLocal, WATCH_KEY, watchSetup } from '../play/local.ts';
 import { page } from '../state.ts';
-import { $, $app, all, byId } from '../ui/dom.ts';
+import { $, $app, all, byId, enterScreen } from '../ui/dom.ts';
 import { displayName, esc, list } from '../ui/html.ts';
 import { ICON } from '../ui/icons.ts';
 import { botOptions, chartPicker } from '../ui/pickers.ts';
@@ -18,6 +18,7 @@ export function renderWatchSetup() {
   document.title = 'Watch bots play · Gem Auction';
   const { levels, chart } = watchSetup();
   const resume = savedLocalGame(WATCH_KEY);
+  enterScreen('watch');
   $app.innerHTML = `
     <div class="setup-page">
       <button class="ghost small back-link" id="backHome">${ICON.left}<span>Back</span></button>

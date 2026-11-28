@@ -5,34 +5,30 @@
 import { hasGame, page, store } from './state.ts';
 import { create as createAnim } from './ui/anim.ts';
 import { lotCard } from './ui/cards.ts';
-import { $app } from './ui/dom.ts';
-import { cap, esc } from './ui/html.ts';
+import { $app, PHONE_LAYOUT } from './ui/dom.ts';
+import { esc } from './ui/html.ts';
 import type { View } from '../game/types.ts';
 import type { AnyView } from './state.ts';
 
 const fx = createAnim({ esc, lotCard });
-const SPEEDS = { normal: 1, slow: 1.6, fast: 0.5, off: 0 };
+// in the order the button steps through them (its chevrons climb, then off)
+const SPEEDS = { slow: 1.6, normal: 1, fast: 0.5, off: 0 };
 type Speed = keyof typeof SPEEDS;
 const isSpeed = (s: unknown): s is Speed => typeof s === 'string' && Object.hasOwn(SPEEDS, s);
 const savedSpeed = store.getItem('gemauction.speed')
   || (typeof window.matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'normal');
 let speedName: Speed = isSpeed(savedSpeed) ? savedSpeed : 'normal';
 fx.setSpeed(SPEEDS[speedName]);
-export const speedLabel = () => cap(speedName);
 /** The animation speed's name ('off': none). */
 export const speed = () => speedName;
 /** How long animations take, as a factor (0: animations off). */
 export const speedFactor = () => SPEEDS[speedName];
-export function cycleSpeed(btn: HTMLElement | null) {
+/** The next animation speed (the button redraws itself). */
+export function cycleSpeed() {
   const names = Object.keys(SPEEDS).filter(isSpeed);
   speedName = names[(names.indexOf(speedName) + 1) % names.length];
   store.setItem('gemauction.speed', speedName);
   fx.setSpeed(SPEEDS[speedName]);
-  if (btn) {
-    const l = btn.querySelector('.lbl');
-    (l || btn).textContent = speedLabel();
-    btn.setAttribute('aria-label', `Animation speed: ${speedName}`);
-  }
   if (!SPEEDS[speedName]) { busyUntil = 0; pump(); }
 }
 
@@ -61,11 +57,17 @@ export function draw(v: AnyView & { game: View }, animate: boolean) {
   const table = $app.querySelector('.table');
   if (table && spot) spotTimer = setTimeout(() => {
     table.classList.add('spot-on');
-    // phones: bring the value board (where the gem lands) into view above the dock
+    // phones: bring the value board (where the gem lands) into view, above
+    // the dock, or beside it on a phone held sideways (style.css, "phones held
+    // sideways"); too tall for the room left, its top (the tracks) stays in view
     const vb = table.querySelector('.values');
     const dk = table.querySelector('.dock');
-    if (spot === 'reveal' && vb && dk && window.matchMedia('(max-width: 720px)').matches) {
-      const gap = vb.getBoundingClientRect().bottom - dk.getBoundingClientRect().top + 8;
+    if (spot === 'reveal' && vb && dk && window.matchMedia(PHONE_LAYOUT).matches) {
+      const b = vb.getBoundingClientRect(), k = dk.getBoundingClientRect();
+      const floor = k.left >= b.right - 1 ? window.innerHeight : k.top;
+      const bar = document.querySelector('.topbar');
+      const ceiling = bar ? bar.getBoundingClientRect().bottom : 0;
+      const gap = Math.min(b.bottom - floor + 8, b.top - ceiling - 8);
       if (gap > 0) window.scrollBy({ top: gap, behavior: speedName === 'off' ? 'auto' : 'smooth' });
     }
   }, d ? d + 150 : 30);

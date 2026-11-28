@@ -5,7 +5,7 @@ import { joinRoom } from '../play/p2p/rooms.ts';
 import { busy, post, takeServerSeat } from '../play/server.ts';
 import { STATIC, store } from '../state.ts';
 import { heroGems } from '../ui/cards.ts';
-import { $, $app, $roomInfo, byId } from '../ui/dom.ts';
+import { $, $app, $roomInfo, byId, enterScreen } from '../ui/dom.ts';
 import { displayName, esc } from '../ui/html.ts';
 import { rulesIfOpen, rulesTool, wireRules } from './rules.ts';
 import type { RoomInfo } from '../../game/types.ts';
@@ -15,6 +15,7 @@ import type { RoomInfo } from '../../game/types.ts';
 export function renderInvite(code: string) {
   document.title = `Join room ${code} · Gem Auction`;
   $roomInfo.innerHTML = rulesTool();
+  enterScreen(`invite:${code}`);
   $app.innerHTML = `
     <div class="invite-page">
       <section class="card invite-card">

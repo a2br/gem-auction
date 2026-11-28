@@ -11,7 +11,7 @@ import { joinRoom } from '../play/p2p/rooms.ts';
 import { busy, noticeBuild, post, takeServerSeat } from '../play/server.ts';
 import { IN_ARTIFACT, page, STATIC, store } from '../state.ts';
 import { heroGems } from '../ui/cards.ts';
-import { $, $app, $roomInfo, all, byId, confirmClick, sameTabClick } from '../ui/dom.ts';
+import { $, $app, $roomInfo, all, byId, confirmClick, enterScreen, sameTabClick } from '../ui/dom.ts';
 import { esc, list, whoPlays } from '../ui/html.ts';
 import { ICON } from '../ui/icons.ts';
 import { toast } from '../ui/toast.ts';
@@ -147,6 +147,7 @@ export function renderHome() {
   const savedName = store.getItem('gemauction.name') || '';
   const next = IN_ARTIFACT ? 'Next, share the room code with friends or add bots.' : 'Next, invite friends with a link or add bots.';
   const artifactNote = IN_ARTIFACT ? '<p class="muted small start-note">Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).</p>' : '';
+  enterScreen('home');
   $app.innerHTML = `
     <div class="home">
       <div class="home-top">

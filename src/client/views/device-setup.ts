@@ -5,7 +5,7 @@ import * as Config from '../../game/config.ts';
 import { goHome } from '../nav.ts';
 import { LOCAL_KEY, startLocal } from '../play/local.ts';
 import { store } from '../state.ts';
-import { $, $app, all, byId } from '../ui/dom.ts';
+import { $, $app, all, byId, enterScreen } from '../ui/dom.ts';
 import { esc } from '../ui/html.ts';
 import { ICON } from '../ui/icons.ts';
 import { botOptions, chartPicker } from '../ui/pickers.ts';
@@ -63,6 +63,7 @@ function wireLocalSetup() {
 // Pass-and-play setup, on its own screen: who is at the device, bots, chart.
 export function renderDeviceSetup() {
   document.title = 'Play on this device · Gem Auction';
+  enterScreen('device');
   $app.innerHTML = `
     <div class="setup-page">
       <button class="ghost small back-link" id="backHome">${ICON.left}<span>Back</span></button>
