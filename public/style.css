@@ -1057,6 +1057,25 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .fan.pick .pcard .effect { padding: 1px 5px; font-size: clamp(10px, 3vw, 11.5px); }
   .coll-zone .seat-coll:empty::before { font-size: 12px; }
 }
+/* The game's top bar on narrow phones: everything on one row, but the tray
+   covered the round ("Round 12" under its buttons, up to 375px wide with a
+   room's ticket). It tightens first; still too narrow, the round's caption
+   goes (the dial still shows the gems left, its label the round). Fonts
+   differ from phone to phone: whatever is left over is cut at the tray's
+   edge rather than slid under it. */
+@media (max-width: 400px) {
+  .topbar:has(.rail) { gap: 4px; }
+  .topbar .rail { overflow: hidden; }
+  .topbar:has(.rail) a.brand { width: 34px; height: 34px; }
+  .rail, .clock { gap: 5px; }
+  .ticket { padding: 0 8px; letter-spacing: .06em; }
+  .tools.tray button.icon { width: 32px; height: 32px; }
+  .tray-sep { margin: 0 1px; }
+}
+@media (max-width: 370px) { .topbar:has(.ticket) .clock-cap { display: none; } }
+@media (max-width: 318px) { .clock-cap { display: none; } }
+/* folded phones: the room's ticket too (the lobby shows the code), so the dial keeps its room */
+@media (max-width: 300px) { .topbar .ticket { display: none; } }
 /* Narrow phones: early on a hand of five takes most of the row and the
    collection is empty, so it gives the hand its room rather than show a
    sliver that clipped its own title; it comes back with the first gem won. */
