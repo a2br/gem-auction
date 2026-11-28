@@ -54,9 +54,7 @@ function missionValue(v: View, gems: GemCounts) {
   // Full reward for missions completed, partial credit for progress.
   let total = 0;
   for (const m of v.missions) {
-    const need = C.missionNeeds(m);
-    const size = need.reduce((a, [, c]) => a + c, 0);
-    const have = need.reduce((a, [g, c]) => a + Math.min(c, gems[g]), 0);
+    const { have, size } = C.missionProgress(m, gems);
     total += have === size ? m.reward : m.reward * (have / size) * 0.35;
   }
   return total;

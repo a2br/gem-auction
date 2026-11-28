@@ -1442,7 +1442,7 @@ function rulesModal() {
     <div class="rules-more">
       <section><h3>Hand and collection</h3><p><b>Hand</b> (secret): you reveal one gem each time you win, the rest at the end. Hand gems set values but don’t score. <b>Collection</b>: gems you won; they score.</p></section>
       <section><h3>Values</h3><p>Each colour has a track. A revealed gem moves it one step; the number under the last filled step is the value per gem. The chart picked in the lobby sets the numbers.</p></section>
-      <section><h3>Missions</h3><p>The first player whose collection holds the gems on a mission takes it and scores its reward at the end.</p></section>
+      <section><h3>Missions</h3><p>The first player whose collection holds the gems on a mission takes it and scores its reward at the end. Gems stay in the collection, so they can count for several missions. Cards with <b>?</b> slots take any colours: <b>same</b> means gems of one colour, <b>different</b> means all different colours, and <b>2 pairs</b> means two colours with two gems each.</p></section>
       <section><h3>Loans and investments</h3><p><b>Loan:</b> you get the loan minus your bid now and repay the loan at the end. You may bid up to your coins + the loan. <b>Investment:</b> your bid is locked on the card and returned at the end with the bonus.</p></section>
       <section><h3>Ties</h3><p>Round 1: rock-paper-scissors. Later: the tied player closest clockwise after the previous winner.</p></section>
       <section><h3>Setup</h3><p>3 players: 35 coins, 5 gems in hand. 4 players: 25 and 4. 5 players: 20 and 3.</p></section>
@@ -2055,13 +2055,25 @@ function lotHelp(lot: LotFace | null) {
 
 const coins = (n: number, cls = '', key = '') => `<div class="coins ${cls}" title="${n} coins" ${key ? `data-k="${key}"` : ''}><span class="coin" aria-hidden="true"></span><b>${n}</b></div>`;
 
-const missionText = (m: Mission) => Config.missionNeeds(m).map(([g, c]) => `${c} ${g}`).join(' + ');
-const missionGems = (m: Mission) => Config.missionNeeds(m).flatMap(([g, c]) => new Array<Gem>(c).fill(g)).map((g) => gem(g)).join('');
+// A mission shows its gems, or for any colours (the printed cards' ? slots)
+// a ? per gem, the gems of one colour grouped on a tint: [2, 2] is two groups
+// of two, two pairs; [1, 1, 1] three lone slots, three colours.
+const missionText = (m: Mission) => (Config.isAnyMission(m) ? Config.anyMissionText(m.groups) : Config.missionNeeds(m).map(([g, c]) => `${c} ${g}`).join(' + '));
+const SLOT = '<i class="slot">?</i>';
+const missionGems = (m: Mission) => (Config.isAnyMission(m)
+  ? m.groups.map((n) => (n === 1 ? SLOT : `<span class="anyg">${SLOT.repeat(n)}</span>`)).join('')
+  : Config.missionNeeds(m).flatMap(([g, c]) => new Array<Gem>(c).fill(g)).map((g) => gem(g)).join(''));
+/** The word under any-colour slots. */
+const anyNote = (groups: readonly number[]) => (groups.length === 1 ? 'same' : groups.every((n) => n === 1) ? 'different' : groups.every((n) => n === 2) ? `${groups.length} pairs` : '');
+/** A mission in a sentence: its gems, or its words for any colours. */
+const missionInline = (m: Mission) => (Config.isAnyMission(m) ? `the ${Config.missionName(m)} (${missionText(m)})` : missionGems(m));
 function missionCard(m: Mission, me: PlayerView | null) {
-  const size = Config.missionNeeds(m).reduce((a, [, c]) => a + c, 0);
-  const have = me ? Config.missionNeeds(m).reduce((a, [g, c]) => a + Math.min(c, me.gems[g]), 0) : 0;
-  return `<div class="pcard mission" data-k="m:${m.id}" title="Mission: ${missionText(m)}. The first to hold these in their collection scores ${m.reward} at the end.">
-    <div class="req">${missionGems(m)}</div><div class="reward">${m.reward}</div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems">${have}/${size}</div>` : ''}</div>`;
+  const { have, size } = Config.missionProgress(m, me ? me.gems : Config.gemRecord(() => 0));
+  const name = Config.missionName(m);
+  const note = Config.isAnyMission(m) ? anyNote(m.groups) : '';
+  const any = Config.isAnyMission(m) ? ` (${m.groups.length === 1 ? 'any colour' : 'any colours'})` : '';
+  return `<div class="pcard mission ${any ? 'any' : ''}" data-k="m:${m.id}" title="${name[0].toUpperCase()}${name.slice(1)}: ${missionText(m)}${any}. The first to hold ${any ? 'them' : 'these'} in their collection scores ${m.reward} at the end.">
+    <div class="req">${missionGems(m)}</div>${note ? `<div class="req-note">${note}</div>` : ''}<div class="reward">${m.reward}</div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems">${have}/${size}</div>` : ''}</div>`;
 }
 
 // Won gems as a chip per colour (a tile + count), then loans, investments, missions.
@@ -2539,7 +2551,7 @@ function rpStory(st: Snapshot, fr: ReviewRound, rev: Review, g: View): { head: s
     const after = valueAt(vals, n0 + 1);
     lines.push(['Reveal', `${nm(a.winner)} reveals ${gem(a.revealed)} from hand: ${a.revealed} goes from ${valueAt(vals, n0)} to ${after === null ? `nothing (all ${PER_TYPE} revealed, nobody can hold it)` : `${after} per gem`}.`]);
   } else lines.push(['Reveal', `${nm(a.winner)}’s hand is empty: nothing to reveal.`]);
-  for (const c of fr.claimed) lines.push(['Mission', `${nm(c.playerId)} completes ${missionGems(c.mission)}: +${c.mission.reward} at the end.`]);
+  for (const c of fr.claimed) lines.push(['Mission', `${nm(c.playerId)} completes ${missionInline(c.mission)}: +${c.mission.reward} at the end.`]);
   const finalResult = rev.final.result;
   if (judged(fr) && finalResult) {
     const h = fr.hindsight;

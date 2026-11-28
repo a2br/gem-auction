@@ -95,12 +95,8 @@ export function expectedValues(v: View, me: { id: string; hand: readonly Gem[] }
 export function missionGain(missions: readonly MissionSpec[], gems: GemCounts, add: readonly Gem[]): [number, number] {
   let done = 0, half = 0;
   for (const m of missions) {
-    let size = 0, before = 0, after = 0;
-    for (const [g, need] of C.missionNeeds(m)) {
-      size += need;
-      before += Math.min(need, gems[g]);
-      after += Math.min(need, gems[g] + countOf(add, g));
-    }
+    const { have: before, size } = C.missionProgress(m, gems);
+    const after = C.missionProgress(m, C.gemRecord((g) => gems[g] + countOf(add, g))).have;
     if (before === size || after === before) continue;
     if (after === size) done += m.reward;
     else half += (m.reward * (after - before)) / size;

@@ -3,7 +3,7 @@
 // on the server, localStorage in the browser), so changing a shape here means
 // old saves must still load.
 
-import type { GEM_TYPES, VALUE_CHARTS } from './config.ts';
+import type { Edition, GEM_TYPES, VALUE_CHARTS } from './config.ts';
 
 export type Gem = (typeof GEM_TYPES)[number];
 export type GemCounts = Record<Gem, number>;
@@ -21,8 +21,17 @@ export type AuctionCard = CardSpec & { id: number };
 /** The card on auction. A treasure also says how many gems it really wins (AUC-2b). */
 export type Lot = ((TreasureSpec & { effectiveGems: number }) | LoanSpec | InvestSpec) & { id: number };
 
-export interface MissionSpec { required: Partial<GemCounts>; reward: number }
-export interface Mission extends MissionSpec { id: number }
+/** A mission showing its gems: exactly these colours, this many of each. */
+export interface ColourMissionSpec { required: Partial<GemCounts>; reward: number }
+/**
+ * A mission of any colours (the printed cards with ? slots): groups[i] gems of
+ * one colour each, every group a different colour. [2] = 2 of the same gem,
+ * [1, 1, 1] = 3 different gems, [2, 2] = 2 pairs.
+ */
+export interface AnyMissionSpec { groups: number[]; reward: number }
+export type MissionSpec = ColourMissionSpec | AnyMissionSpec;
+/** `id` is the card's place in its edition's unshuffled deck. */
+export type Mission = MissionSpec & { id: number };
 
 export interface Player {
   id: string;
@@ -77,6 +86,8 @@ export interface GameState {
   seed: number;
   rngState: number;
   phase: Phase;
+  /** The cards the game was dealt (config EDITIONS). Games saved before editions existed have none: edition 1. */
+  edition?: Edition;
   chart: ChartId;
   /** In seating (clockwise) order. */
   players: Player[];
@@ -105,6 +116,8 @@ export interface GameState {
 export interface GameRecord {
   v: 1;
   seed: number;
+  /** As GameState.edition: none means edition 1. */
+  edition?: Edition;
   chart: ChartId;
   seats: { id: string; name: string; isBot: boolean }[];
   /** Every move, as applied, in order. */

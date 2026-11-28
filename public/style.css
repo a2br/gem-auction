@@ -432,6 +432,11 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .pcard.mission .req .gem { width: 20px; height: 20px; }
 .pcard.mission .reward { font: 700 19px/1 var(--serif); color: #8a5d10; font-variant-numeric: tabular-nums; }
 .pcard.mission .prog { position: absolute; top: -8px; right: -6px; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: var(--good); color: #062014; }
+/* any colours (the printed cards' ? slots): the gems of one colour grouped on a tint */
+.pcard.mission.any .req { gap: 2px; align-items: center; }
+.pcard.mission .anyg { display: inline-flex; gap: 1px; padding: 2px; border-radius: 6px; background: rgba(150,115,50,.18); }
+.pcard.mission .slot { display: grid; place-items: center; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px dashed rgba(120,88,30,.6); border-radius: 5px; font: normal 700 10px/1 system-ui, sans-serif; color: rgba(120,88,30,.85); }
+.pcard.mission .req-note { margin-top: -3px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5d10; }
 
 /* the auction */
 .stage { grid-area: stage; display: flex; flex-direction: column; }
@@ -773,7 +778,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .values .zone-note, .missions-zone .zone-note { display: none; }
   .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .pcard.mission { min-height: 74px; padding: 8px 3px 6px; }
-  .pcard.mission .req .gem { width: 15px; height: 15px; }
+  .pcard.mission .req .gem, .pcard.mission .slot { width: 15px; height: 15px; }
+  .pcard.mission .slot { font-size: 9px; border-radius: 4px; }
+  .pcard.mission .anyg { padding: 1px; border-radius: 4px; }
+  .pcard.mission .req-note { font-size: 8.5px; letter-spacing: .04em; }
   .pcard.mission .reward { font-size: 16px; }
 
   /* the dock sticks to the bottom: what to do + your hand are always in reach */
