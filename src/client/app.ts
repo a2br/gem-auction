@@ -8,6 +8,7 @@ import * as Room from '../room.ts';
 import { create as createAnim } from './anim.ts';
 import * as Keys from './keys.ts';
 import type { Command, KeyContext, Modal } from './keys.ts';
+import * as Places from './places.ts';
 import * as Seats from './seats.ts';
 import type { Seat } from './seats.ts';
 import { errorMessage, field, isRecord } from '../util.ts';
@@ -247,20 +248,24 @@ function startLocal(setup: LocalSetup) {
     trail: [], seen: Object.fromEntries(humans.map((id) => [id, 0])), catchup: null };
   store.setItem('gemauction.localsetup', JSON.stringify(setup));
   resetPacing(); // a new table (also after "Play again"): the deal plays out
-  leaveSetupUrl();
+  setPlace({ room: null, screen: 'local' }, 'replace'); // the setup's history entry becomes the game's
   localStep();
 }
 
+// The game saved on this device, back on the table (false if there is none to continue).
 function resumeLocal() {
-  const saved: SavedLocalGame | null = JSON.parse(store.getItem(LOCAL_KEY) || 'null');
-  if (!saved) return;
+  if (!savedLocalGame()) return false;
+  let saved: SavedLocalGame | null = null;
+  try { saved = JSON.parse(store.getItem(LOCAL_KEY) || 'null'); } catch {}
+  if (!saved) return false;
   local = { trail: [], seen: {}, ...saved, viewer: null, curtain: null, curtainUp: null, peeking: false, timer: undefined, catchup: null };
   localStep();
+  return true;
 }
 
 // screen: where to land, 'main' (the home page) or 'device' (the setup, to
 // change players after a game).
-function quitLocal(screen: HomeScreen = 'main') {
+function quitLocal(screen: 'main' | 'device' = 'main') {
   if (local) { clearTimeout(local.timer); stopCatchUp(); }
   local = null; view = null;
   resetPacing();
@@ -599,7 +604,7 @@ function setStatus(s: string) {
   $netbar.classList.toggle('hidden', !s);
 }
 const newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
-const inviteLink = (code: string) => `${location.origin}${location.pathname}?room=${code}`;
+const inviteLink = (code: string) => Places.invite(code, location.origin, location.pathname, PATHS);
 /** Who is online in a room this browser hosts: the host and every guest with a tab connected. */
 const onlineIds = (me: HostNet) => [me.me, ...[...me.conns].flatMap((c) => (c.gemId ? [c.gemId] : []))];
 /** The room this browser hosts, as last saved (null if missing or unreadable). */
@@ -1164,39 +1169,41 @@ function noteSummary(s: Session, v: RoomView) {
   if (s.mode !== 'host' && !s.joining) Seats.update(store, s.code, { last: Room.summary(v) });
 }
 
-// ---------- which game this tab shows ----------
-// The tab's address decides: ?room=CODE shows that room, through the seat
-// this browser holds there (or its invite page if none), and the bare
-// address is the home page with "Your games". Going home keeps the seat;
-// only Leave (or the room saying the seat is gone) gives it up. Entering a
-// game adds a history entry, so the browser's Back button returns home.
+// ---------- where this tab is ----------
+// The tab's address names what it shows (places.ts): a room, through the seat
+// this browser holds there (or its invite page if none), the home page with
+// "Your games", the setup for a game on this device, or that game. Going home
+// keeps a seat; only Leave (or the room saying the seat is gone) gives it up.
+// Entering a game adds a history entry, so the browser's Back button returns
+// home and Forward goes back in.
 
+/** Addresses are paths on the game's server; the single-file build and the artifact keep the page's own path. */
+const PATHS = !STATIC && !IN_ARTIFACT;
+const here = (): Places.Address => ({ pathname: location.pathname, search: location.search, hash: location.hash });
+const placeInAddress = () => Places.parse(here(), PATHS);
+const startPlace = placeInAddress();
 /** The room this tab shows (from its address; kept here too where history can't be changed, e.g. in some frames). */
-let tabRoom: string | null = roomInAddress();
-function roomInAddress() {
-  const c = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-  return Seats.isCode(c) ? c : null;
-}
+let tabRoom: string | null = startPlace.room;
+/** What the tab shows when it shows no room. */
+let tabScreen: Places.Screen = startPlace.screen;
 // The single-file build has no server: only peer-to-peer seats can be played there.
 const playable = (s: Seat) => !STATIC || s.mode !== undefined;
 const seatFor = (code: string) => { const s = Seats.get(store, code); return s && playable(s) ? s : null; };
 
-/** The address of a room (or of home) in this tab, keeping any other query parameters. */
-function addressFor(code: string | null) {
-  const q = new URLSearchParams(location.search);
-  if (code) q.set('room', code); else q.delete('room');
-  return `${location.pathname}${q.toString() ? `?${q}` : ''}`;
-}
-/** Points the tab's address at a room (or home). */
-function setAddress(code: string | null, how: 'push' | 'replace') {
-  tabRoom = code;
-  homeScreen = 'main';
-  const url = addressFor(code);
+/** The address of a room (or of home) in this tab. */
+const addressFor = (code: string | null) => Places.format({ room: code, screen: 'main' }, here(), PATHS);
+/** Points the tab's address at a place; state is kept with the history entry. */
+function setPlace(p: Places.Place, how: 'push' | 'replace', state: unknown = null) {
+  tabRoom = p.room;
+  tabScreen = p.room ? 'main' : p.screen;
+  const url = Places.format(p, here(), PATHS);
   try {
-    if (how === 'replace' || url === location.pathname + location.search) history.replaceState(null, '', url);
-    else history.pushState(null, '', url);
+    if (how === 'replace' || url === location.pathname + location.search + location.hash) history.replaceState(state, '', url);
+    else history.pushState(state, '', url);
   } catch {}
 }
+/** Points the tab's address at a room (or home). */
+const setAddress = (code: string | null, how: 'push' | 'replace') => setPlace({ room: code, screen: 'main' }, how);
 /** Shows a room (or home) in this tab. */
 function go(code: string | null, how: 'push' | 'replace' = 'push') {
   setAddress(code, how);
@@ -1208,7 +1215,12 @@ function route() {
   const code = tabRoom;
   const seat = code ? seatFor(code) : null;
   if (session && code === session.code && !session.joining && seat && seat.playerId === session.playerId) return render();
+  if (!code && tabScreen === 'local' && local) return render();
   closeGame();
+  if (!code && tabScreen === 'local') {
+    if (resumeLocal()) return;
+    setPlace({ room: null, screen: 'main' }, 'replace'); // nothing to continue: the home page
+  }
   if (code && seat) {
     session = { ...seat, code };
     Seats.update(store, code, { lastSeen: Date.now() });
@@ -1254,8 +1266,12 @@ function dropRoom(code: string, msg?: string) {
 // saved as it goes, so it can be continued from there too.
 function toHome() {
   if (tabRoom || session) return go(null);
-  if (local) suspendLocal();
-  if (homeScreen !== 'main') return goHome('main');
+  if (local || tabScreen === 'local') {
+    if (local) suspendLocal();
+    setPlace({ room: null, screen: 'main' }, 'push');
+    return render();
+  }
+  if (tabScreen !== 'main') return goHome('main');
   render();
 }
 
@@ -1344,41 +1360,30 @@ function leaveGame() {
 // One path through the page: your name, then New game, which opens a room
 // where you invite friends or add bots (the lobby). Joining with a code is
 // the quiet second option. Playing on one shared device has its own setup
-// screen (#device, so the browser's Back button returns home), and an
+// screen (/device, so the browser's Back button returns home), and an
 // unfinished game on this device comes first when there is one.
-const DEVICE_HASH = '#device';
-type HomeScreen = 'main' | 'device';
-let homeScreen: HomeScreen = location.hash === DEVICE_HASH ? 'device' : 'main';
-const urlWithoutHash = () => location.href.split('#')[0];
-function goHome(screen: HomeScreen) {
-  if (screen !== homeScreen) {
-    try {
-      if (screen === 'device') history.pushState({ home: 'device' }, '', DEVICE_HASH);
-      else if (field(history.state, 'home') === 'device') history.back();
-      else history.replaceState(null, '', urlWithoutHash());
-    } catch {}
-    homeScreen = screen;
+function goHome(screen: 'main' | 'device') {
+  if (screen !== tabScreen) {
+    if (screen === 'main' && tabScreen === 'device' && field(history.state, 'home') === 'device') {
+      // the setup was opened from the home page: its Back is the browser's
+      tabScreen = 'main';
+      try { history.back(); } catch {}
+    } else if (screen === 'device' && tabScreen === 'main') setPlace({ room: null, screen }, 'push', { home: 'device' });
+    else setPlace({ room: null, screen }, 'replace'); // a game on this device ended: it leaves no entry to come back to
   }
   render();
 }
-// Starting a game from the setup screen: a refresh or a later quit lands on
-// the home page, not the setup.
-function leaveSetupUrl() {
-  if (homeScreen === 'main') return;
-  homeScreen = 'main';
-  try { history.replaceState(null, '', urlWithoutHash()); } catch {}
-}
 // Back and Forward: between the home page, its setup screen and games.
 window.addEventListener('popstate', () => {
-  const screen = location.hash === DEVICE_HASH ? 'device' : 'main';
-  const code = roomInAddress();
-  if (code !== tabRoom) {
-    tabRoom = code;
-    homeScreen = screen;
-    return route();
-  }
-  if (screen === homeScreen) return;
-  homeScreen = screen;
+  const p = placeInAddress();
+  // an older address reached without a reload (a link to #device): in its own form
+  const url = Places.format(p, here(), PATHS);
+  if (url !== location.pathname + location.search + location.hash) try { history.replaceState(history.state, '', url); } catch {}
+  const was = { room: tabRoom, screen: tabScreen };
+  tabRoom = p.room;
+  tabScreen = p.room ? 'main' : p.screen;
+  if (p.room !== was.room || tabScreen === 'local' || was.screen === 'local') return route();
+  if (tabScreen === was.screen) return;
   if (!session && !local) render();
 });
 
@@ -1458,7 +1463,7 @@ function renderGames() {
       ${entries.map(gameRow).join('')}
     </ul>`;
   if (resume) {
-    $('resumeLocal').onclick = resumeLocal;
+    $('resumeLocal').onclick = () => { setPlace({ room: null, screen: 'local' }, 'push'); route(); };
     const d = $('discardLocal');
     d.onclick = () => confirmClick(d, () => { store.removeItem(LOCAL_KEY); renderGames(); }, 'Really discard?');
   }
@@ -1549,7 +1554,7 @@ function renderHome() {
   document.title = 'Gem Auction';
   $roomInfo.innerHTML = rulesTool();
   if (tabRoom) return renderInvite(tabRoom);
-  if (homeScreen === 'device') return renderDeviceSetup();
+  if (tabScreen === 'device') return renderDeviceSetup();
   const savedName = store.getItem('gemauction.name') || '';
   const next = IN_ARTIFACT ? 'Next, share the room code with friends or add bots.' : 'Next, invite friends with a link or add bots.';
   const artifactNote = IN_ARTIFACT ? '<p class="muted small start-note">Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).</p>' : '';
@@ -2659,7 +2664,7 @@ function renderGame(view: AnyView & { game: View }) {
   const myBid = privateView && g.phase === 'bidding' && g.myBid === null;
   spot = canReveal ? 'reveal' : myRps ? 'rps' : '';
   // several games can be open in tabs: name the room in the title
-  document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}${view.local ? '' : `${view.code} · `}Gem Auction`;
+  document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}${view.local ? 'On this device · ' : `${view.code} · `}Gem Auction`;
 
   // once won, the auction card leaves the slot (it is the winner's now)
   const onAuction = g.lot && !(g.lastAuction && g.lastAuction.round === g.round) ? g.lot : null;
@@ -3066,6 +3071,8 @@ function renderHostedElsewhere(code: string, asked: boolean) {
 // Start: older pages' single seat joins the map, then the address decides
 // what to show (the bare address is the home page, never a game).
 Seats.migrate(store, Date.now());
+// The address in its own form (an older ?room= link becomes /ABCD on the server).
+setPlace(startPlace, 'replace', history.state);
 // The logo goes home, keeping the game; with a modifier key it opens home in a new tab.
 const $brand = document.querySelector('.topbar .brand');
 if ($brand instanceof HTMLAnchorElement) {

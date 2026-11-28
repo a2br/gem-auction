@@ -99,6 +99,21 @@ test('a malformed URL gets 400 and the server keeps running', async () => {
   assert.strictEqual((await fetch(base + '/')).status, 200);
 });
 
+test('each view of the page has a path of its own, answered with the page', async () => {
+  const page = await (await fetch(base + '/')).text();
+  for (const p of ['/', '/ABCD', '/abcd', '/device', '/local', '/index.html', '/?room=ABCD']) {
+    const r = await fetch(base + p);
+    assert.strictEqual(r.status, 200, p);
+    assert.match(r.headers.get('content-type') || '', /^text\/html/, p);
+    assert.strictEqual(await r.text(), page, p);
+  }
+  // the page's files are linked relative to it: a trailing slash goes, deeper paths are not views
+  const r = await fetch(base + '/ABCD/?peer=localhost:9000', { redirect: 'manual' });
+  assert.strictEqual(r.status, 301);
+  assert.strictEqual(r.headers.get('location'), '/ABCD?peer=localhost:9000');
+  for (const p of ['/ABCD/x', '/a/b/', '/a%2Fb/']) assert.strictEqual((await fetch(base + p, { redirect: 'manual' })).status, 404, p);
+});
+
 test('chart names inherited from Object.prototype are refused, so a bot turn cannot crash the server', async () => {
   const a = await post('/api/create', { name: 'Mia' });
   await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'addBot' });
