@@ -8,8 +8,8 @@
 // (test/seats.test.ts). Everything read back is checked: saves can be corrupt,
 // or written by an older version of the page.
 
-import { isRecord } from '../util.ts';
-import type { RoomSummary } from '../types.ts';
+import { isRecord } from '../game/util.ts';
+import type { RoomSummary } from '../game/types.ts';
 
 export const KEY = 'gemauction.seats';
 /** Before several games: the one seat (OLD_KEY) and the room a peer-to-peer host ran (OLD_HOST_KEY). */

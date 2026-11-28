@@ -1,0 +1,7 @@
+{
+  // Bot training: Node scripts that import the game code (src/game) and
+  // nothing else of the app. Nothing outside this folder imports it.
+  "extends": "../tsconfig.json",
+  "include": ["**/*.ts"],
+  "exclude": ["runs"]
+}
