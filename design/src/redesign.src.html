@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gem Auction redesign</title>
+<style>
+/* VOICE  a game: an evening sale, hushed and exact, with one loud colour for "your move"
+   IDEA   the auction room: numbered bidding paddles, catalogue lots, a price board, a sale record
+   PICTURE the playable table itself, then the same table on a phone
+   COLOUR warm graphite felt, porcelain card stock, vermilion only for you, brass only for coins, the five gems as printed
+   TYPE   Fraunces (catalogue display, numerals) + Inter (interface, tabular figures)
+   LAYOUT laptop: price board | table | catalogue, your seat along the bottom; phone: paddles strip, lot, tabs, compact seat */
+@font-face{font-family:Fraunces;src:url(data:font/woff2;base64,__FRAUNCES__) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Inter;src:url(data:font/woff2;base64,__INTER__) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;
+  --room:#121013;--felt:#1d191d;--felt-hi:#2a242b;--rim:#3a333b;--panel:#18151a;--line:rgba(255,240,246,.09);--line-2:rgba(255,240,246,.17);
+  --ink:#f5f0f2;--ink-2:#c6bcc2;--ink-3:#968b92;
+  --paper:#f7f2eb;--paper-2:#e7ddd1;--paper-ink:#241a20;--paper-mute:#7b6e71;
+  --you:#ff5a36;--you-2:#ff8a6b;--you-ink:#2b0b03;--you-soft:rgba(255,90,54,.15);
+  --brass:#dcb45e;--brass-2:#f3d999;--brass-ink:#3b2a07;
+  --plus:#6bd8a2;
+  --blue:#3d7cf0;--green:#1ea463;--pink:#ff74b1;--purple:#8a4fe0;--yellow:#f7c544;
+  --display:Fraunces,"Iowan Old Style",Georgia,serif;--ui:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r1:6px;--r2:10px;--r3:18px;
+}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--room);color:var(--ink)}
+body{font:16px/1.5 var(--ui);overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:var(--display);font-weight:600;letter-spacing:-.02em;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}
+h2{font-size:clamp(28px,3.4vw,40px)}
+h3{font-size:16px;font-weight:650}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--you-2);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--ink-3)}
+.band{padding:clamp(28px,4vw,56px) max(4vw,16px)}
+.wrap{max-width:1320px;margin:0 auto}
+img{max-width:100%;display:block}
+
+/* ---------- page chrome ---------- */
+.site{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;padding:10px max(4vw,16px);background:rgba(18,16,19,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.mark{display:flex;align-items:center;gap:10px;font:600 20px/1 var(--display);letter-spacing:-.01em;white-space:nowrap}
+.mark svg{width:26px;height:32px}
+.site nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
+.site nav a{color:var(--ink-2);text-decoration:none;font-size:14px;font-weight:550;padding:8px 12px;border-radius:99px;white-space:nowrap}
+.site nav a:hover{background:var(--felt-hi);color:var(--ink)}
+.lede{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 32px;margin-bottom:22px}
+.lede p{color:var(--ink-2);max-width:62ch}
+.frame{border-radius:16px;border:1px solid var(--line-2);background:var(--panel);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.frame-bar{display:flex;align-items:center;gap:7px;padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--ink-3)}
+.frame-bar i{width:11px;height:11px;border-radius:50%;background:#3a333b}
+.frame-bar span{margin-left:10px;background:var(--felt);padding:3px 12px;border-radius:99px}
+.restart{margin-left:auto;background:none;border:1px solid var(--line-2);border-radius:99px;padding:3px 12px;font-size:13px;color:var(--ink-2)}
+.restart:hover{color:var(--ink);border-color:var(--ink-3)}
+
+/* ---------- shared pieces ---------- */
+.gem{width:1em;height:1em;display:inline-block;vertical-align:-.15em;flex:none}
+.g-blue{color:var(--blue)}.g-green{color:var(--green)}.g-pink{color:var(--pink)}.g-purple{color:var(--purple)}.g-yellow{color:var(--yellow)}
+.coin{display:inline-block;width:.95em;height:.95em;border-radius:50%;vertical-align:-.12em;flex:none;background:radial-gradient(circle at 35% 30%,var(--brass-2),var(--brass) 55%,#a57d2c);box-shadow:inset 0 0 0 1.5px rgba(59,42,7,.35),0 1px 0 rgba(0,0,0,.4)}
+.money{display:inline-flex;align-items:center;gap:5px;font-weight:650;white-space:nowrap}
+/* porcelain cards */
+.pc{background:linear-gradient(170deg,var(--paper),var(--paper-2));color:var(--paper-ink);border-radius:var(--r2);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 6px 16px rgba(0,0,0,.35),0 1px 2px rgba(0,0,0,.4);position:relative}
+.gc{width:58px;height:80px;display:grid;place-items:center;font-size:30px;flex:none}
+.gc.sm{width:34px;height:46px;font-size:18px;border-radius:7px}
+.gc.xs{width:24px;height:32px;font-size:14px;border-radius:5px;box-shadow:0 2px 5px rgba(0,0,0,.35)}
+.back{background:repeating-linear-gradient(45deg,#3b2f3d 0 4px,#2e2430 4px 8px);border:3px solid var(--paper-2)}
+/* paddles: each player's bidding paddle carries their seat number, then their sealed bid, then the price */
+.pad{position:relative;width:40px;height:58px;flex:none;display:grid;justify-items:center}
+.pad svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.pad .head{fill:var(--paper);stroke:rgba(0,0,0,.35);stroke-width:1}
+.pad .stick{fill:#7d6656}
+.pad b{position:relative;margin-top:7px;width:36px;height:24px;display:grid;place-items:center;font:600 20px/1 var(--display);color:var(--paper-ink)}
+.pad b svg{position:static;width:16px;height:16px}
+.pad.you .head{fill:var(--you)}
+.pad.you b{color:var(--you-ink)}
+.pad.sealed .head{fill:var(--paper-ink);stroke:var(--line-2)}
+.pad.sealed b{color:var(--paper)}
+.pad.you.sealed .head{fill:#6e2414}
+.pad.open b{font-size:21px}
+.pad.open{animation:flip .45s var(--d,0s) both}
+.pad.top::after{content:"";position:absolute;left:-5px;right:-5px;top:-5px;height:48px;border-radius:50%;border:2px solid var(--brass)}
+.pad.think b::after{content:"";position:absolute;bottom:-8px;left:50%;width:18px;height:4px;margin-left:-9px;background:radial-gradient(circle,var(--ink-3) 1.5px,transparent 2px) 0 0/6px 4px;animation:dots 1s steps(3) infinite}
+@keyframes flip{from{transform:rotateY(90deg)}to{transform:none}}
+@keyframes dots{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:99px;background:rgba(255,255,255,.07);font-size:12px;font-weight:600;white-space:nowrap;color:var(--ink-2)}
+.chip .gem{font-size:14px}
+.chip.loan{background:none;border:1px dashed var(--ink-3);color:var(--ink-2)}
+.chip.inv{background:rgba(107,216,162,.13);color:var(--plus)}
+.chip.mis{background:rgba(220,180,94,.14);color:var(--brass-2)}
+/* lot cards: catalogue cards with the rule printed on them */
+.lot{width:150px;height:206px;padding:12px 12px 11px;display:flex;flex-direction:column;flex:none}
+.lot .no{font-size:12px;font-weight:650;color:var(--paper-mute)}
+.lot .kind{font:600 24px/1.05 var(--display);letter-spacing:-.01em;margin-top:2px}
+.lot .big{flex:1;display:grid;place-items:center;font:650 54px/1 var(--display);letter-spacing:-.03em}
+.lot .slots{display:flex;gap:8px}
+.lot .slots i{width:30px;height:40px;border-radius:6px;border:2px dashed rgba(36,26,32,.3)}
+.lot .rule{font-size:12px;line-height:1.3;color:var(--paper-mute)}
+.lot.loan{background:linear-gradient(170deg,#f4e6ea,#e3cdd4)}
+.lot.loan .big{color:#7c2a47}
+.lot.inv{background:linear-gradient(170deg,#e6f2ea,#cfe3d6)}
+.lot.inv .big{color:#1f6a46}
+.lot.sm{width:44px;height:60px;padding:5px;border-radius:7px}
+.lot.sm .kind{font-size:10px;font-family:var(--ui);font-weight:700}
+.lot.sm .big{font-size:18px}
+.lot.sm .no,.lot.sm .rule,.lot.sm .slots{display:none}
+
+/* ---------- the table (container queries: the same markup is the laptop and the phone) ---------- */
+.tbl{container:tbl/inline-size;background:var(--room)}
+.t-grid{display:grid;grid-template-columns:272px minmax(0,1fr) 252px;grid-template-areas:"bar bar bar" "market table side" "dock dock dock";gap:14px;padding:0 14px 14px}
+.t-bar{grid-area:bar;display:flex;align-items:center;gap:14px;height:58px;margin:0 -14px;padding:0 14px;border-bottom:1px solid var(--line)}
+.t-bar .home{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;background:var(--felt)}
+.t-bar .home svg{width:20px;height:24px}
+.lotno{font:600 22px/1 var(--display);white-space:nowrap}
+.lotno small{font:500 14px/1 var(--ui);color:var(--ink-3);margin-left:6px}
+.strip{display:flex;gap:3px;flex:1;max-width:340px;align-items:center}
+.strip i{flex:1;height:8px;border-radius:2px;background:var(--felt-hi)}
+.strip i.won{background:currentColor}
+.strip i.next{background:none;box-shadow:inset 0 0 0 1.5px var(--ink-3)}
+.strip-n{font-size:13px;color:var(--ink-3);white-space:nowrap}
+.ticket{margin-left:auto;font:700 13px/1 var(--ui);letter-spacing:.14em;color:var(--paper-ink);background:var(--paper);padding:8px 12px;border-radius:5px;-webkit-mask:radial-gradient(circle 5px at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 5px at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle 5px at 0 50%,#0000 96%,#000) left/51% 100% no-repeat,radial-gradient(circle 5px at 100% 50%,#0000 96%,#000) right/51% 100% no-repeat}
+.tools{display:flex;gap:2px}
+.tools button{background:none;border:0;width:38px;height:38px;border-radius:9px;color:var(--ink-2);display:grid;place-items:center}
+.tools button:hover{background:var(--felt-hi);color:var(--ink)}
+.tools svg{width:19px;height:19px}
+
+.t-table{grid-area:table;position:relative;border-radius:40px;padding:18px 22px 16px;display:flex;flex-direction:column;gap:12px;min-height:470px;
+  background:radial-gradient(120% 90% at 50% 40%,var(--felt-hi),var(--felt) 70%);box-shadow:inset 0 0 0 1px var(--rim),inset 0 0 0 7px #161317,inset 0 0 0 8px var(--rim),inset 0 30px 80px rgba(0,0,0,.35)}
+.opps{display:flex;justify-content:space-around;gap:10px;padding:4px 6px 0}
+.opp{display:flex;gap:10px;align-items:flex-start;padding:6px 10px 6px 6px;border-radius:14px}
+.opp.win{background:rgba(220,180,94,.08);box-shadow:inset 0 0 0 1px rgba(220,180,94,.35)}
+.o-name{font-weight:650;font-size:16px;white-space:nowrap}
+.o-name small{font-weight:500;font-size:12px;color:var(--ink-3);margin-left:5px}
+.o-meta{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--ink-2);margin-top:1px}
+.handn{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.handn i{width:9px;height:12px;border-radius:2px;background:repeating-linear-gradient(45deg,#4a3d4c 0 2px,#3a2f3c 2px 4px);box-shadow:0 0 0 1px var(--paper-2)}
+.o-coll{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;max-width:190px}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(16px,3cqw,40px)}
+.deck{position:relative;display:grid;justify-items:center;gap:6px;font-size:12px;color:var(--ink-3)}
+.deck .stack{position:relative;width:46px;height:64px}
+.deck .stack .pc{position:absolute;inset:0;border-radius:7px}
+.deck .stack .pc:nth-child(1){transform:translate(-4px,4px)}
+.deck .stack .pc:nth-child(2){transform:translate(-2px,2px)}
+.offer{display:grid;grid-template-columns:auto auto;gap:6px 12px;justify-items:center}
+.offer .gc{font-size:36px;width:72px;height:98px}
+.offer .gc.stake{box-shadow:0 0 0 3px var(--ink),0 10px 24px rgba(0,0,0,.45)}
+.offer .gc.empty{background:none;box-shadow:inset 0 0 0 2px var(--line-2)}
+.offer .lbl{font-size:12px;color:var(--ink-3)}
+.bracket{grid-column:1/-1;height:12px;border:2px solid var(--ink);border-top:0;border-radius:0 0 8px 8px;justify-self:stretch;position:relative}
+.bracket.one{grid-column:1/2}
+.bracket span{position:absolute;left:50%;top:9px;transform:translateX(-50%);background:var(--felt-hi);padding:0 7px;font-size:12px;font-weight:600;white-space:nowrap}
+.arrow{color:var(--ink-3);width:28px;flex:none}
+.crier{text-align:center;font:italic 450 20px/1.3 var(--display);color:var(--ink);min-height:52px;display:grid;place-items:center;padding:0 10px;text-wrap:balance}
+.crier b{font-style:normal;font-weight:650}
+.result{position:absolute;inset:0;border-radius:40px;background:rgba(18,16,19,.86);backdrop-filter:blur(4px);display:grid;place-items:center;padding:20px;z-index:2}
+.result-card{width:min(420px,100%);display:grid;gap:10px}
+.result-card h3{font:600 28px/1.1 var(--display);margin-bottom:6px}
+.rank{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--felt)}
+.rank.first{box-shadow:inset 0 0 0 1px var(--brass)}
+.rank .why{font-size:12px;color:var(--ink-3)}
+.rank .tot{font:650 26px/1 var(--display)}
+
+/* price board */
+.market,.side{background:var(--panel);border:1px solid var(--line);border-radius:var(--r3);padding:16px}
+.market{grid-area:market;display:flex;flex-direction:column;gap:12px}
+.p-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.p-head h3{font:600 20px/1 var(--display)}
+.p-head span{font-size:13px;color:var(--ink-3)}
+.board{display:grid;grid-template-columns:30px repeat(6,minmax(0,1fr)) 40px;gap:6px 3px;align-items:center}
+.board .hc{display:grid;justify-items:center;gap:3px;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.board .hc i{display:block;width:70%;background:var(--felt-hi);border-radius:2px 2px 0 0;align-self:end}
+.board .hbars{display:contents}
+.board .hcap{font-size:12px;color:var(--ink-3);text-align:right}
+.board .g{font-size:22px;display:grid;place-items:center}
+.cell{height:28px;border-radius:6px;display:grid;place-items:center;background:rgba(255,255,255,.03);font-size:13px}
+.cell.rev{background:rgba(255,255,255,.08)}
+.cell.rev .gem{font-size:14px}
+.cell.now{background:var(--paper);color:var(--paper-ink);font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.cell.next{box-shadow:inset 0 0 0 1.5px var(--you-2);color:var(--you-2);font-weight:700}
+.board .val{font:650 22px/1 var(--display);text-align:right;font-variant-numeric:tabular-nums}
+.board .row-hi{background:var(--you-soft);border-radius:8px;margin:-3px -4px;padding:3px 4px}
+.mine{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:12px}
+.mine-row{display:flex;justify-content:space-between;font-size:14px;color:var(--ink-2)}
+.mine-row b{color:var(--ink);font-variant-numeric:tabular-nums}
+.mine-tot{display:flex;justify-content:space-between;align-items:baseline;padding-top:6px;border-top:1px dashed var(--line-2)}
+.mine-tot span{font-size:14px;color:var(--ink-2)}
+.mine-tot b{font:650 26px/1 var(--display)}
+.foot-note{font-size:13px;color:var(--ink-3);line-height:1.4}
+
+/* catalogue side: missions + sale record */
+.side{grid-area:side;display:flex;flex-direction:column;gap:14px}
+.missions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mis{padding:8px 9px 9px;display:grid;gap:6px;border-radius:9px}
+.mis .mt{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:650;color:var(--paper-mute)}
+.mis .mt .money{color:var(--paper-ink);font-size:14px}
+.mis .need{display:flex;gap:3px;font-size:19px}
+.mis .need .gem{opacity:.35}
+.mis .need .gem.have{opacity:1}
+.mis .need .q{width:19px;height:19px;border:1.5px dashed var(--paper-mute);border-radius:4px;font:700 11px/16px var(--ui);text-align:center;color:var(--paper-mute)}
+.mis.taken{opacity:.5}
+.mis .stamp{position:absolute;right:6px;bottom:6px;transform:rotate(-8deg);font:700 11px/1 var(--ui);color:#a3253f;border:1.5px solid #a3253f;border-radius:4px;padding:2px 4px;background:rgba(247,242,235,.8)}
+.record{display:grid;gap:2px;overflow:auto;max-height:290px;margin:0 -6px;padding:0 6px}
+.rec{display:grid;grid-template-columns:24px 44px 1fr;gap:9px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.rec .n{font:600 14px/1 var(--display);color:var(--ink-3);text-align:right}
+.rec .lot.sm{width:44px;height:30px;padding:3px 5px;display:flex;flex-direction:row;align-items:center;gap:3px;font-size:12px;font-weight:700}
+.rec .lot.sm .kind{display:none}
+.rec .lot.sm .big{font-size:13px;font-family:var(--ui)}
+.rec .lot.sm .gem{font-size:15px}
+.rec .who{font-size:14px;line-height:1.3}
+.rec .who b{font-weight:650}
+.rec .who small{display:block;font-size:12px;color:var(--ink-3)}
+.rec.live .who{color:var(--ink-3)}
+
+/* your seat */
+.dock{grid-area:dock;display:grid;grid-template-columns:auto minmax(0,1.1fr) minmax(0,1fr) minmax(330px,390px);gap:14px;padding:14px;border-radius:var(--r3);background:var(--panel);border:1px solid var(--line);align-items:stretch}
+.dock.turn{border-color:rgba(255,90,54,.55);box-shadow:0 -10px 40px -20px var(--you)}
+.d-you{display:flex;gap:12px;align-items:center;padding-right:4px}
+.d-you .o-name{font-size:17px}
+.d-coins{font:650 40px/1 var(--display);display:flex;align-items:center;gap:8px;margin-top:4px}
+.d-coins .coin{width:26px;height:26px}
+.d-sub{font-size:13px;color:var(--ink-3);margin-top:4px}
+.zone{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.025)}
+.zl{font-size:13px;font-weight:600;color:var(--ink-3);display:flex;justify-content:space-between;gap:8px}
+.fan{display:flex;justify-content:center;align-items:flex-end;min-height:84px;padding-top:4px}
+.fan .gc{margin:0 -6px;transform:rotate(calc(var(--i)*4deg)) translateY(calc(var(--a)*2px));transition:transform .15s}
+button.gc{border:0;cursor:pointer}
+.fan.pick .gc{box-shadow:0 0 0 3px var(--you),0 10px 20px rgba(0,0,0,.4);margin:0 4px;transform:none}
+.fan.pick .gc:hover,.fan.pick .gc:focus-visible{transform:translateY(-8px)}
+.fan .gc .fx{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);background:var(--you);color:var(--you-ink);font:700 12px/1 var(--ui);padding:3px 6px;border-radius:99px;white-space:nowrap}
+.fan .gc kbd{position:absolute;top:-8px;left:-6px;font:700 11px/1 var(--ui);background:var(--ink);color:var(--paper-ink);border-radius:4px;padding:2px 5px}
+.coll{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.coll .chip{font-size:14px;padding:4px 9px}
+.coll .chip .gem{font-size:18px}
+.empty{font-size:14px;color:var(--ink-3)}
+.act{border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;background:rgba(255,255,255,.03);justify-content:center}
+.turn .act{background:var(--you-soft);box-shadow:inset 0 0 0 1px rgba(255,90,54,.4)}
+.a-title{font-size:15px;color:var(--ink-2)}
+.a-title b{color:var(--ink);font-weight:650}
+.a-title .yours{color:var(--you-2);font-weight:700}
+.bidrow{display:flex;gap:8px;align-items:center}
+.readout{display:flex;align-items:center;background:var(--room);border-radius:12px;border:1px solid var(--line-2)}
+.readout button{width:44px;height:52px;border:0;background:none;font-size:22px;color:var(--ink-2)}
+.readout button:hover{color:var(--ink)}
+.readout output{min-width:62px;text-align:center;font:650 34px/1 var(--display);font-variant-numeric:tabular-nums}
+.seal{flex:1;height:52px;border:0;border-radius:12px;background:var(--you);color:var(--you-ink);font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.seal:hover{background:var(--you-2)}
+.seal kbd{font:700 11px/1 var(--ui);background:rgba(43,11,3,.18);padding:3px 5px;border-radius:4px}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.quick button{border:1px solid var(--line-2);background:none;border-radius:99px;padding:5px 11px;font-size:13px;font-weight:600;color:var(--ink-2);min-height:32px}
+.quick button:hover{color:var(--ink);border-color:var(--ink-3)}
+.hint{font-size:12px;color:var(--ink-3)}
+.waitpads{display:flex;gap:6px;align-items:center}
+.waitpads .pad{transform:scale(.62);margin:-11px -7px}
+.primary{border:0;border-radius:12px;background:var(--you);color:var(--you-ink);font-weight:700;padding:12px 18px}
+.t-tabs{display:none}
+
+/* phone: same markup, one column */
+@container tbl (max-width:760px){
+  .t-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "table" "tabs" "panel" "dock";gap:10px;padding:0 10px 0}
+  .t-bar{height:52px;margin:0 -10px;padding:0 10px;gap:10px}
+  .t-bar .home{width:34px;height:34px}
+  .lotno{font-size:19px}
+  .lotno small,.ticket,.strip-n{display:none}
+  .tools button{width:34px;height:34px}
+  .t-table{border-radius:24px;padding:12px 10px 8px;min-height:0;gap:6px}
+  .opps{justify-content:space-between;padding:0;gap:4px}
+  .opp{flex-direction:column;align-items:center;gap:2px;padding:4px 2px;flex:1;text-align:center}
+  .opp .pad{transform:scale(.62);margin:-11px 0 -14px}
+  .o-name{font-size:14px}
+  .o-name small{display:none}
+  .o-meta{font-size:13px;gap:7px;justify-content:center}
+  .o-coll{justify-content:center;margin-top:3px;max-width:none}
+  .o-coll .chip{padding:1px 5px;font-size:12px}
+  .o-coll .chip.mis{display:none}
+  .waitpads{display:none}
+  .t-table .crier{min-height:34px}
+  .stage{gap:10px}
+  .deck{display:none}
+  .lot{width:108px;height:138px;padding:7px 9px}
+  .lot .no{display:none}
+  .lot .kind{font-size:18px}
+  .lot .big{font-size:40px}
+  .lot .slots i{width:22px;height:30px}
+  .lot .rule{font-size:11px}
+  .offer .gc{width:56px;height:76px;font-size:28px}
+  .arrow{width:18px}
+  .crier{font-size:16px;min-height:44px}
+  .t-tabs{grid-area:tabs;display:flex;gap:4px;background:var(--panel);padding:4px;border-radius:12px;border:1px solid var(--line)}
+  .t-tabs button{flex:1;border:0;background:none;padding:9px 6px;border-radius:9px;font-size:14px;font-weight:600;color:var(--ink-3);min-height:40px}
+  .t-tabs button[aria-selected=true]{background:var(--felt-hi);color:var(--ink)}
+  .market,.side{grid-area:panel;border-radius:14px;padding:12px}
+  .tbl[data-tab=market] .side,.tbl:not([data-tab]) .side,.tbl[data-tab=missions] .market,.tbl[data-tab=record] .market{display:none}
+  .tbl[data-tab=missions] .rec-wrap,.tbl[data-tab=record] .mis-wrap{display:none}
+  .market .p-head,.side .p-head{display:none}
+  .missions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .record{max-height:none}
+  .dock{position:sticky;bottom:0;z-index:3;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"you hand" "act act";gap:8px;padding:10px;margin:0 -10px;border-radius:18px 18px 0 0;border-bottom:0}
+  .d-you{grid-area:you}
+  .d-you .pad,.d-you .o-name{display:none}
+  .d-coins{font-size:28px;margin:0}
+  .d-coins .coin{width:20px;height:20px}
+  .zone.hand{grid-area:hand;padding:4px 8px;flex-direction:row;align-items:center;gap:6px}
+  .zone.hand .zl{display:none}
+  .zone.coll-z{display:none}
+  .fan{min-height:52px;justify-content:flex-end;flex:1}
+  .fan .gc{width:34px;height:46px;font-size:18px;border-radius:7px;margin:0 -3px}
+  .fan.pick .gc{margin:0 3px}
+  .fan .gc .fx{font-size:10px;bottom:-7px}
+  .fan .gc kbd{display:none}
+  .act{grid-area:act;padding:10px}
+  .readout button{width:40px;height:48px}
+  .readout output{min-width:48px;font-size:30px}
+  .seal{height:48px}
+  .seal kbd,.hint{display:none}
+  .result{border-radius:24px}
+}
+
+/* ---------- phone frame ---------- */
+.phones{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:start}
+.phone{width:390px;height:820px;border-radius:52px;border:11px solid #050405;background:var(--room);overflow:hidden;position:relative;box-shadow:0 0 0 1px #3a333b,0 40px 90px rgba(0,0,0,.6)}
+.phone .sb{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:14px;font-weight:650}
+.phone .island{position:absolute;top:10px;left:50%;width:110px;height:30px;margin-left:-55px;background:#050405;border-radius:99px}
+.phone .scr{height:calc(100% - 44px);overflow-y:auto;overscroll-behavior:contain}
+.why{display:grid;gap:18px;max-width:60ch}
+.why h3{font:600 20px/1.2 var(--display);margin-bottom:4px}
+.why p{color:var(--ink-2)}
+
+/* ---------- home ---------- */
+.home{padding:0}
+.h-top{display:flex;align-items:center;justify-content:space-between;padding:16px clamp(16px,3vw,36px);border-bottom:1px solid var(--line)}
+.h-top a{color:var(--ink-2);text-decoration:none;font-size:14px;font-weight:550}
+.h-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);padding:clamp(24px,4vw,48px) clamp(16px,3vw,36px);align-items:center}
+.h-hero h1{font-size:clamp(36px,4.2vw,52px)}
+.h-hero .sub{color:var(--ink-2);font-size:17px;margin:12px 0 22px;max-width:44ch}
+.play{display:grid;gap:10px;max-width:440px}
+.field{display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--ink-2)}
+.field input,.join input{font:inherit;font-size:16px;color:var(--ink);background:var(--room);border:1px solid var(--line-2);border-radius:12px;padding:12px 14px;width:100%}
+.join{display:flex;gap:8px}
+.join input{letter-spacing:.2em;text-transform:uppercase;font-weight:650}
+.join button{border:1px solid var(--line-2);background:var(--felt);border-radius:12px;padding:0 18px;font-weight:650}
+.or{font-size:13px;color:var(--ink-3);text-align:center}
+.tickets{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.tk{display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--felt);border:1px solid var(--line);text-align:left}
+.tk:hover{border-color:var(--line-2);background:var(--felt-hi)}
+.tk svg{width:22px;height:22px;flex:none;color:var(--ink-2)}
+.tk b{display:block;font-size:14px}
+.tk span{font-size:13px;color:var(--ink-3)}
+.scene{position:relative;aspect-ratio:1.25;border-radius:40px;background:radial-gradient(110% 90% at 50% 45%,var(--felt-hi),var(--felt) 70%);box-shadow:inset 0 0 0 1px var(--rim),inset 0 0 0 7px #161317,inset 0 0 0 8px var(--rim);display:grid;place-items:center;overflow:hidden}
+.scene .lot{transform:rotate(-4deg)}
+.scene-mid{display:flex;align-items:center;gap:22px}
+.scene .offer .gc{transform:rotate(3deg)}
+.scene .sp{position:absolute;display:grid;justify-items:center;gap:4px;font-size:13px;color:var(--ink-2)}
+.scene .sp .pad{transform:scale(1.15)}
+.games{padding:0 clamp(16px,3vw,36px) clamp(24px,3vw,36px)}
+.games h3{font:600 22px/1 var(--display);margin-bottom:12px}
+.g-list{display:grid;gap:8px}
+.g-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--felt);border:1px solid var(--line)}
+.g-row.yours{border-color:rgba(255,90,54,.45)}
+.g-row .ticket{margin:0}
+.g-row b{font-size:15px}
+.g-row span{font-size:13px;color:var(--ink-3)}
+.g-row .tag{color:var(--you-2);font-weight:700;margin-left:6px;font-size:13px}
+.g-row button{border:1px solid var(--line-2);background:none;border-radius:10px;padding:8px 14px;font-weight:650}
+.g-row.yours button{background:var(--you);border-color:var(--you);color:var(--you-ink)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:0 clamp(16px,3vw,36px) clamp(28px,4vw,44px)}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start}
+.step .pic{height:96px;display:flex;align-items:center;justify-content:center;gap:8px}
+.step h3{font:600 18px/1.15 var(--display)}
+.step p{font-size:14px;color:var(--ink-2)}
+.step .lot.sm{width:56px;height:76px}
+.minirow{display:grid;grid-template-columns:22px repeat(6,22px);gap:3px;align-items:center}
+.minirow .cell{height:22px;font-size:11px}
+
+/* ---------- identity ---------- */
+.id-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
+.card h3{font:600 20px/1.1 var(--display);margin-bottom:14px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.swatch{display:grid;grid-template-columns:40px 1fr;gap:10px;align-items:center;font-size:13px;color:var(--ink-2);line-height:1.3}
+.swatch i{height:40px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line-2)}
+.swatch b{display:block;color:var(--ink);font-size:14px}
+.spec{display:grid;gap:14px}
+.spec .s1{font:600 44px/1.05 var(--display);letter-spacing:-.02em}
+.spec .s2{font:italic 450 20px/1.3 var(--display)}
+.spec .s3{font-size:16px;color:var(--ink-2)}
+.spec .s4{display:flex;gap:16px;align-items:baseline;font-size:14px;color:var(--ink-3);flex-wrap:wrap}
+.spec .s4 span b{font:650 28px/1 var(--display);color:var(--ink);margin-right:4px}
+.pads{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-end}
+.pads figure{margin:0;display:grid;justify-items:center;gap:8px;font-size:13px;color:var(--ink-3)}
+.lots{display:flex;gap:12px;flex-wrap:wrap}
+.lots .lot{transform:scale(.86);transform-origin:top left;margin:0 -18px -26px 0}
+
+/* ---------- notes ---------- */
+.notes{display:grid;gap:14px}
+.note{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:22px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;align-items:start}
+.note.noimg{grid-template-columns:minmax(0,1fr)}
+.note img{border-radius:10px;border:1px solid var(--line-2)}
+.note h3{font:600 21px/1.2 var(--display);margin-bottom:8px}
+.note p{color:var(--ink-2);font-size:15px;margin-top:6px}
+.note .fix{color:var(--ink)}
+.note .fix::before{content:"Redo: ";color:var(--you-2);font-weight:700}
+.fine{font-size:13px;color:var(--ink-3)}
+
+@media(max-width:900px){
+  .phones,.id-grid,.h-hero{grid-template-columns:minmax(0,1fr)}
+  .phone{margin:0 auto}
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .note{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+  .site{flex-wrap:wrap;gap:4px 12px;padding-bottom:4px}
+  .site nav{margin-left:0;width:100%}
+  .site nav a{padding:6px 10px}
+  .mark small{display:none}
+  .phone{width:100%;max-width:390px;height:760px}
+  .steps,.tickets{grid-template-columns:minmax(0,1fr)}
+  .frame{border-radius:12px;margin:0 -6px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="gem-blue" viewBox="0 0 24 24"><path d="M12 2.2a9.8 9.8 0 1 0 0 19.6a9.8 9.8 0 1 0 0-19.6z" fill="currentColor" stroke="rgba(20,14,4,.55)" stroke-width="1.3"/><path d="M12 5.6a6.4 6.4 0 0 0-6.1 4.5h12.2A6.4 6.4 0 0 0 12 5.6z" fill="#fff" opacity=".42"/></symbol>
+  <symbol id="gem-green" viewBox="0 0 24 24"><path d="M6.6 2.8h10.8l3.8 3.8v10.8l-3.8 3.8H6.6l-3.8-3.8V6.6z" fill="currentColor" stroke="rgba(20,14,4,.55)" stroke-width="1.3" stroke-linejoin="round"/><path d="M7.7 6.2h8.6l1.4 1.4v3.1H6.3V7.6z" fill="#fff" opacity=".42"/></symbol>
+  <symbol id="gem-pink" viewBox="0 0 24 24"><path d="M12 21.2 3.5 12.8C1 10.3 1.3 6.3 4.2 4.6c2.4-1.4 5.5-.8 7.8 1.9 2.3-2.7 5.4-3.3 7.8-1.9 2.9 1.7 3.2 5.7.7 8.2z" fill="currentColor" stroke="rgba(20,14,4,.55)" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.3 6.6c1.6-.9 3.7-.5 5.2 1.3L12 9.6l1.5-1.7c1.5-1.800 3.6-2.2 5.2-1.3.9.5 1.400 1.400 1.5 2.4H3.8c.1-1 .6-1.9 1.5-2.4z" fill="#fff" opacity=".42"/></symbol>
+  <symbol id="gem-purple" viewBox="0 0 24 24"><path d="M12 1.8 23 21.2H1z" fill="currentColor" stroke="rgba(20,14,4,.55)" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 7.4 7.2 15.6h9.6z" fill="#fff" opacity=".42"/></symbol>
+  <symbol id="gem-yellow" viewBox="0 0 24 24"><path d="M12 1 23 12 12 23 1 12z" fill="currentColor" stroke="rgba(20,14,4,.55)" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 5.2 5.2 12h13.6z" fill="#fff" opacity=".42"/></symbol>
+  <symbol id="paddle" viewBox="0 0 26 32"><rect x="10.5" y="18" width="5" height="13" rx="2" fill="#7d6656"/><circle cx="13" cy="11" r="10" fill="var(--you)"/><path d="M8.5 11h9" stroke="var(--you-ink)" stroke-width="2.2" stroke-linecap="round"/></symbol>
+</defs></svg>
+
+<header class="site">
+  <div class="mark"><svg aria-hidden="true"><use href="#paddle"/></svg>Gem Auction <small class="muted" style="font:500 14px var(--ui)">redesign study</small></div>
+  <nav aria-label="Sections"><a href="#table">Table</a><a href="#phone">Phone</a><a href="#home">Home</a><a href="#identity">Identity</a><a href="#notes">What I'd redo</a></nav>
+</header>
+
+<main>
+<section class="band" id="table"><div class="wrap">
+  <div class="lede">
+    <h1>The table, redrawn as an auction room</h1>
+    <p>Playable: type or step your bid, seal it, and watch the paddles turn over. Win a lot and you reveal a gem from your hand; hover a card to see what it does to the price board. Bots and cards are simplified for the demo.</p>
+  </div>
+  <div class="frame">
+    <div class="frame-bar"><i></i><i></i><i></i><span>gem-auction.fly.dev/KQTR</span><button class="restart" data-act="restart">New sale</button></div>
+    <div class="tbl" id="t1"></div>
+  </div>
+</div></section>
+
+<section class="band" id="phone" style="background:#0e0c0f"><div class="wrap phones">
+  <div class="phone" aria-label="The same game on a phone">
+    <div class="island"></div>
+    <div class="sb"><span>21:14</span><span>5G</span></div>
+    <div class="scr"><div class="tbl" id="t2" data-tab="market"></div></div>
+  </div>
+  <div class="why">
+    <h2>The same game on a phone, live</h2>
+    <p>This is the table above in a 390-pixel container, playing the same sale: bid in either one. Nothing is a separate mobile screen; container queries reflow the same pieces.</p>
+    <div><h3>Seats that say who is still bidding</h3><p>Opponents become a strip of paddles: name, coins, hand and collection, and the bid state on the paddle itself, so “0/3 bids” and the separate status dots go away.</p></div>
+    <div><h3>No row spent on tips</h3><p>The first-game tips live in your seat’s action panel. Today they take a full row under the top bar until dismissed, which on a phone pushes the lot down by about 50 pixels.</p></div>
+    <div><h3>Tabs instead of a long scroll under a sticky dock</h3><p>Prices, missions and the sale record share one panel. The missions are no longer below the fold, behind your seat.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="home"><div class="wrap">
+  <div class="lede"><h2>Home: the game first, the form beside it</h2><p>The structure stays (name, open a room, join with a code, your games, how to play). The hero becomes a moment of play drawn with the real table pieces, and the two other ways to play become tickets rather than dashed boxes that read like empty drop zones.</p></div>
+  <div class="frame home">
+    <div class="h-top"><div class="mark"><svg aria-hidden="true"><use href="#paddle"/></svg>Gem Auction</div><a href="#identity">How to play</a></div>
+    <div class="h-hero">
+      <div>
+        <h1>Bid on gems whose worth you set together</h1>
+        <p class="sub">A sealed-bid auction for 3 to 5 players. Each winner reveals a gem from their hand, and those reveals set the prices. Online with friends, around one phone, or against bots.</p>
+        <form class="play" onsubmit="event.preventDefault()">
+          <label class="field" for="hname">Your name<input id="hname" placeholder="Mia" autocomplete="nickname"></label>
+          <button class="primary" type="button" style="padding:14px;font-size:17px">Open a room</button>
+          <div class="or">or join one</div>
+          <div class="join"><input id="hcode" maxlength="4" placeholder="Code" aria-label="Room code"><button type="button">Join</button></div>
+          <div class="tickets">
+            <button class="tk" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><div><b>One device</b><span>Pass it round</span></div></button>
+            <button class="tk" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg><div><b>Watch bots</b><span>Every hand face up</span></div></button>
+          </div>
+        </form>
+      </div>
+      <div class="scene" id="scene" aria-label="A lot on the table with four paddles"></div>
+    </div>
+    <div class="games">
+      <h3>Your games</h3>
+      <div class="g-list">
+        <div class="g-row yours"><span class="ticket">KQTR</span><div><b>Lot 9</b><span class="tag">Your bid</span><br><span>You, Ada, Bix and Cleo</span></div><button type="button">Bid</button></div>
+        <div class="g-row"><span class="ticket">HMWE</span><div><b>Lobby</b><br><span>You and Sam · waiting for one more</span></div><button type="button">Open</button></div>
+        <div class="g-row"><span class="ticket">ONE</span><div><b>On this device · lot 4</b><br><span>Mia, Noor and 2 bots</span></div><button type="button">Continue</button></div>
+      </div>
+    </div>
+    <div class="steps" id="steps"></div>
+  </div>
+  <p class="fine" style="margin-top:10px">Sample rooms and names.</p>
+</div></section>
+
+<section class="band" id="identity" style="background:#0e0c0f"><div class="wrap">
+  <div class="lede"><h2>Identity: one meaning per colour</h2><p>The board game already has its colours: five gems and card stock. The interface adds two, and each has exactly one job. Everything else is graphite felt and ink.</p></div>
+  <div class="id-grid">
+    <div class="card"><h3>Colour</h3><div class="sw" id="swatches"></div></div>
+    <div class="card"><h3>Type</h3><div class="spec">
+      <div class="s1">Lot 7 · Treasure</div>
+      <div class="s2">Sold to <b style="font-style:normal">Ada</b> for 8.</div>
+      <div class="s3">Inter for the interface: labels, names, rules, in sentence case.</div>
+      <div class="s4"><span><b>25</b>coins</span><span><b>+10</b>bonus</span><span><b>47</b>paper worth</span></div>
+      <p class="fine">Fraunces for numbers that matter and for the crier; Inter with tabular figures in the price board. Six sizes: 12, 14, 16, 20, 28, 44.</p>
+    </div></div>
+    <div class="card"><h3>Paddles: a player and their bid in one piece</h3><div class="pads" id="pads"></div>
+      <p class="fine" style="margin-top:14px">The seat number is the order around the table, so ties (closest clockwise) can be read off the paddles.</p></div>
+    <div class="card"><h3>Lot cards print their own rule</h3><div class="lots" id="lots"></div>
+      <p class="fine" style="margin-top:14px">No “?” popover needed to learn what a loan or an investment does.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="notes"><div class="wrap">
+  <div class="lede"><h2>What I would redo, and why</h2><p>Screenshots of the incoming build (branch claude/exciting-cannon-b8jrdt, on top of main), from Play on this device at 1440×900 and 390×844, each with the change shown above.</p></div>
+  <div class="notes">
+    <article class="note"><img src="__IMG_TABLE__" alt="The current game table: eight bordered navy boxes" loading="lazy"><div>
+      <h3>It reads as a dashboard, not a table</h3>
+      <p>Eight navy boxes with 1-pixel borders and tracked-capital labels (Missions, Auction, Values, Hand, Collection) cover the screen. The only physical things are the ivory cards. The auction itself fills about a fifth of a 760×470 panel.</p>
+      <p>Gold does five jobs: coins, primary buttons, “your move”, the current value, the tips bar. It is also the yellow gem’s colour (#f2b84b against #f7c544), and the logo is a yellow gem, so a gold ring on the yellow row is ambiguous.</p>
+      <p class="fix">One felt surface for the table, panels only for the price board and the catalogue. Brass only on coins, vermilion only for you, gems as printed.</p></div></article>
+    <article class="note"><img src="__IMG_VALUES__" alt="The current value board" loading="lazy"><div>
+      <h3>The value board states the chart three times</h3>
+      <p>Each row repeats 0 4 8 12 16 20 under its slots at about 10 pixels, the value is repeated large on the right, and a bar chart underneath says it again. What it doesn’t show is what any of it means for you.</p>
+      <p class="fix">One header row carries the chart (with its shape as small bars); each colour gets one marker on that scale. Add a column for what you hold in that colour and a running paper worth, so a reveal can be weighed at a glance.</p></div></article>
+    <article class="note"><img src="__IMG_SEATS__" alt="Opponent boxes with the tips bar covering a name" loading="lazy"><div>
+      <h3>Seats are big boxes with little in them</h3>
+      <p>Each opponent box is about 460×130 pixels for a name, a level tag, coins and a hand count drawn as 10-pixel card backs; the bid state is a small dotted circle. The tips bar no longer covers the seats, but it now takes a whole row of its own above them.</p>
+      <p class="fix">Paddles: number, name, coins, hand and collection in one compact place card; the bid state lives on the paddle itself (thinking, sealed, the number). Tips move into the seat’s own action panel.</p></div></article>
+    <article class="note"><img src="__IMG_PHONE__" alt="The current phone layout" loading="lazy" style="max-width:260px"><div>
+      <h3>On a phone the price board still slides under your seat</h3>
+      <p>The incoming branch fixes a lot here: names are whole, the dock is slimmer, a hand of five fits, and sideways the dock stands beside the table. Upright, the docked seat still covers the price board’s last rows (yellow is cut in half), the missions are only reachable by scrolling past it, and the tips row and the “Auction” and “Values” headers spend height the game needs.</p>
+      <p class="fix">A strip of paddles, the lot, then tabs for prices, missions and the record; a compact seat with the bid control on its own row. Same markup as the laptop, reflowed by container queries.</p></div></article>
+    <article class="note"><img src="__IMG_LANDSCAPE__" alt="The incoming sideways phone layout" loading="lazy"><div>
+      <h3>Sideways: keep the branch’s idea, fix the waiting state</h3>
+      <p>Table on the left, seat on the right is the right call for a phone held sideways. But while the auctioneer’s line plays, the whole bid panel is greyed out (a dimmed “Your bid”, −, 0, +, Bid), which reads as broken rather than “wait a second”.</p>
+      <p class="fix">Keep the two columns. Show the bid control live from the start and let a bid typed during the announcement wait to be sent, or say in words what it is waiting for.</p></div></article>
+    <article class="note"><img src="__IMG_HOME__" alt="The current home page" loading="lazy"><div>
+      <h3>Home is a generic landing page</h3>
+      <p>Hero left, form right, four tiles: it could be any app. “Play on this device” and “Watch bots play” are dashed boxes that look like empty drop zones. In the lobby the room code is shown twice (header chip and giant code).</p>
+      <p class="fix">Draw a moment of play with the real pieces as the hero; keep the one main path (name, Open a room); make the other ways tickets; show “Your games” with whose move it is.</p></div></article>
+    <article class="note noimg"><div>
+      <h3>Smaller things</h3>
+      <p>Still true on the branch: the announcement pill floats over the previous round’s summary (“Anna won … revealed”), which shows through it; the crier gets its own line. The action panel is an empty 540-pixel box whenever it isn’t your move; it should always say what is happening. The whole seat gets a gold frame even while you wait; frame it only when it is your move. History hides in a drawer; the last lots belong on the table as a sale record.</p>
+      <p>The stylesheet is 1,270 lines with about 34 font sizes, 61 hex and 50 rgba colours and 16 radii. A token set (six type sizes, a dozen colours, three radii) would make the next screen consistent by default.</p>
+    </div></article>
+  </div>
+</div></section>
+</main>
+
+<script>
+{
+const GEMS = ['blue', 'green', 'pink', 'purple', 'yellow'];
+const CHART = { name: 'A · Steady', v: [0, 4, 8, 12, 16, 20] };
+const ICON = {
+  history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4M12 8v4l3 2"/></svg>',
+  help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8h.01"/></svg>',
+  leave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg>',
+  arrow: '<svg viewBox="0 0 28 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6h22M19 1.5 24 6l-5 4.5"/></svg>',
+  seal: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="#a3253f"/><path d="M5 8.2 7.1 10 11 5.8" fill="none" stroke="#f7f2eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const gem = (g, cls = '') => `<svg class="gem g-${g} ${cls}" viewBox="0 0 24 24" role="img" aria-label="${g}"><use href="#gem-${g}"/></svg>`;
+const coin = '<i class="coin" aria-hidden="true"></i>';
+const money = (n) => `<span class="money">${coin}<span class="num">${n}</span></span>`;
+const valueAt = (c) => CHART.v[Math.min(c, 5)];
+const list = (a) => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+let seed = 1;
+const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function paddle(n, cls = '', label = '', d = 0) {
+  return `<span class="pad ${cls}" style="--d:${d}ms" aria-label="${esc(label)}"><svg viewBox="0 0 40 58" aria-hidden="true"><rect class="stick" x="17" y="36" width="6" height="21" rx="2.5"/><circle class="head" cx="20" cy="19" r="18"/></svg><b>${n}</b></span>`;
+}
+function lotCard(lot, no, size = '') {
+  if (!lot) return '';
+  if (lot.k === 't') {
+    const eff = lot.eff ?? lot.n;
+    return `<div class="pc lot ${size}"><span class="no">Lot ${no}</span><span class="kind">Treasure</span><div class="big"><div class="slots">${'<i></i>'.repeat(eff)}</div></div><span class="rule">Wins ${eff === 1 ? 'the 1st gem' : 'both gems'} in the offer.</span></div>`;
+  }
+  if (lot.k === 'loan') return `<div class="pc lot loan ${size}"><span class="no">Lot ${no}</span><span class="kind">Loan</span><div class="big">${lot.n}</div><span class="rule">Get ${lot.n} minus your bid now; repay ${lot.n} at the end.</span></div>`;
+  return `<div class="pc lot inv ${size}"><span class="no">Lot ${no}</span><span class="kind">Investment</span><div class="big">+${lot.n}</div><span class="rule">Your bid is locked here, and returns +${lot.n}.</span></div>`;
+}
+const lotWord = (lot) => lot.k === 't' ? 'treasure' : lot.k === 'loan' ? `loan of ${lot.n}` : `investment (+${lot.n})`;
+
+/* ---------- a small sale: simplified rules, enough to show the table working ---------- */
+const MISSIONS = [
+  { t: 'Pendant', need: ['pink', 'yellow'], r: 5 },
+  { t: 'Crown', need: ['blue', 'green', 'purple'], r: 10 },
+  { t: 'Pendant', need: ['green', 'green'], r: 5 },
+  { t: 'Trio', any: 3, r: 5 },
+];
+let S;
+function newGame() {
+  seed = 20261128;
+  const bag = shuffle(GEMS.flatMap((g) => Array(6).fill(g)));
+  const players = [['Anna', 'you'], ['Ada', 'Medium bot'], ['Bix', 'Hard bot'], ['Cleo', 'Easy bot']].map(([name, lvl], i) => ({
+    id: i, n: i + 1, name, lvl, you: i === 0, coins: 25, hand: bag.splice(0, 4), coll: [], cards: [], missions: [],
+  }));
+  const lots = shuffle([...Array(12).fill(0).map(() => ({ k: 't', n: 1 })), ...Array(5).fill(0).map(() => ({ k: 't', n: 2 })),
+    { k: 'loan', n: 10 }, { k: 'loan', n: 10 }, { k: 'loan', n: 20 }, { k: 'loan', n: 20 }, { k: 'inv', n: 5 }, { k: 'inv', n: 5 }, { k: 'inv', n: 10 }, { k: 'inv', n: 10 }]);
+  const two = lots.findIndex((l, i) => i >= 6 && l.k === 't' && l.n === 2);
+  if (two > 6) [lots[6], lots[two]] = [lots[two], lots[6]];
+  const offer = bag.splice(0, 2);
+  S = { players, deck: bag, offer, lots, lot: null, no: 0, values: Object.fromEntries(GEMS.map((g) => [g, 0])), total: offer.length + bag.length,
+    won: [], phase: 'bid', bids: {}, sealed: {}, open: false, prev: null, winner: null, record: [], crier: '', draft: 0, missions: MISSIONS.map((m) => ({ ...m, by: null })), preview: null, gen: 0 };
+  for (let i = 0; i < 6; i++) { startLot(true); for (const p of S.players) S.bids[p.id] = botBid(p); resolve(true); }
+  startLot(false);
+}
+const stakeOf = (lot) => lot.k === 't' ? S.offer.slice(0, Math.min(lot.n, S.offer.length)) : [];
+function botBid(p) {
+  const lot = S.lot;
+  let w;
+  if (lot.k === 't') w = stakeOf(lot).reduce((s, g) => s + valueAt(S.values[g]) + 4 + (p.hand.includes(g) ? 3 : 0), 0) * (0.45 + rnd() * 0.4);
+  else if (lot.k === 'loan') w = lot.n * (0.15 + rnd() * 0.25);
+  else w = lot.n * (0.35 + rnd() * 0.45);
+  const capN = p.coins + (lot.k === 'loan' ? lot.n : 0);
+  return Math.max(0, Math.min(capN, Math.round(w)));
+}
+const bidCap = (p) => p.coins + (S.lot && S.lot.k === 'loan' ? S.lot.n : 0);
+function startLot(quiet) {
+  S.lot = { ...S.lots[S.no] }; S.no++;
+  if (S.lot.k === 't') S.lot.eff = Math.min(S.lot.n, S.offer.length);
+  S.phase = 'bid'; S.bids = {}; S.sealed = {}; S.open = false; S.winner = null; S.draft = 0;
+  if (quiet) return;
+  const stake = stakeOf(S.lot);
+  S.crier = S.lot.k === 't' ? `Lot ${S.no}, a treasure: <b>${list(stake.map((g) => g))}</b>.` : `Lot ${S.no}, a <b>${lotWord(S.lot)}</b>.`;
+  const gen = ++S.gen;
+  for (const p of S.players) if (!p.you) setTimeout(() => { if (S.gen !== gen) return; S.bids[p.id] = botBid(p); S.sealed[p.id] = true; render(); maybeOpen(); }, 500 + rnd() * 1500);
+  render();
+}
+function seal() {
+  if (S.phase !== 'bid' || S.sealed[0]) return;
+  S.bids[0] = Math.max(0, Math.min(bidCap(S.players[0]), S.draft)); S.sealed[0] = true; render(); maybeOpen();
+}
+async function maybeOpen() {
+  if (S.phase !== 'bid' || !S.players.every((p) => S.sealed[p.id])) return;
+  const gen = S.gen; S.phase = 'open';
+  await sleep(350); if (gen !== S.gen) return;
+  S.open = true; S.crier = 'Paddles up.'; render();
+  await sleep(reduced ? 600 : 1300); if (gen !== S.gen) return;
+  resolve(false);
+}
+function resolve(quiet) {
+  const top = Math.max(...S.players.map((p) => S.bids[p.id]));
+  const tied = S.players.filter((p) => S.bids[p.id] === top);
+  const start = S.prev === null ? 0 : (S.prev + 1) % S.players.length;
+  const order = S.players.map((_, i) => S.players[(start + i) % S.players.length]);
+  const w = S.prev === null ? tied[Math.floor(rnd() * tied.length)] : order.find((p) => tied.includes(p));
+  const lot = S.lot, stake = stakeOf(lot);
+  if (lot.k === 't') { w.coins -= top; w.coll.push(...stake); S.offer.splice(0, stake.length); while (S.offer.length < 2 && S.deck.length) S.offer.push(S.deck.shift()); S.won.push(...stake); }
+  else if (lot.k === 'loan') { w.coins += lot.n - top; w.cards.push({ k: 'loan', n: lot.n }); }
+  else { w.coins -= top; w.cards.push({ k: 'inv', n: lot.n, locked: top }); }
+  S.winner = w.id; S.prev = w.id;
+  const others = S.players.filter((p) => p !== w).sort((a, b) => S.bids[b.id] - S.bids[a.id]).map((p) => ({ name: p.you ? 'you' : p.name, bid: S.bids[p.id] }));
+  S.record.unshift({ no: S.no, lot: { ...lot }, stake, who: w.you ? 'You' : w.name, bid: top, others, tie: tied.length > 1, rev: null });
+  if (!quiet) S.crier = `Sold to <b>${w.you ? 'you' : esc(w.name)}</b> for ${top}${tied.length > 1 ? ', on the tie' : ''}.`;
+  if (!w.hand.length) return afterReveal(quiet);
+  if (w.you && !quiet) { S.phase = 'reveal'; render(); return; }
+  if (quiet) { reveal(w, botReveal(w), true); return; }
+  S.phase = 'revealing'; render();
+  const gen = S.gen;
+  setTimeout(() => { if (gen === S.gen) reveal(w, botReveal(w), false); }, reduced ? 500 : 1300);
+}
+function botReveal(p) {
+  let best = 0, score = -1;
+  p.hand.forEach((g, i) => { const s = p.coll.filter((x) => x === g).length * 3 + rnd(); if (s > score) { score = s; best = i; } });
+  return best;
+}
+function reveal(p, i, quiet) {
+  const g = p.hand.splice(i, 1)[0];
+  S.values[g]++; S.record[0].rev = g; S.preview = null;
+  if (!quiet) S.crier = `${p.you ? 'You reveal' : `${esc(p.name)} reveals`} a ${g} gem. ${cap(g)} is now worth <b>${valueAt(S.values[g])}</b>.`;
+  afterReveal(quiet);
+}
+async function afterReveal(quiet) {
+  const w = S.players[S.winner];
+  for (const m of S.missions) {
+    if (m.by !== null) continue;
+    const ok = m.any ? new Set(w.coll).size >= m.any : m.need.every((g, i) => w.coll.filter((x) => x === g).length >= m.need.filter((x) => x === g).length);
+    if (ok) { m.by = w.id; w.missions.push(m); if (!quiet) S.crier += ` ${w.you ? 'You take' : `${esc(w.name)} takes`} the ${m.t.toLowerCase()}.`; }
+  }
+  const over = !S.offer.length && !S.deck.length;
+  if (quiet) { if (over) end(); return; }
+  S.phase = 'after'; render();
+  const gen = S.gen;
+  await sleep(reduced ? 900 : 1900); if (gen !== S.gen) return;
+  if (over) { end(); render(); } else startLot(false);
+}
+function worth(p, hands = false) {
+  const gems = p.coll.reduce((s, g) => s + valueAt(S.values[g]), 0);
+  const inv = p.cards.filter((c) => c.k === 'inv').reduce((s, c) => s + c.locked + c.n, 0);
+  const loans = p.cards.filter((c) => c.k === 'loan').reduce((s, c) => s + c.n, 0);
+  const mis = p.missions.reduce((s, m) => s + m.r, 0);
+  return { coins: p.coins, gems, inv, loans, mis, total: p.coins + gems + inv + mis - loans };
+}
+function end() {
+  for (const p of S.players) { for (const g of p.hand) S.values[g]++; p.handShown = p.hand.slice(); p.hand = []; }
+  S.phase = 'over'; S.crier = 'The sale is closed. Hands are revealed into the prices.';
+}
+
+/* ---------- drawing ---------- */
+function oppHTML(p) {
+  let cls = '', n = p.n, label = `Seat ${p.n}`;
+  if (S.open || S.phase === 'reveal' || S.phase === 'revealing' || S.phase === 'after') {
+    if (S.bids[p.id] !== undefined && S.phase !== 'bid') { cls = 'open'; n = S.bids[p.id]; label = `Bid ${n}`; }
+  } else if (S.phase === 'bid') {
+    if (S.sealed[p.id]) { cls = 'sealed'; n = ICON.seal; label = 'Bid sealed'; } else { cls = 'think'; label = 'Thinking'; }
+  }
+  const isTop = cls === 'open' && S.winner === p.id;
+  return `<div class="opp ${isTop ? 'win' : ''}">${paddle(n, `${cls} ${isTop ? 'top' : ''}`, label, p.n * 90)}
+    <div><div class="o-name">${esc(p.name)}<small>${esc(p.lvl)}</small></div>
+    <div class="o-meta">${money(p.coins)}<span class="handn" title="${p.hand.length} gems in hand"><i></i>${p.hand.length}</span></div>
+    <div class="o-coll">${collChips(p, true)}</div></div></div>`;
+}
+function collChips(p, small) {
+  const counts = GEMS.map((g) => [g, p.coll.filter((x) => x === g).length]).filter(([, c]) => c);
+  return counts.map(([g, c]) => `<span class="chip">${gem(g)}${c > 1 ? `×${c}` : ''}</span>`).join('')
+    + p.cards.map((c) => c.k === 'loan' ? `<span class="chip loan">−${c.n}</span>` : `<span class="chip inv">+${c.n}${small ? '' : ` · ${c.locked} locked`}</span>`).join('')
+    + p.missions.map((m) => `<span class="chip mis">${m.t} +${m.r}</span>`).join('');
+}
+function stageHTML() {
+  const lot = S.lot, stake = S.phase === 'over' ? [] : stakeOf(lot);
+  const offer = [0, 1].map((i) => S.offer[i] ? `<div class="pc gc ${i < stake.length && lot.k === 't' ? 'stake' : ''}">${gem(S.offer[i])}</div>` : '<div class="gc empty"></div>').join('');
+  const bracket = lot.k === 't' && stake.length && S.phase !== 'after' ? `<div class="bracket ${stake.length === 1 ? 'one' : ''}"><span>in this lot</span></div>` : '';
+  return `<div class="deck"><div class="stack"><div class="pc back"></div><div class="pc back"></div><div class="pc back"></div></div>${S.lots.length - S.no} lots</div>
+    ${S.phase === 'over' ? '' : lotCard(lot, S.no)}
+    ${lot.k === 't' && S.phase !== 'over' ? `<span class="arrow" aria-hidden="true">${ICON.arrow}</span>` : ''}
+    <div class="offer"><span class="lbl">1st</span><span class="lbl">2nd</span>${offer}${bracket}</div>
+    <div class="deck"><div class="stack"><div class="pc back"></div><div class="pc back"></div><div class="pc back"></div></div>${S.deck.length} gems</div>`;
+}
+function marketHTML() {
+  const me = S.players[0];
+  const max = Math.max(...CHART.v) || 1;
+  const prev = S.preview;
+  const head = `<span class="hcap"></span>${CHART.v.map((v, i) => `<span class="hc"><i style="height:${Math.max(2, v / max * 26)}px"></i>${v}</span>`).join('')}<span class="hcap">now</span>`;
+  const rows = GEMS.map((g) => {
+    const c = S.values[g], idx = Math.min(c, 5);
+    const cells = CHART.v.map((v, i) => {
+      if (i < idx) return `<span class="cell rev">${gem(g)}</span>`;
+      if (i === idx) return `<span class="cell now">${v}</span>`;
+      if (prev === g && i === idx + 1) return `<span class="cell next">${v}</span>`;
+      return '<span class="cell"></span>';
+    }).join('');
+    return `<span class="g">${gem(g)}</span>${cells}<span class="val">${valueAt(c)}</span>`;
+  }).join('');
+  const w = worth(me);
+  const held = GEMS.map((g) => [g, me.coll.filter((x) => x === g).length]).filter(([, n]) => n);
+  return `<div class="p-head"><h3>Prices</h3><span>Chart ${CHART.name}</span></div>
+    <div class="board" role="table" aria-label="Value of each colour">${head}${rows}</div>
+    <p class="foot-note">Coins per gem with 0 to 5 of a colour revealed. ${prev ? `Revealing ${prev} moves it from ${valueAt(S.values[prev])} to ${valueAt(S.values[prev] + 1)}.` : 'Each reveal moves its colour one step right.'}</p>
+    <div class="mine">
+      <div class="mine-row"><span>Coins</span><b>${w.coins}</b></div>
+      <div class="mine-row"><span>Your gems ${held.map(([g, n]) => `${gem(g)}${n > 1 ? `×${n}` : ''}`).join(' ') || '<span class="muted">none yet</span>'}</span><b>${w.gems}</b></div>
+      ${w.inv ? `<div class="mine-row"><span>Investments</span><b>+${w.inv}</b></div>` : ''}
+      ${w.mis ? `<div class="mine-row"><span>Missions</span><b>+${w.mis}</b></div>` : ''}
+      ${w.loans ? `<div class="mine-row"><span>Loans to repay</span><b>−${w.loans}</b></div>` : ''}
+      <div class="mine-tot"><span>Your paper worth at today’s prices</span><b>${w.total}</b></div>
+    </div>`;
+}
+function sideHTML() {
+  const me = S.players[0];
+  const mis = S.missions.map((m) => {
+    const have = me.coll.slice();
+    const need = m.any ? Array(m.any).fill(null) : m.need;
+    const slots = need.map((g) => { if (!g) return '<span class="q">?</span>'; const k = have.indexOf(g); if (k >= 0) have.splice(k, 1); return gem(g, k >= 0 ? 'have' : ''); }).join('');
+    const by = m.by !== null ? S.players[m.by] : null;
+    return `<div class="pc mis ${by ? 'taken' : ''}"><div class="mt">${m.t}${money(m.r)}</div><div class="need">${slots}</div>${by ? `<span class="stamp">${by.you ? 'You' : esc(by.name)}</span>` : ''}</div>`;
+  }).join('');
+  const live = S.phase === 'bid' || S.phase === 'open' ? `<div class="rec live"><span class="n">${S.no}</span>${recLot(S.lot, stakeOf(S.lot))}<span class="who">Bidding now<small>${S.players.filter((p) => S.sealed[p.id]).length} of ${S.players.length} paddles sealed</small></span></div>` : '';
+  const recs = S.record.slice(0, 12).map((r) => `<div class="rec"><span class="n">${r.no}</span>${recLot(r.lot, r.stake)}
+    <span class="who"><b>${esc(r.who)}</b> ${r.bid}${r.tie ? ' on a tie' : ''}${r.rev ? ` · revealed ${gem(r.rev)}` : ''}<small>${r.others.map((o) => `${esc(o.name)} ${o.bid}`).join(' · ')}</small></span></div>`).join('');
+  return `<div class="mis-wrap"><div class="p-head" style="margin-bottom:10px"><h3>Missions</h3><span>bright gems are yours · ? any colour, all different</span></div><div class="missions">${mis}</div></div>
+    <div class="rec-wrap"><div class="p-head" style="margin-bottom:6px"><h3>Sale record</h3><span>newest first</span></div><div class="record">${live}${recs}</div></div>`;
+}
+const recLot = (lot, stake) => `<span class="pc lot sm ${lot.k === 'loan' ? 'loan' : lot.k === 'inv' ? 'inv' : ''}">${lot.k === 't' ? stake.map((g) => gem(g)).join('') : `<span class="big">${lot.k === 'inv' ? '+' : ''}${lot.n}</span>`}</span>`;
+function actHTML() {
+  const me = S.players[0];
+  const lot = S.lot;
+  if (S.phase === 'bid' && !S.sealed[0]) {
+    const capN = bidCap(me);
+    const what = lot.k === 't' ? stakeOf(lot).map((g) => gem(g)).join(' + ') : lotWord(lot);
+    return `<div class="a-title"><span class="yours">Your bid</span> · lot ${S.no}, ${what}</div>
+      <div class="bidrow"><div class="readout"><button data-act="step" data-v="-1" aria-label="One less">−</button><output class="num" aria-live="polite" aria-label="Your bid">${S.draft}</output><button data-act="step" data-v="1" aria-label="One more">+</button></div>
+      <button class="seal" data-act="seal">Seal bid <kbd>Enter</kbd></button></div>
+      <div class="quick"><button data-act="set" data-v="0">Pass · 0</button><button data-act="step" data-v="5">+5</button><button data-act="set" data-v="${Math.round(capN / 2)}">Half · ${Math.round(capN / 2)}</button><button data-act="set" data-v="${capN}">All in · ${capN}</button></div>
+      <div class="hint">Type a number, ↑ ↓ to adjust. ${lot.k === 'loan' ? `On a loan you may bid up to your coins + ${lot.n}.` : 'Highest bid wins and pays; ties go clockwise after the last winner.'}</div>`;
+  }
+  if (S.phase === 'bid' || S.phase === 'open') {
+    const left = S.players.filter((p) => !S.sealed[p.id]);
+    return `<div class="a-title">Sealed at <b class="num">${S.bids[0]}</b>${left.length ? ` · waiting for ${list(left.map((p) => esc(p.name)))}` : ' · paddles going up'}</div>
+      <div class="waitpads">${S.players.map((p) => paddle(S.sealed[p.id] ? ICON.seal : p.n, `${p.you ? 'you' : ''} ${S.sealed[p.id] ? 'sealed' : 'think'}`, p.name)).join('')}</div>`;
+  }
+  if (S.phase === 'reveal') return `<div class="a-title"><span class="yours">You won for ${S.bids[0]}</span> · reveal a gem from your hand</div><div class="hint" style="font-size:14px;color:var(--ink-2)">It goes on the price board and moves that colour up a step for everyone. The badge on each card shows now → after. Keys 1 to ${me.hand.length}.</div>`;
+  if (S.phase === 'revealing') return `<div class="a-title"><b>${esc(S.players[S.winner].name)}</b> won for ${S.bids[S.winner]} · choosing a gem to reveal</div>`;
+  if (S.phase === 'after') return `<div class="a-title">Next lot coming up</div>`;
+  if (S.phase === 'over') return `<div class="a-title"><b>Sale closed.</b> Every hand is now in the prices.</div><button class="primary" data-act="restart">New sale</button>`;
+  return '';
+}
+function dockHTML() {
+  const me = S.players[0];
+  const pick = S.phase === 'reveal';
+  const fan = me.hand.map((g, i) => {
+    const mid = (me.hand.length - 1) / 2;
+    const st = `style="--i:${i - mid};--a:${Math.abs(i - mid)}"`;
+    if (!pick) return `<div class="pc gc" ${st}>${gem(g)}</div>`;
+    return `<button class="pc gc" ${st} data-act="reveal" data-v="${i}" data-g="${g}" aria-label="Reveal ${g}: ${valueAt(S.values[g])} to ${valueAt(S.values[g] + 1)}">${gem(g)}<kbd>${i + 1}</kbd><span class="fx">${valueAt(S.values[g])}→${valueAt(S.values[g] + 1)}</span></button>`;
+  }).join('');
+  const locked = me.cards.filter((c) => c.k === 'inv').reduce((s, c) => s + c.locked, 0);
+  const mePad = S.phase === 'bid' && S.sealed[0] ? paddle(ICON.seal, 'you sealed', 'Your bid is sealed') : (S.open && S.bids[0] !== undefined && S.phase !== 'bid') ? paddle(S.bids[0], `you open ${S.winner === 0 ? 'top' : ''}`, `You bid ${S.bids[0]}`) : paddle(1, 'you', 'Seat 1, you');
+  return `<div class="d-you">${mePad}<div><div class="o-name">${esc(me.name)}</div><div class="d-coins">${coin}<span class="num">${me.coins}</span></div>${locked ? `<div class="d-sub">+ ${locked} locked in investments</div>` : ''}</div></div>
+    <div class="zone hand"><div class="zl"><span>Your hand · secret</span><span>${me.hand.length} left</span></div><div class="fan ${pick ? 'pick' : ''}">${fan || '<span class="empty">Empty</span>'}</div></div>
+    <div class="zone coll-z"><div class="zl"><span>Your collection</span></div><div class="coll">${collChips(me, false) || '<span class="empty">Win a treasure to start one</span>'}</div></div>
+    <div class="act" aria-live="polite">${actHTML()}</div>`;
+}
+function resultHTML() {
+  const ranked = S.players.map((p) => ({ p, w: worth(p) })).sort((a, b) => b.w.total - a.w.total);
+  return `<div class="result"><div class="result-card"><h3>${ranked[0].p.you ? 'You win' : `${esc(ranked[0].p.name)} wins`}</h3>
+    ${ranked.map(({ p, w }, i) => `<div class="rank ${i ? '' : 'first'}"><span class="num">${i + 1}</span><div><b>${p.you ? 'You' : esc(p.name)}</b><div class="why">coins ${w.coins} · gems ${w.gems}${w.inv ? ` · invest +${w.inv}` : ''}${w.mis ? ` · missions +${w.mis}` : ''}${w.loans ? ` · loans −${w.loans}` : ''}</div></div><span class="tot">${w.total}</span></div>`).join('')}
+    <button class="primary" data-act="restart">New sale</button></div></div>`;
+}
+function tableHTML(root) {
+  const strip = Array.from({ length: S.total }, (_, i) => i < S.won.length ? `<i class="won g-${S.won[i]}"></i>` : (i < S.won.length + (S.lot && S.lot.k === 't' && S.phase === 'bid' ? stakeOf(S.lot).length : 0) ? '<i class="next"></i>' : '<i></i>')).join('');
+  const tab = root.dataset.tab || 'market';
+  const yourTurn = (S.phase === 'bid' && !S.sealed[0]) || S.phase === 'reveal';
+  return `<div class="t-grid">
+    <div class="t-bar"><span class="home" title="Home">${'<svg viewBox="0 0 26 32" aria-hidden="true"><use href="#paddle"/></svg>'}</span>
+      <span class="lotno">Lot ${S.no}<small>of ${S.lots.length}</small></span>
+      <span class="strip" aria-label="${S.won.length} of ${S.total} gems sold">${strip}</span><span class="strip-n">${S.total - S.won.length} gems to sell</span>
+      <span class="ticket">KQTR</span>
+      <span class="tools"><button title="Sale record (H)" aria-label="Sale record">${ICON.history}</button><button title="Rules (?)" aria-label="Rules">${ICON.help}</button><button title="Leave" aria-label="Leave">${ICON.leave}</button></span></div>
+    <section class="t-table" aria-label="Table">
+      <div class="opps">${S.players.filter((p) => !p.you).map(oppHTML).join('')}</div>
+      <div class="stage">${stageHTML()}</div>
+      <div class="crier" aria-live="polite"><span>${S.crier}</span></div>
+      ${S.phase === 'over' ? resultHTML() : ''}
+    </section>
+    <div class="t-tabs" role="tablist">${[['market', 'Prices'], ['missions', 'Missions'], ['record', 'Record']].map(([k, l]) => `<button role="tab" data-act="tab" data-v="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
+    <aside class="market">${marketHTML()}</aside>
+    <aside class="side">${sideHTML()}</aside>
+    <section class="dock ${yourTurn ? 'turn' : ''}" aria-label="Your seat">${dockHTML()}</section>
+  </div>`;
+}
+const roots = [...document.querySelectorAll('.tbl')];
+function render() { for (const r of roots) r.innerHTML = tableHTML(r); }
+
+function act(name, v, el) {
+  if (name === 'restart') { newGame(); return; }
+  if (name === 'tab') { el.closest('.tbl').dataset.tab = v; render(); return; }
+  if (S.phase === 'bid' && !S.sealed[0]) {
+    const capN = bidCap(S.players[0]);
+    if (name === 'step') { S.draft = Math.max(0, Math.min(capN, S.draft + Number(v))); render(); }
+    if (name === 'set') { S.draft = Math.max(0, Math.min(capN, Number(v))); render(); }
+    if (name === 'seal') seal();
+  }
+  if (name === 'reveal' && S.phase === 'reveal') reveal(S.players[0], Number(v), false);
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (b) act(b.dataset.act, b.dataset.v, b);
+});
+document.addEventListener('pointerover', (e) => {
+  if (S.phase !== 'reveal') return;
+  const b = e.target.closest('[data-act=reveal]');
+  const g = b ? b.dataset.g : null;
+  if (g !== S.preview) { S.preview = g; for (const r of roots) { const m = r.querySelector('.market'); if (m) m.innerHTML = marketHTML(); } }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const inView = document.getElementById('t1').getBoundingClientRect();
+  if (inView.bottom < 0 || inView.top > innerHeight) return;
+  if (S.phase === 'bid' && !S.sealed[0]) {
+    const capN = bidCap(S.players[0]);
+    if (/^\d$/.test(e.key)) { const n = Number(`${S.typed ? S.draft : ''}${e.key}`); S.draft = Math.min(capN, n); S.typed = true; render(); e.preventDefault(); }
+    else if (e.key === 'Backspace') { S.draft = Math.floor(S.draft / 10); render(); }
+    else if (e.key === 'ArrowUp') { S.draft = Math.min(capN, S.draft + 1); S.typed = false; render(); e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { S.draft = Math.max(0, S.draft - 1); S.typed = false; render(); e.preventDefault(); }
+    else if (e.key === 'Enter') { S.typed = false; seal(); e.preventDefault(); }
+  } else if (S.phase === 'reveal' && /^[1-5]$/.test(e.key)) {
+    const i = Number(e.key) - 1;
+    if (i < S.players[0].hand.length) reveal(S.players[0], i, false);
+  }
+});
+
+/* ---------- static pieces: home scene, steps, identity ---------- */
+const scene = document.getElementById('scene');
+scene.innerHTML = `<div class="scene-mid">${lotCard({ k: 't', n: 2 }, 1)}<div class="offer"><span class="lbl">1st</span><span class="lbl">2nd</span><div class="pc gc stake">${gem('pink')}</div><div class="pc gc stake">${gem('yellow')}</div><div class="bracket"><span>in this lot</span></div></div></div>
+  <div class="sp" style="left:9%;top:9%">${paddle(ICON.seal, 'sealed')}Ada</div>
+  <div class="sp" style="left:44%;top:5%">${paddle(ICON.seal, 'sealed')}Bix</div>
+  <div class="sp" style="right:9%;top:9%">${paddle(3, 'think')}Cleo</div>
+  <div class="sp" style="left:46%;bottom:5%">${paddle(8, 'you')}You</div>`;
+document.getElementById('steps').innerHTML = [
+  ['A lot comes up', 'A treasure (1 or 2 gems from the offer), a loan, or an investment.', `<div class="pc lot sm">${'<span class="big" style="font-size:22px">' + gem('pink') + gem('yellow') + '</span>'}</div><div class="pc lot sm loan"><span class="big">10</span></div><div class="pc lot sm inv"><span class="big">+5</span></div>`],
+  ['Everyone seals a bid', 'Paddles go up together. Highest wins and pays; only the winner pays.', `${paddle(ICON.seal, 'sealed')}${paddle(ICON.seal, 'sealed')}${paddle(8, 'you')}`],
+  ['The winner reveals', 'A gem from the winner’s secret hand moves its colour up the price board.', `<div class="minirow">${gem('pink')}<span class="cell rev">${gem('pink')}</span><span class="cell now">8</span><span class="cell next">12</span><span class="cell"></span><span class="cell"></span><span class="cell"></span></div>`],
+  ['Richest wins', 'Coins, plus gems at final prices, investments and missions, minus loans.', `<span class="d-coins" style="font-size:44px">${coin}52</span>`],
+].map(([t, p, pic]) => `<div class="step"><div class="pic">${pic}</div><h3>${t}</h3><p>${p}</p></div>`).join('');
+document.getElementById('swatches').innerHTML = [
+  ['var(--you)', 'Vermilion', 'Your move, and only that: bid, reveal, your paddle'],
+  ['radial-gradient(circle at 35% 30%,var(--brass-2),var(--brass) 55%,#a57d2c)', 'Brass', 'Coins only, always as a coin'],
+  ['linear-gradient(170deg,var(--paper),var(--paper-2))', 'Porcelain', 'Card stock: gems, lots, missions'],
+  ['var(--felt-hi)', 'Graphite felt', 'The table and panels'],
+  ['var(--blue)', 'Blue · round', 'Gem'], ['var(--green)', 'Green · square', 'Gem'], ['var(--pink)', 'Pink · heart', 'Gem'], ['var(--purple)', 'Purple · triangle', 'Gem'], ['var(--yellow)', 'Yellow · diamond', 'Gem, no longer the UI colour'],
+].map(([c, n, d]) => `<div class="swatch"><i style="background:${c}"></i><span><b>${n}</b>${d}</span></div>`).join('');
+document.getElementById('pads').innerHTML = [[paddle(3), 'Seat 3'], [paddle(3, 'think'), 'Thinking'], [paddle(ICON.seal, 'sealed'), 'Sealed'], [paddle(12, 'top'), 'Highest bid'], [paddle(1, 'you'), 'You']].map(([h, l]) => `<figure>${h}<figcaption>${l}</figcaption></figure>`).join('');
+document.getElementById('lots').innerHTML = lotCard({ k: 't', n: 2 }, 7) + lotCard({ k: 'loan', n: 20 }, 8) + lotCard({ k: 'inv', n: 10 }, 9);
+
+newGame();
+}
+</script>
+</body>
+</html>
