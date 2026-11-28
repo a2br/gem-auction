@@ -194,10 +194,19 @@ function send(res: http.ServerResponse, status: number, obj: unknown) {
 
 const MIME: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
-function serveStatic(pathname: string, res: http.ServerResponse) {
+function serveStatic(url: URL, res: http.ServerResponse) {
   let p: string;
-  try { p = decodeURIComponent(pathname); } catch { res.writeHead(400); return res.end('Bad request'); }
-  if (p === '/' || !path.extname(p)) p = '/index.html';
+  try { p = decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end('Bad request'); }
+  // Each view of the page has a path of its own (/ABCD, /device, /local: see
+  // src/client/places.ts), all answered with the page. The page links its
+  // files relative to itself, so views are one level deep; a trailing slash
+  // typed by hand goes away.
+  if (!path.extname(p)) {
+    const view = /^\/([\w-]+)\/+$/.exec(p);
+    if (view) { res.writeHead(301, { Location: `/${view[1]}${url.search}` }); return res.end(); }
+    if (!/^\/[^/]*$/.test(p)) { res.writeHead(404); return res.end('Not found'); }
+    p = '/index.html';
+  }
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
@@ -385,7 +394,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(module);
   }
-  if (parts[0] !== 'api') return serveStatic(url.pathname, res);
+  if (parts[0] !== 'api') return serveStatic(url, res);
   try {
     await api(req, res, url, parts.slice(1));
   } catch (e) {
