@@ -1,6 +1,7 @@
 {
-  // Node code: the server, scripts, tests and the game code shared with the
-  // browser. The browser code has its own config (src/client/tsconfig.json).
+  // Node code: the server, the game code shared with the browser, the build
+  // script and the tests. The browser code (src/client/tsconfig.json) and the
+  // bot training (training/tsconfig.json) have configs of their own.
   // Node runs these files as they are, stripping the types, so only
   // erasable syntax is allowed and imports name the .ts file.
   "compilerOptions": {
@@ -16,6 +17,6 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "src/**/*.ts", "scripts/**/*.ts", "selfplay/**/*.ts", "test/**/*.ts"],
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"],
   "exclude": ["src/client"]
 }

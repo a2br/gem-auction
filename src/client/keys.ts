@@ -1,11 +1,11 @@
 // Keyboard shortcuts on the game table.
 //
-// resolve() says what a key press means given what is on screen; app.ts
+// resolve() says what a key press means given what is on screen; keyboard.ts
 // builds that context from the page and carries the command out, mostly by
 // clicking the same buttons a mouse would. No DOM here, so the mapping is
-// tested on its own (test/keys.test.ts). SHEET is the list the "?" key shows.
+// tested on its own (test/client/keys.test.ts). SHEET is the list the "?" key shows.
 
-import type { Rps } from '../types.ts';
+import type { Rps } from '../game/types.ts';
 
 const RPS: Partial<Record<string, Rps>> = { r: 'rock', p: 'paper', s: 'scissors' };
 
