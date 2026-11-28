@@ -44,6 +44,14 @@ export interface KeyContext {
   table: boolean;
   /** What has keyboard focus: the bid box, any other text box or select, anything else, or nothing. */
   focus: 'bid' | 'field' | 'button' | null;
+  /**
+   * The bid box has focus only because the page put it there when your bid
+   * came up, and you have not touched it since. Until you do, it acts as if
+   * nothing had focus: a digit starts a new bid and Enter does not bid yet.
+   * (The box takes focus so digits reach the page at all: keyboard-navigation
+   * extensions such as Vimium take keys pressed outside a text box.)
+   */
+  bidFresh?: boolean;
   /** The pass-the-device screen; ready once it has been up long enough to be seen. */
   curtain: { ready: boolean; peek: boolean } | null;
   /** The topmost dialog. */
@@ -99,6 +107,8 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
     if ((k === 'Enter' || k === ' ') && ctx.curtain.ready) return { cmd: 'curtain-go' };
     return null;
   }
+  // A bid box that took focus by itself counts as nothing focused (bidFresh).
+  const focus = ctx.focus === 'bid' && ctx.bidFresh ? null : ctx.focus;
 
   // Escape closes the topmost thing (also on the home page, for the rules).
   if (k === 'Escape') {
@@ -107,10 +117,10 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
     if (ctx.drawer) return { cmd: 'close', arg: 'drawer' };
     if (ctx.explainer) return { cmd: 'close', arg: 'explainer' };
     if (ctx.catchup) return { cmd: 'close', arg: 'catchup' };
-    if (ctx.focus === 'bid') return { cmd: 'blur' };
+    if (focus === 'bid') return { cmd: 'blur' };
     return null;
   }
-  if (!ctx.table || ctx.focus === 'field') return null;
+  if (!ctx.table || focus === 'field') return null;
 
   // A dialog is open: only its own key, which closes it.
   if (ctx.modal) {
@@ -120,7 +130,7 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
 
   const m = ctx.move;
   const move = m ? m.kind : null;
-  const inBox = ctx.focus === 'bid';
+  const inBox = focus === 'bid';
   if (move === 'bid') {
     // Typing a number starts a new bid; in the box, digits are the box's.
     if (/^[0-9]$/.test(k)) return inBox ? null : { cmd: 'bid-type', arg: k };
@@ -128,11 +138,11 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
     if (k === 'ArrowDown') return { cmd: 'bid-step', arg: ev.shift ? -5 : -1 };
     if (k === '+' || k === '=') return { cmd: 'bid-step', arg: 1 };
     if (k === '-') return { cmd: 'bid-step', arg: -1 };
-    // Enter bids only from the box, so a stray Enter never bids 0;
-    // elsewhere it puts you in the box. On a button, Enter is the button's.
-    if (k === 'Enter') return inBox ? { cmd: 'bid-submit' } : ctx.focus ? null : { cmd: 'bid-focus' };
+    // Enter bids only from a box you have touched, so a stray Enter never
+    // bids 0; elsewhere it puts you in the box. On a button, Enter is the button's.
+    if (k === 'Enter') return inBox ? { cmd: 'bid-submit' } : focus ? null : { cmd: 'bid-focus' };
     // the number box would accept these, but a bid is a whole number
-    if (inBox && /^[e.,]$/.test(k)) return { cmd: 'swallow' };
+    if (ctx.focus === 'bid' && /^[e.,]$/.test(k)) return { cmd: 'swallow' };
   }
   const rps = RPS[k];
   if (move === 'rps' && rps) return { cmd: 'rps', arg: rps };

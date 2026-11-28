@@ -73,6 +73,8 @@ let view: AnyView | null = null;
 let es: EventSource | null = null;
 let bidDraft = '';
 let bidDraftRound = '';
+let bidFocusDue = true; // the bid box has appeared and has not taken focus yet (takeBidFocus)
+let bidFresh = false; // it took focus by itself and has not been touched since
 
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ENTITIES[c]);
@@ -1383,6 +1385,8 @@ function closeGame(linger = 0) {
   lotHelpRound = null;
   leaveArmedUntil = 0;
   bidDraft = '';
+  bidFocusDue = true;
+  bidFresh = false;
   seatDrag = null;
   if (keysOpen) setKeys(false);
 }
@@ -1448,6 +1452,8 @@ function rulesModal() {
   </div></div>`;
 }
 let rulesOpen = false;
+// Closing a dialog gives your bid box the focus it may have waited for.
+function closeRules() { rulesOpen = false; const m = document.getElementById('rulesModal'); if (m) m.remove(); takeBidFocus(); }
 function wireRules() {
   const open = () => {
     rulesOpen = true;
@@ -1456,11 +1462,10 @@ function wireRules() {
     const c = document.getElementById('closeRules');
     if (c) c.focus();
   };
-  const close = () => { rulesOpen = false; const m = document.getElementById('rulesModal'); if (m) m.remove(); };
   ['rulesBtn', 'rulesBtn2', 'rulesBtn3'].forEach((id) => { const b = document.getElementById(id); if (b) b.onclick = open; });
-  ['closeRules', 'closeRules2'].forEach((id) => { const b = document.getElementById(id); if (b) b.onclick = close; });
+  ['closeRules', 'closeRules2'].forEach((id) => { const b = document.getElementById(id); if (b) b.onclick = closeRules; });
   const m = document.getElementById('rulesModal');
-  if (m) m.onclick = (e) => { if (e.target === m) close(); };
+  if (m) m.onclick = (e) => { if (e.target === m) closeRules(); };
 }
 
 // Leaving an online game gives up the seat: mid-game a bot takes it; a
@@ -2881,6 +2886,7 @@ function renderGame(view: AnyView & { game: View }) {
     // setting the value again moves it to the end, so typing carries on there
     if (refocus instanceof HTMLInputElement && refocus.id === 'bid') { const v = refocus.value; refocus.value = ''; refocus.value = v; }
   }
+  takeBidFocus();
 
   // Grey out your controls once you act: the table may still be animating
   // the previous move, so the next view can take a moment. They stay off
@@ -2900,7 +2906,8 @@ function renderGame(view: AnyView & { game: View }) {
       if (Number.isInteger(amount) && amount >= 0 && amount <= cap) pendingMove = { key: moveKey(raw), type: 'bid', value: amount };
       act({ type: 'bid', amount });
     };
-    bid.oninput = () => { bidDraft = bid.value; };
+    bid.oninput = () => { bidDraft = bid.value; touchBid(); };
+    bid.onpointerdown = touchBid;
     $('bidBtn').onclick = submit; // Enter in the box: see the keyboard section
     $$('[data-step]').forEach((b) => (b.onclick = () => stepBid(Number(b.dataset.step))));
   }
@@ -3009,22 +3016,45 @@ function setKeys(open: boolean) {
     const back = keysReturn && document.getElementById(keysReturn);
     if (back) back.focus();
     keysReturn = null;
+    takeBidFocus();
   }
 }
+
+// The bid box takes focus when it appears, so digits reach it even where a
+// browser extension takes keys typed outside a text box (keyboard-navigation
+// ones such as Vimium do). Until you touch it, it acts as if nothing had focus
+// (keys.ts, bidFresh). Not on touch screens, where focus opens the on-screen
+// keyboard, and not away from a dialog, the history or a text box: then it
+// waits for the next redraw or for the dialog to close.
+const KEYBOARD = '(hover: hover) and (pointer: fine)'; // as the key hints (style.css)
+function takeBidFocus() {
+  const box = document.getElementById('bid');
+  if (!(box instanceof HTMLInputElement)) { bidFocusDue = true; bidFresh = false; return; }
+  const a = document.activeElement;
+  // focused without you touching it (a dialog gave focus back to "bid"): fresh too
+  if (a === box) { if (bidFocusDue) { bidFocusDue = false; bidFresh = true; } return; }
+  if (!bidFocusDue || !matchMedia(KEYBOARD).matches || document.querySelector('.modal, .curtain')) return;
+  if (a instanceof HTMLElement && (isField(a) || a.closest('.drawer'))) return;
+  box.focus({ preventScroll: true });
+  bidFocusDue = false;
+  bidFresh = true;
+}
+// You typed in the box, stepped the bid, or clicked into it: Enter bids now.
+function touchBid() { bidFresh = bidFocusDue = false; }
 
 // Bid box: one more / one less (also the − and + buttons), within 0..max.
 function stepBid(delta: number) {
   const bid = document.getElementById('bid');
   if (!(bid instanceof HTMLInputElement)) return;
+  touchBid();
   const v = (parseInt(bid.value || '0', 10) || 0) + delta;
   bid.value = bidDraft = String(Math.max(0, Math.min(Number(bid.max), v)));
 }
 
+const isField = (a: Element) => (a instanceof HTMLElement && a.isContentEditable) || ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName);
 function keyContext(): KeyContext {
   const a = document.activeElement;
-  const tag = a ? a.tagName : '';
-  const focus = !a || a === document.body ? null : a.id === 'bid' ? 'bid'
-    : (a instanceof HTMLElement && a.isContentEditable) || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ? 'field' : 'button';
+  const focus = !a || a === document.body ? null : a.id === 'bid' ? 'bid' : isField(a) ? 'field' : 'button';
   const top = all('.modal', HTMLElement, $app).pop(); // same z-index: the last one is on top
   // your controls are greyed out (and ignored) once a move is sent
   const prompt = $app.querySelector('.dock > [data-k="prompt"]');
@@ -3033,6 +3063,7 @@ function keyContext(): KeyContext {
   return {
     table: !!$app.querySelector('.table'),
     focus,
+    bidFresh,
     curtain: curtain ? { ready: performance.now() - curtainAt >= CURTAIN_GUARD, peek: !!document.getElementById('curtainCancel') } : null,
     modal: top ? MODALS[top.id] || (top.dataset.k === 'results' ? 'results' : 'other') : null,
     replay: !!replay && !!$app.querySelector('.replay'),
@@ -3050,7 +3081,7 @@ function keyContext(): KeyContext {
 const LAYER_BUTTONS: Partial<Record<string, string>> = { results: 'hideResults', drawer: 'closeDrawer', explainer: 'lotExplainClose', catchup: 'skipCatchUp' };
 function closeLayer(what: Extract<Command, { cmd: 'close' }>['arg']) {
   if (what === 'keys') return setKeys(false);
-  if (what === 'rules') { rulesOpen = false; const m = document.getElementById('rulesModal'); if (m) m.remove(); return; }
+  if (what === 'rules') return closeRules();
   if (what === 'replay') return closeReplay();
   const btn = document.getElementById(String(LAYER_BUTTONS[what]));
   if (btn) btn.click();
@@ -3067,9 +3098,9 @@ function runKey(c: Command) {
     case 'reveal': return click($app.querySelectorAll('.fan.pick [data-reveal]')[c.arg]);
     case 'bid-submit': return click(document.getElementById('bidBtn'));
     // focus first: setting the value afterwards leaves the caret at its end
-    case 'bid-type': if (bid) { bid.focus(); bid.value = bidDraft = c.arg; } return;
+    case 'bid-type': if (bid) { bid.focus(); bid.value = bidDraft = c.arg; touchBid(); } return;
     case 'bid-step': if (bid) { bid.focus(); stepBid(c.arg); } return;
-    case 'bid-focus': if (bid) { bid.focus(); bid.select(); } return;
+    case 'bid-focus': if (bid) { bid.focus(); bid.select(); touchBid(); } return;
     case 'blur': { const a = document.activeElement; if (a instanceof HTMLElement || a instanceof SVGElement) a.blur(); return; }
     case 'close': return closeLayer(c.arg);
     case 'watch-pause': return click(document.getElementById('watchPause'));
