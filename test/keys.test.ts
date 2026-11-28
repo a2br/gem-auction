@@ -9,6 +9,9 @@ const press = (key: string | undefined, ctx: Partial<KeyContext> = {}, mods: Par
   { table: true, focus: null, curtain: null, modal: null, drawer: false, explainer: false, move: null, ...ctx });
 const BID: Partial<KeyContext> = { move: { kind: 'bid' } };
 const IN_BOX: Partial<KeyContext> = { move: { kind: 'bid' }, focus: 'bid' };
+// The bid box takes focus when your bid comes up (so digits reach the page even
+// where an extension such as Vimium takes keys typed outside a text box).
+const FRESH: Partial<KeyContext> = { ...IN_BOX, bidFresh: true };
 const RPS: Partial<KeyContext> = { move: { kind: 'rps' } };
 const reveal = (cards: number): Partial<KeyContext> => ({ move: { kind: 'reveal', cards } });
 
@@ -44,6 +47,20 @@ test('bidding: Enter bids only from the box, so a stray Enter never bids 0', () 
 
 test('bidding: the box refuses characters a whole-number bid never has', () => {
   for (const k of ['e', 'E', '.', ',']) assert.deepStrictEqual(press(k, IN_BOX), { cmd: 'swallow' }, k);
+  for (const k of ['e', '.']) assert.deepStrictEqual(press(k, FRESH), { cmd: 'swallow' }, `${k}, in a box that took focus by itself`);
+});
+
+test('bidding: a box that took focus by itself acts as if nothing had focus, until touched', () => {
+  assert.deepStrictEqual(press('7', FRESH), { cmd: 'bid-type', arg: '7' }, 'a digit starts a new bid, not 07');
+  assert.deepStrictEqual(press('Enter', FRESH), { cmd: 'bid-focus' }, 'Enter does not bid 0 yet');
+  assert.deepStrictEqual(press('ArrowUp', FRESH), { cmd: 'bid-step', arg: 1 });
+  assert.strictEqual(press('Escape', FRESH), null, 'nothing to leave');
+  assert.deepStrictEqual(press('h', FRESH), { cmd: 'toggle', arg: 'drawer' });
+  // once touched (the commands above clear bidFresh in app.ts), it is the box again
+  assert.deepStrictEqual(press('Enter', IN_BOX), { cmd: 'bid-submit' });
+  assert.strictEqual(press('7', IN_BOX), null);
+  // only the bid box can be fresh
+  assert.strictEqual(press('Enter', { ...BID, focus: 'button', bidFresh: true }), null);
 });
 
 test('a move already sent (or no move) leaves the keys alone', () => {
