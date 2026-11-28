@@ -29,6 +29,7 @@ for (const k of [1, 2, 3, 4, 5, 6, 8, 10]) X[`fixed ${k}`] = fixedBid(() => k);
 X['treasure 6'] = fixedBid((v) => (v.lot?.kind === 'treasure' ? 6 * v.lot.effectiveGems : 0));
 for (const kind of ['passive', 'random', 'greedy', 'classic']) X[kind] = makeAgent({ kind });
 for (const k of names) if (k !== level) X[bots[k].label.toLowerCase()] = asAgent(k);
+X['v1 expert'] = makeAgent({ kind: 'v1', level: 'expert' });
 
 console.log(`one exploiter vs ${bots[level].label} bots; wins / fair share (<1: the bots beat it)`);
 console.log('exploiter      3p    4p    5p');

@@ -1,0 +1,744 @@
+{
+ "games": 200000,
+ "levels": {
+  "easy": {
+   "label": "seed2 gen 0",
+   "rating": 1360.4
+  },
+  "medium": {
+   "label": "seed2 gen 13",
+   "rating": 1468.3
+  },
+  "hard": {
+   "label": "seed2 gen 40",
+   "rating": 1555.2
+  },
+  "expert": {
+   "label": "seed2 gen 900",
+   "rating": 1656.8
+  }
+ },
+ "checks": {
+  "medium vs easy": {
+   "3": 2.622,
+   "4": 2.745,
+   "5": 2.763
+  },
+  "hard vs medium": {
+   "3": 1.773,
+   "4": 1.877,
+   "5": 2.139
+  },
+  "expert vs hard": {
+   "3": 1.735,
+   "4": 1.914,
+   "5": 2.363
+  },
+  "easy vs v1 expert": {
+   "3": 0.065,
+   "4": 0.112,
+   "5": 0.181
+  },
+  "medium vs v1 expert": {
+   "3": 0.203,
+   "4": 0.297,
+   "5": 0.34
+  },
+  "hard vs v1 expert": {
+   "3": 0.603,
+   "4": 0.662,
+   "5": 0.638
+  },
+  "expert vs v1 expert": {
+   "3": 1.255,
+   "4": 1.302,
+   "5": 1.376
+  },
+  "v1 expert vs expert": {
+   "3": 0.988,
+   "4": 1.039,
+   "5": 1.036
+  },
+  "expert and v1 expert, two each": {
+   "4": 1.106
+  }
+ },
+ "ratings": [
+  {
+   "label": "v1 Expert",
+   "group": "benchmark",
+   "rating": 1664.7
+  },
+  {
+   "label": "seed2 gen 900",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 900,
+   "rating": 1656.8
+  },
+  {
+   "label": "seed3 gen 700",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 700,
+   "rating": 1650.8
+  },
+  {
+   "label": "seed1 gen 800",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 800,
+   "rating": 1648.7
+  },
+  {
+   "label": "seed3 gen 160",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 160,
+   "rating": 1646.4
+  },
+  {
+   "label": "seed3 gen 600",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 600,
+   "rating": 1643.1
+  },
+  {
+   "label": "seed1 gen 999",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 999,
+   "rating": 1639.9
+  },
+  {
+   "label": "seed2 gen 600",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 600,
+   "rating": 1636
+  },
+  {
+   "label": "seed3 gen 200",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 200,
+   "rating": 1634.1
+  },
+  {
+   "label": "seed1 gen 900",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 900,
+   "rating": 1632.7
+  },
+  {
+   "label": "seed3 gen 500",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 500,
+   "rating": 1632.3
+  },
+  {
+   "label": "seed1 gen 600",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 600,
+   "rating": 1628.1
+  },
+  {
+   "label": "seed1 gen 400",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 400,
+   "rating": 1627.4
+  },
+  {
+   "label": "seed3 gen 900",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 900,
+   "rating": 1623.3
+  },
+  {
+   "label": "seed3 gen 100",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 100,
+   "rating": 1621.8
+  },
+  {
+   "label": "seed3 gen 400",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 400,
+   "rating": 1618.3
+  },
+  {
+   "label": "seed2 gen 800",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 800,
+   "rating": 1618.2
+  },
+  {
+   "label": "seed2 gen 400",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 400,
+   "rating": 1616.4
+  },
+  {
+   "label": "seed1 gen 700",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 700,
+   "rating": 1614
+  },
+  {
+   "label": "seed1 gen 500",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 500,
+   "rating": 1609.9
+  },
+  {
+   "label": "seed3 gen 250",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 250,
+   "rating": 1608.4
+  },
+  {
+   "label": "seed2 gen 500",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 500,
+   "rating": 1606.6
+  },
+  {
+   "label": "seed3 gen 130",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 130,
+   "rating": 1606.4
+  },
+  {
+   "label": "seed1 gen 200",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 200,
+   "rating": 1604.3
+  },
+  {
+   "label": "seed3 gen 80",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 80,
+   "rating": 1603.7
+  },
+  {
+   "label": "seed2 gen 700",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 700,
+   "rating": 1601.5
+  },
+  {
+   "label": "v1 Hard",
+   "group": "benchmark",
+   "rating": 1598.1
+  },
+  {
+   "label": "seed3 gen 40",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 40,
+   "rating": 1596.1
+  },
+  {
+   "label": "seed1 gen 130",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 130,
+   "rating": 1592.2
+  },
+  {
+   "label": "seed2 gen 250",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 250,
+   "rating": 1591.9
+  },
+  {
+   "label": "seed2 gen 999",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 999,
+   "rating": 1591.3
+  },
+  {
+   "label": "seed2 gen 65",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 65,
+   "rating": 1590.2
+  },
+  {
+   "label": "seed2 gen 130",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 130,
+   "rating": 1586.2
+  },
+  {
+   "label": "seed2 gen 100",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 100,
+   "rating": 1585.7
+  },
+  {
+   "label": "seed2 gen 200",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 200,
+   "rating": 1583.7
+  },
+  {
+   "label": "seed3 gen 50",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 50,
+   "rating": 1583.5
+  },
+  {
+   "label": "seed3 gen 800",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 800,
+   "rating": 1578.2
+  },
+  {
+   "label": "seed2 gen 160",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 160,
+   "rating": 1577.3
+  },
+  {
+   "label": "seed3 gen 30",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 30,
+   "rating": 1576.8
+  },
+  {
+   "label": "seed1 gen 300",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 300,
+   "rating": 1572.5
+  },
+  {
+   "label": "seed1 gen 250",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 250,
+   "rating": 1571.4
+  },
+  {
+   "label": "seed3 gen 65",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 65,
+   "rating": 1566.6
+  },
+  {
+   "label": "seed2 gen 300",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 300,
+   "rating": 1563.1
+  },
+  {
+   "label": "seed3 gen 999",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 999,
+   "rating": 1557.8
+  },
+  {
+   "label": "seed1 gen 160",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 160,
+   "rating": 1557.4
+  },
+  {
+   "label": "seed2 gen 40",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 40,
+   "rating": 1555.2
+  },
+  {
+   "label": "seed2 gen 30",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 30,
+   "rating": 1547.7
+  },
+  {
+   "label": "seed1 gen 65",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 65,
+   "rating": 1546.1
+  },
+  {
+   "label": "seed1 gen 100",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 100,
+   "rating": 1544.7
+  },
+  {
+   "label": "seed1 gen 80",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 80,
+   "rating": 1542.3
+  },
+  {
+   "label": "seed2 gen 80",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 80,
+   "rating": 1542.1
+  },
+  {
+   "label": "seed2 gen 50",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 50,
+   "rating": 1538.3
+  },
+  {
+   "label": "seed1 gen 40",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 40,
+   "rating": 1536.9
+  },
+  {
+   "label": "seed3 gen 25",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 25,
+   "rating": 1528.2
+  },
+  {
+   "label": "seed3 gen 300",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 300,
+   "rating": 1522.5
+  },
+  {
+   "label": "seed1 gen 50",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 50,
+   "rating": 1521
+  },
+  {
+   "label": "seed1 gen 30",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 30,
+   "rating": 1510.8
+  },
+  {
+   "label": "seed2 gen 25",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 25,
+   "rating": 1504.7
+  },
+  {
+   "label": "seed1 gen 25",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 25,
+   "rating": 1501.6
+  },
+  {
+   "label": "seed2 gen 16",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 16,
+   "rating": 1500.6
+  },
+  {
+   "label": "Old hand-tuned bot",
+   "group": "benchmark",
+   "rating": 1500
+  },
+  {
+   "label": "seed2 gen 20",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 20,
+   "rating": 1498.5
+  },
+  {
+   "label": "v1 Medium",
+   "group": "benchmark",
+   "rating": 1493.8
+  },
+  {
+   "label": "seed3 gen 20",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 20,
+   "rating": 1481.5
+  },
+  {
+   "label": "seed1 gen 20",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 20,
+   "rating": 1470
+  },
+  {
+   "label": "seed2 gen 13",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 13,
+   "rating": 1468.3
+  },
+  {
+   "label": "seed1 gen 13",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 13,
+   "rating": 1467.1
+  },
+  {
+   "label": "seed3 gen 13",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 13,
+   "rating": 1463.2
+  },
+  {
+   "label": "seed1 gen 10",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 10,
+   "rating": 1448.7
+  },
+  {
+   "label": "seed3 gen 16",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 16,
+   "rating": 1436.9
+  },
+  {
+   "label": "seed1 gen 8",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 8,
+   "rating": 1432.4
+  },
+  {
+   "label": "seed1 gen 16",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 16,
+   "rating": 1431.2
+  },
+  {
+   "label": "seed1 gen 5",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 5,
+   "rating": 1424.6
+  },
+  {
+   "label": "seed1 gen 4",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 4,
+   "rating": 1421.6
+  },
+  {
+   "label": "seed1 gen 6",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 6,
+   "rating": 1419
+  },
+  {
+   "label": "seed2 gen 10",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 10,
+   "rating": 1418.9
+  },
+  {
+   "label": "seed3 gen 10",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 10,
+   "rating": 1412.8
+  },
+  {
+   "label": "seed3 gen 8",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 8,
+   "rating": 1411.3
+  },
+  {
+   "label": "seed3 gen 4",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 4,
+   "rating": 1393.7
+  },
+  {
+   "label": "seed2 gen 8",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 8,
+   "rating": 1390.8
+  },
+  {
+   "label": "seed3 gen 3",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 3,
+   "rating": 1380
+  },
+  {
+   "label": "v1 Easy",
+   "group": "benchmark",
+   "rating": 1378.8
+  },
+  {
+   "label": "seed2 gen 0",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 0,
+   "rating": 1360.4
+  },
+  {
+   "label": "seed2 gen 3",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 3,
+   "rating": 1356.5
+  },
+  {
+   "label": "seed2 gen 2",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 2,
+   "rating": 1355.2
+  },
+  {
+   "label": "seed2 gen 4",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 4,
+   "rating": 1354.4
+  },
+  {
+   "label": "seed3 gen 6",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 6,
+   "rating": 1349.2
+  },
+  {
+   "label": "seed2 gen 5",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 5,
+   "rating": 1345
+  },
+  {
+   "label": "seed1 gen 2",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 2,
+   "rating": 1337.5
+  },
+  {
+   "label": "seed2 gen 6",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 6,
+   "rating": 1335.1
+  },
+  {
+   "label": "seed3 gen 5",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 5,
+   "rating": 1326.6
+  },
+  {
+   "label": "seed3 gen 2",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 2,
+   "rating": 1321.5
+  },
+  {
+   "label": "seed2 gen 1",
+   "group": "checkpoint",
+   "run": "seed2",
+   "gen": 1,
+   "rating": 1317.4
+  },
+  {
+   "label": "seed1 gen 1",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 1,
+   "rating": 1273.9
+  },
+  {
+   "label": "seed1 gen 3",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 3,
+   "rating": 1270.3
+  },
+  {
+   "label": "seed3 gen 0",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 0,
+   "rating": 1230
+  },
+  {
+   "label": "seed3 gen 1",
+   "group": "checkpoint",
+   "run": "seed3",
+   "gen": 1,
+   "rating": 1127.9
+  },
+  {
+   "label": "seed1 gen 0",
+   "group": "checkpoint",
+   "run": "seed1",
+   "gen": 0,
+   "rating": 1105.6
+  }
+ ]
+}

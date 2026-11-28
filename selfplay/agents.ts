@@ -1,16 +1,18 @@
 // Players for simulated games, and a function that plays one game.
-// An agent spec is { kind: 'genes', genes } (a self-play genome), { kind: 'classic' }
-// (the old hand-tuned bot) or one of the simple baselines below.
+// An agent spec is { kind: 'weights', weights } (the current bot with one set of
+// weights), { kind: 'v1', level } (a previous self-play bot, frozen in v1.ts),
+// { kind: 'classic' } (the old hand-tuned bot) or one of the simple baselines below.
 
 import * as E from '../src/engine.ts';
 import * as policy from '../src/bots/policy.ts';
 import * as classic from './classic.ts';
+import * as v1 from './v1.ts';
 import type { Action, GameState, OwnPlayerView, Rng, View } from '../src/types.ts';
 
 /** Plays a seat: the move for player `id`, or null. */
 export type Agent = (s: GameState, id: string, rng: Rng) => Action | null;
 /** An agent as data (it crosses to worker threads). */
-export interface AgentSpec { kind: string; genes?: Record<string, number> }
+export interface AgentSpec { kind: string; weights?: policy.Weights; level?: string }
 type BidFn = (v: View, me: OwnPlayerView, rng: Rng) => number;
 
 const CLASSIC = { ...classic.DEFAULTS, samples: 100 };
@@ -39,9 +41,15 @@ export const BASELINES = {
 const isBaseline = (kind: string): kind is keyof typeof BASELINES => Object.hasOwn(BASELINES, kind);
 
 export function makeAgent(spec: AgentSpec): Agent {
-  if (spec.kind === 'genes') {
-    const P = policy.normalize(spec.genes);
-    return (s, id, rng) => policy.decide(E.viewFor(s, id), rng, P);
+  if (spec.kind === 'weights') {
+    const W = policy.normalize(spec.weights);
+    return (s, id, rng) => policy.decide(E.viewFor(s, id), rng, W);
+  }
+  if (spec.kind === 'v1') {
+    const level = spec.level && Object.hasOwn(v1.LEVELS, spec.level) ? v1.LEVELS[spec.level] : null;
+    if (!level) throw new Error('unknown v1 level ' + spec.level);
+    const P = v1.normalize(level.genes);
+    return (s, id, rng) => v1.decide(E.viewFor(s, id), rng, P);
   }
   if (spec.kind === 'classic') return (s, id, rng) => classic.decide(s, id, rng, CLASSIC);
   if (!isBaseline(spec.kind)) throw new Error('unknown agent ' + spec.kind);

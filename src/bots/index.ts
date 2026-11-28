@@ -4,8 +4,9 @@
 // seats saved without a known name (including the 'default' and 'easy' bots
 // of earlier versions) play as the default one.
 //
-// The bots are the difficulty levels in levels.ts, easiest first: genomes for
-// the decision formula in policy.ts, evolved by self-play (selfplay/README.md).
+// The bots are the difficulty levels in levels.ts, easiest first: weights for
+// the weighted-sum formula in policy.ts, checkpoints of one self-play run
+// (selfplay/README.md).
 
 import { viewFor } from '../engine.ts';
 import * as policy from './policy.ts';
@@ -14,8 +15,8 @@ import type { Bot, GameState, Rng } from '../types.ts';
 
 export const bots: Record<string, Bot & { rating: number }> = {};
 for (const [name, level] of Object.entries(LEVELS)) {
-  const genes = policy.normalize(level.genes);
-  bots[name] = { name, label: level.name, rating: level.rating, decide: (view, rng = Math.random) => policy.decide(view, rng, genes) };
+  const weights = policy.normalize(level.weights);
+  bots[name] = { name, label: level.name, rating: level.rating, decide: (view, rng = Math.random) => policy.decide(view, rng, weights) };
 }
 export const names = Object.keys(bots);
 export const DEFAULT = 'medium';

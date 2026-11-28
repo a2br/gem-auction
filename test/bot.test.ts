@@ -1,5 +1,5 @@
-// The self-play bots: the evolved levels, the decision formula they share,
-// and how the registry plays them.
+// The self-play bots: the levels, the weighted-sum formula they share, and
+// how the registry plays them.
 import test from 'node:test';
 import assert from 'node:assert';
 import * as E from '../src/engine.ts';
@@ -13,27 +13,58 @@ const players = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}
 
 const isOwn = (p: PlayerView): p is OwnPlayerView => p.hand !== null;
 
-test('the registry holds the four evolved levels, easiest first, each a complete genome', () => {
+test('the registry holds the four levels, easiest first, each a complete set of weights', () => {
   assert.deepStrictEqual(bots.names, ['easy', 'medium', 'hard', 'expert']);
   assert.ok(bots.names.includes(bots.DEFAULT));
   for (const k of bots.names) {
     assert.strictEqual(bots.bots[k].label, LEVELS[k].name);
-    for (const [g, lo, hi] of policy.GENES) {
-      const x = LEVELS[k].genes[g];
-      assert.ok(Number.isFinite(x), `${k}.${g} missing`);
-      assert.ok(x >= lo && x <= hi, `${k}.${g} out of range`);
+    for (const kind of policy.KINDS) {
+      const w = LEVELS[k].weights[kind];
+      assert.strictEqual(w.length, policy.FEATURES[kind].length, `${k}.${kind} length`);
+      for (const x of w) assert.ok(Number.isFinite(x) && Math.abs(x) <= policy.RANGE, `${k}.${kind} out of range`);
     }
   }
   const ratings = bots.names.map((k) => bots.bots[k].rating);
   assert.deepStrictEqual(ratings, [...ratings].sort((a, b) => a - b));
 });
 
-test('each bot plays its own genome; unknown names play the default level', () => {
+test('each bot plays its own weights; unknown names play the default level', () => {
   const s = E.createGame(players(4), { seed: 5 });
   for (const name of [...bots.names, 'default', undefined]) {
-    const genes = policy.normalize(LEVELS[bots.known(name)].genes);
-    assert.deepStrictEqual(bots.decideFor(s, 'p2', name, E.makeRng(3)), policy.decide(E.viewFor(s, 'p2'), E.makeRng(3), genes));
+    const weights = policy.normalize(LEVELS[bots.known(name)].weights);
+    assert.deepStrictEqual(bots.decideFor(s, 'p2', name, E.makeRng(3)), policy.decide(E.viewFor(s, 'p2'), E.makeRng(3), weights));
   }
+});
+
+test('a bid is the weighted sum of the features, rounded and kept within the bid cap', () => {
+  const W = policy.normalize(LEVELS.expert.weights);
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = E.createGame(players(3 + (seed % 3)), { seed, chart: 'ABCDE'[seed % 5] });
+    const v = E.viewFor(s, 'p1');
+    const me = v.players[1];
+    assert.ok(isOwn(me) && v.lot && me.bidCap !== null);
+    const f = policy.features(v, v.lot, me);
+    assert.strictEqual(f.length, policy.FEATURES[v.lot.kind].length);
+    const sum = W[v.lot.kind].reduce((a, w, i) => a + w * f[i], 0);
+    const expected = Math.max(0, Math.min(me.bidCap, Math.round(sum)));
+    assert.deepStrictEqual(policy.decide(v, E.makeRng(1), W), { type: 'bid', amount: expected });
+  }
+});
+
+test('mission features: rewards completed, and partial progress by share of gems added', () => {
+  const missions = [
+    { required: { blue: 1, green: 1 }, reward: 5 },
+    { required: { pink: 1, purple: 1, yellow: 1 }, reward: 10 },
+    { required: { yellow: 3 }, reward: 10 },
+  ];
+  const gems = { blue: 1, green: 0, pink: 1, purple: 0, yellow: 0 };
+  // green completes blue+green (5); yellow adds 1 of 3 to pink+purple+yellow and 1 of 3 to yellow x3.
+  assert.deepStrictEqual(policy.missionGain(missions, gems, ['green']), [5, 0]);
+  const [done, half] = policy.missionGain(missions, gems, ['yellow']);
+  assert.strictEqual(done, 0);
+  assert.ok(Math.abs(half - (10 / 3 + 10 / 3)) < 1e-9);
+  // An empty lot changes nothing.
+  assert.deepStrictEqual(policy.missionGain(missions, gems, []), [0, 0]);
 });
 
 test('expected values are exact: on the linear chart they follow the expected count', () => {
