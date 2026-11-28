@@ -4,18 +4,42 @@
 // they now are, coins are counted, and a short caption says what is going on.
 //
 // Elements are found by their data-k keys (see app.ts). Before a redraw the
-// caller captures where every key was; a card that moves is drawn by a
-// temporary clone flying from its old place, while the real card in the new
-// table stays hidden until the clone lands.
+// caller captures where every key was (and how each card looked); a card that
+// moves is drawn by temporary copies flying from its old place, while the real
+// card in the new table stays hidden until they land. Every effect ends on
+// exactly what the table shows, so nothing snaps when it finishes.
 
 import type { Gem, LastAuction, Lot, PlayerView, Rps, RpsThrow, View } from '../types.ts';
 
 const EMOJI: Record<Rps, string> = { rock: '✊', paper: '✋', scissors: '✌️' };
 
+/** A rectangle in window coordinates. */
+interface Box { left: number; top: number; width: number; height: number }
+
+/** How a card looks where it is: enough to draw it again on the effects layer. */
+interface Shot {
+  node: HTMLElement;
+  /** Its untransformed box. */
+  box: Box;
+  transform: string;
+  origin: string;
+  radius: string;
+  /** Its ancestors, outermost first, as stand-ins (see faceOf). */
+  chain: { tag: string; cls: string; style: string }[];
+  /** What its ancestors do to it that the stand-ins cannot. */
+  opacity: number;
+  filter: string;
+  /** Custom properties to set on the copy. */
+  vars?: Record<string, string>;
+}
+
+/** Where a keyed element was and, for a card or a deck (its top card), how it looked. */
+interface Entry extends Box { face?: Shot | null }
+
 /** Where every data-k element was on the table, by key. */
-export type Rects = Map<string, DOMRect>;
-/** A place on the table: a rect captured before the redraw, or an element of the new table. */
-type Place = DOMRect | HTMLElement | null;
+export type Rects = Map<string, Entry>;
+/** A place on the table: an entry captured before the redraw, or an element of the new table. */
+type Place = Box | Entry | HTMLElement | null;
 
 interface FlyOptions {
   /** Called when the card lands. */
@@ -25,14 +49,12 @@ interface FlyOptions {
   dur?: number;
   /** The card already sits at its starting place until it leaves. */
   hold?: boolean;
-  /** Draw this instead of a copy of the target. */
+  /** The card's face when there is no old one to copy. */
   html?: string;
-  /** Turn the card over on the way; the class of its back. */
+  /** Turn the card over on the way; the class of its back if there is no old face. */
   back?: string | null;
   /** Shrink and fade out on arrival. */
   vanish?: boolean;
-  /** Land here instead of on the target's rect. */
-  toRect?: DOMRect;
 }
 
 /** A stack receiving cards one by one. */
@@ -41,8 +63,9 @@ interface Stack { next: () => HTMLElement | null; land: () => void }
 interface Ctx {
   P: View | null;
   N: View;
-  old: (k: string) => DOMRect | null;
+  old: (k: string) => Entry | null;
   cur: (k: string) => DOMRect | null;
+  live: (k: string) => Entry | null;
   name: (id: string) => string;
 }
 /** Between two views of the same game. */
@@ -66,7 +89,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
   const fromHtml = (h: string) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return element(d.firstElementChild); };
   const track = (a: Animation) => { anims.push(a); return a; };
   const at = (t: number, fn: () => void) => { const g = gen; timers.push(setTimeout(() => g === gen && fn(), ms(t))); };
-  const rectOf = (x: Place) => (!x ? null : x instanceof Element ? x.getBoundingClientRect() : x);
+  const rectOf = (x: Place): Box | null => (!x ? null : x instanceof Element ? x.getBoundingClientRect() : x);
 
   function hide(el: HTMLElement | null | undefined) {
     if (!el) return;
@@ -75,24 +98,36 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
   }
   const show = (el: HTMLElement | null | undefined) => { if (el) el.style.visibility = ''; };
 
+  // Transforms here are added onto the element's own (composite: 'add'), so
+  // a turned or shifted element ends where its stylesheet puts it, and two
+  // pulses in a row never leave it scaled.
   function pulse(el: Element | null, k = 1.3) {
     if (!el || !speed) return;
-    track(el.animate([{ transform: 'scale(1)' }, { transform: `scale(${k})` }, { transform: 'scale(1)' }], { duration: ms(0.32) }));
+    track(el.animate([{ transform: 'none' }, { transform: `scale(${k})` }, { transform: 'none' }], { duration: ms(0.32), composite: 'add' }));
   }
 
-  // Fades/scales an element in at time t (invisible until then).
+  // Fades/scales an element in at time t (invisible until then), ending on
+  // its own opacity.
   function enter(t: number, el: Element | null, dur = 0.35, from = 'scale(.6)') {
     if (!el) return;
-    track(el.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }],
-      { duration: ms(dur), delay: ms(t), fill: 'backwards', easing: 'cubic-bezier(.3,1.3,.5,1)' }));
+    const timing: KeyframeAnimationOptions = { duration: ms(dur), delay: ms(t), fill: 'backwards' };
+    track(el.animate([{ transform: from }, { transform: 'none' }], { ...timing, easing: 'cubic-bezier(.3,1.3,.5,1)', composite: 'add' }));
+    track(el.animate([{ opacity: 0 }, { opacity: getComputedStyle(el).opacity }], { ...timing, easing: 'ease-out' }));
   }
 
-  // Number in `el` counts from `from` to `to` starting at time t.
-  function count(t: number, el: Element | null, from: number, to: number, dur = 0.6) {
+  // Number in `el` counts from `from` to `to` starting at time t. It keeps
+  // the width of its final text meanwhile: "0" growing into "20" would
+  // otherwise widen its column and shift cards that are flying to their
+  // place beside it.
+  function count(t: number, el: HTMLElement | null, from: number, to: number, dur = 0.6) {
     if (!el || from === to) return;
     const final = el.textContent;
+    const { width, whiteSpace } = el.style;
+    el.style.width = `${el.getBoundingClientRect().width}px`;
+    el.style.whiteSpace = 'nowrap';
+    const done = () => { el.textContent = final; el.style.width = width; el.style.whiteSpace = whiteSpace; };
     el.textContent = String(from);
-    cleanups.push(() => { el.textContent = final; });
+    cleanups.push(done);
     at(t, () => {
       const g = gen;
       const t0 = performance.now();
@@ -101,30 +136,166 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
         if (g !== gen) return;
         const k = Math.min(1, (now - t0) / D);
         el.textContent = String(Math.round(from + (to - from) * k));
-        if (k < 1) requestAnimationFrame(step); else el.textContent = final;
+        if (k < 1) requestAnimationFrame(step); else done();
       };
       requestAnimationFrame(step);
       pulse(el.parentElement, 1.15);
     });
   }
 
-  function cardFace(el: HTMLElement, w: number) {
-    el.removeAttribute('id');
-    el.removeAttribute('data-k');
-    el.querySelectorAll('[id],[data-k]').forEach((x) => { x.removeAttribute('id'); x.removeAttribute('data-k'); });
-    Object.assign(el.style, { visibility: '', margin: '0', width: '100%', height: '100%', transform: 'none', position: 'relative' });
-    el.style.setProperty('--w', `${w}px`);
-    return el;
+  // ---------- copies of cards ----------
+  // A copy on the effects layer must look exactly like the card, or it snaps
+  // when it lands and the real card shows up. Many of a card's styles come
+  // from where it sits (`.fan .pcard` is turned, `.stage .pcard.lg` is larger,
+  // chips in `.seat-coll` are smaller on phones, the offer fades when idle),
+  // so the copy is wrapped in stand-ins for its ancestors: same tags and
+  // classes but `display: contents`, so their rules and inherited values still
+  // reach it while they draw nothing. What the stand-ins cannot carry is
+  // measured on the card where it is: its untransformed box, its transform,
+  // and the opacity and filters of its ancestors.
+
+  // What `el` passes on to its children: itself and its ancestors as
+  // stand-ins, and their combined opacity and filters.
+  function context(el: Element | null) {
+    const chain: Shot['chain'] = [];
+    let opacity = 1;
+    const filters: string[] = [];
+    for (let a = el; a && a.id !== 'app' && a !== document.body; a = a.parentElement) {
+      chain.unshift({ tag: a.tagName, cls: a.getAttribute('class') || '', style: a.getAttribute('style') || '' });
+      const cs = getComputedStyle(a);
+      opacity *= Number(cs.opacity);
+      if (cs.filter !== 'none') filters.push(cs.filter); // the inner one applies first
+    }
+    return { chain, opacity, filter: filters.join(' ') };
   }
 
-  // A card travels from `from` (a rect captured on the old table, or an
-  // element) to the element `to`, along a small arc, optionally turning over
-  // (o.back = the back's class). With o.hold the card already sits at its
-  // starting place until it leaves, so things still look where they were.
-  function fly(t: number, fromPlace: Place, to: HTMLElement | null, o: FlyOptions = {}) {
-    const from = rectOf(fromPlace);
-    if (!from || !from.width || !to || !layer) { if (o.land) at(t, o.land); return; }
-    const fx = layer;
+  // How a card looks where it is now: enough to draw it again on the layer.
+  function shot(el: HTMLElement | null): Shot | null {
+    if (!el || !el.isConnected) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const cs = getComputedStyle(el);
+    const tf = cs.transform;
+    const turned = !!tf && tf !== 'none';
+    // sizes are laid out in 1/64 px; the computed style rounds them, so a
+    // turned card's (which the rect cannot give) is put back on that grid
+    const lu = (v: number, exact: number) => (Number.isFinite(v) ? Math.round(v * 64) / 64 : exact);
+    const w = turned ? lu(parseFloat(cs.width), r.width) : r.width;
+    const h = turned ? lu(parseFloat(cs.height), r.height) : r.height;
+    let { left, top } = r;
+    if (turned) {
+      // the rect is the turned card's outline: find the box it was turned from
+      const m = new DOMMatrix(tf);
+      const [ox, oy] = cs.transformOrigin.split(' ').map(parseFloat);
+      let x0 = Infinity, y0 = Infinity;
+      for (const [x, y] of [[0, 0], [w, 0], [0, h], [w, h]]) {
+        const p = m.transformPoint(new DOMPoint(x - ox, y - oy));
+        x0 = Math.min(x0, p.x + ox);
+        y0 = Math.min(y0, p.y + oy);
+      }
+      left -= x0;
+      top -= y0;
+    }
+    return { node: el, box: { left, top, width: w, height: h }, transform: tf, origin: cs.transformOrigin, radius: cs.borderRadius, ...context(el.parentElement) };
+  }
+
+  // A card that is not on the table (no shot to copy), drawn at `box`.
+  const loose = (html: string, box: Box): Shot => ({
+    node: fromHtml(html), box, transform: 'none', origin: '50% 50%', radius: '', chain: [], opacity: 1, filter: '', vars: { '--w': `${box.width}px` },
+  });
+
+  // The copy itself: an element of the card's size whose top-left corner is
+  // where the card's untransformed box starts.
+  function faceOf(s: Shot) {
+    const root = div('fx-face');
+    const size = { width: `${s.box.width}px`, height: `${s.box.height}px` };
+    Object.assign(root.style, size);
+    if (s.opacity < 1) root.style.opacity = String(s.opacity);
+    if (s.filter) root.style.filter = s.filter;
+    let p: HTMLElement = root;
+    for (const a of s.chain) {
+      const w = document.createElement(a.tag);
+      w.setAttribute('class', `${a.cls} fx-ctx`);
+      w.setAttribute('style', `${a.style};display:contents`);
+      p.appendChild(w);
+      p = w;
+    }
+    const c = element(s.node.cloneNode(true));
+    [c, ...c.querySelectorAll('[id],[data-k]')].forEach((x) => { x.removeAttribute('id'); x.removeAttribute('data-k'); });
+    Object.assign(c.style, { ...size, position: 'absolute', left: '0', top: '0', margin: '0', transform: s.transform || 'none', transformOrigin: s.origin, visibility: 'visible' });
+    for (const [k, v] of Object.entries(s.vars || {})) c.style.setProperty(k, v);
+    p.appendChild(c);
+    return root;
+  }
+  // The copied element inside what faceOf made (each stand-in holds one child).
+  const copyIn = (face: HTMLElement) => {
+    let x = face.firstElementChild;
+    while (x && x.classList.contains('fx-ctx')) x = x.firstElementChild;
+    return x;
+  };
+
+  // A layer for a copy at `box`. Browsers snap a still element's edges to
+  // device pixels but draw a moving layer where it is, so a layer starting
+  // between pixels ends a pixel off the real card. The layer starts on a
+  // device pixel instead, with the copy inside it at the remainder (`inner`),
+  // so it lands on exactly the pixels the card itself covers.
+  function pinned(cls: string, box: Box) {
+    const dpr = window.devicePixelRatio || 1;
+    const x = Math.floor(box.left * dpr) / dpr, y = Math.floor(box.top * dpr) / dpr;
+    const fx = box.left - x, fy = box.top - y;
+    const el = div(cls);
+    Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${fx + box.width}px`, height: `${fy + box.height}px`, transformOrigin: `${fx + box.width / 2}px ${fy + box.height / 2}px` });
+    const inner = div('fx-in');
+    Object.assign(inner.style, { left: `${fx}px`, top: `${fy}px`, width: `${box.width}px`, height: `${box.height}px` });
+    el.appendChild(inner);
+    return { el, inner };
+  }
+
+  // The layer is fixed to the window, while the table under it may move
+  // mid-flight (a scroll on a phone, where the dock is sticky). Each flight
+  // follows the element it is going to, so it lands where that is by then.
+  let follows: { box: HTMLElement; el: HTMLElement; x: number; y: number; dx: number; dy: number }[] = [];
+  let following = 0;
+  function follow(box: HTMLElement, el: HTMLElement) {
+    const r = el.getBoundingClientRect();
+    follows.push({ box, el, x: r.left, y: r.top, dx: 0, dy: 0 });
+    if (!following) following = requestAnimationFrame(keepUp);
+  }
+  function keepUp() {
+    follows = follows.filter((f) => f.box.isConnected);
+    for (const f of follows) {
+      const r = f.el.getBoundingClientRect();
+      if (!r.width) continue;
+      const dx = r.left - f.x, dy = r.top - f.y;
+      if (dx === f.dx && dy === f.dy) continue;
+      f.dx = dx; f.dy = dy;
+      f.box.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : '';
+    }
+    following = follows.length ? requestAnimationFrame(keepUp) : 0;
+  }
+
+  const center = (r: Box) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  const around = (r: Box, width: number, height: number): Box => { const c = center(r); return { left: c.x - width / 2, top: c.y - height / 2, width, height }; };
+  const fit = (outer: Box, r: Box) => { const k = Math.min(outer.width / r.width, outer.height / r.height); return around(outer, r.width * k, r.height * k); };
+
+  /** A point on a flight's arc: centre, size and tilt. */
+  interface ArcPoint { x: number; y: number; w: number; h: number; r: number }
+
+  // A card travels from where it was to the element `to`, along a small arc.
+  // `from` is an entry of capture() or live() (its `face`: how the card looked
+  // there) or just a rect. Two copies travel together, sharing a centre and
+  // each keeping its own shape: the card as it was, and `to` as it is now.
+  // The first fades into the second on the way, or turns over into it with
+  // o.back (the class of a back to show when there is no old face), so the
+  // flight starts exactly as the card was and ends exactly as it is now.
+  // With o.hold the card already sits at its starting place until it leaves,
+  // so things still look where they were. With o.vanish it shrinks and fades
+  // into `to` instead of landing (o.html: its face if there is no old one).
+  function fly(t: number, from: Place, to: HTMLElement | null, o: FlyOptions = {}) {
+    const was = (from && 'face' in from && from.face) || null;
+    const A = was ? was.box : rectOf(from);
+    if (!A || !A.width || !to || !layer) { if (o.land) at(t, o.land); return; }
+    const fxLayer = layer;
     const hideTarget = o.hideTarget !== false;
     if (hideTarget) hide(to);
     const dur = o.dur || 0.7;
@@ -132,35 +303,93 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     const delay = o.hold ? ms(t) : 0;
     const start = () => {
       if (g !== gen) return;
-      const r = rectOf(o.toRect || to);
+      const now = o.vanish ? null : shot(to);
+      const r = o.vanish ? rectOf(to) : now && now.box;
       if (!r || !r.width) { if (hideTarget) show(to); if (o.land) o.land(); return; }
-      const box = div('fx-fly');
-      Object.assign(box.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
-      const face = cardFace(o.html ? fromHtml(o.html) : element(to.cloneNode(true)), from.width);
-      if (o.back) {
-        const fl = div('fx-flipper');
-        const back = cardFace(fromHtml(`<div class="pcard back ${o.back}"></div>`), from.width);
-        back.classList.add('fx-back');
-        fl.append(face, back);
-        box.appendChild(fl);
-        track(fl.animate([
-          { transform: 'rotateY(180deg)' }, { transform: 'rotateY(180deg)', offset: 0.2 },
-          { transform: 'rotateY(0deg)', offset: 0.8 }, { transform: 'rotateY(0deg)' },
-        ], { duration: ms(dur), delay, fill: 'both' }));
-      } else box.appendChild(face);
-      fx.appendChild(box);
-      const dx = r.left + r.width / 2 - (from.left + from.width / 2);
-      const dy = r.top + r.height / 2 - (from.top + from.height / 2);
-      const s1 = o.vanish ? 0.35 : r.width / from.width;
+      const B = o.vanish ? around(r, A.width * 0.35, A.height * 0.35) : r;
+      let S = was;
+      if (!S && (o.back || o.html)) S = loose(o.back ? `<div class="pcard back ${o.back}"></div>` : o.html || '', now ? fit(A, B) : A);
+      const flip = !!(o.back && S && now);
+
+      // the arc: centre, size and tilt at the start, the top and the end
+      const a = center(A), b = center(B);
+      const dx = b.x - a.x, dy = b.y - a.y;
       const lift = Math.min(70, 14 + Math.hypot(dx, dy) * 0.12);
-      const rot = dx >= 0 ? 7 : -7;
-      const mid = Math.max(1, (1 + s1) / 2) * 1.1;
-      const a = track(box.animate([
-        { transform: 'translate(0,0) scale(1)', opacity: 1 },
-        { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - lift}px) scale(${mid}) rotate(${rot}deg)`, opacity: 1, offset: 0.5 },
-        { transform: `translate(${dx}px, ${dy}px) scale(${s1})`, opacity: o.vanish ? 0 : 1 },
-      ], { duration: ms(dur), delay, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'both' }));
-      a.onfinish = () => {
+      // a little larger at the top, but never past the larger of the two sizes
+      const grow = (u: number, v: number) => Math.min(Math.max(u, (u + v) / 2) * 1.1, Math.max(u, v));
+      const P0: ArcPoint = { x: a.x, y: a.y, w: A.width, h: A.height, r: 0 };
+      const P1: ArcPoint = { x: a.x + dx / 2, y: a.y + dy / 2 - lift, w: grow(A.width, B.width), h: grow(A.height, B.height), r: dx >= 0 ? 7 : -7 };
+      const P2: ArcPoint = { x: b.x, y: b.y, w: B.width, h: B.height, r: 0 };
+      // each copy is scaled evenly to fit the arc's size, about its centre
+      const scaleAt = (s: Shot, P: ArcPoint) => Math.min(P.w / s.box.width, P.h / s.box.height);
+      const place = (s: Shot, P: ArcPoint, most = Infinity) => {
+        const c = center(s.box);
+        return `translate(${P.x - c.x}px, ${P.y - c.y}px) rotate(${P.r}deg) scale(${Math.min(most, scaleAt(s, P))})`;
+      };
+      // A copy shown larger than itself is drawn from a magnified raster, and
+      // its last frame is that raster shrunk: edges a device pixel off the
+      // card's own. When the card arrives shrinking (a deck card into a small
+      // back, an offer card into a tile), a second copy that is never larger
+      // than itself follows the same arc and takes over near the end, when
+      // the two differ by a few percent at most.
+      const settle = !!now && [P0, P1].some((P) => scaleAt(now, P) > 1.001);
+      // The copy that shows at the end carries nothing but its movement by
+      // then: a fade still in effect (even at full opacity) has it drawn
+      // through a surface of its own, which rounds a fractional edge
+      // differently from the card. So fades into view finish early and do
+      // not hold their end value (fill: backwards; full opacity is the default).
+      const fadeIn = (el: HTMLElement, from: number, until: number) => track(el.animate(
+        [{ opacity: 0 }, { opacity: 0, offset: from / until }, { opacity: 1 }],
+        { duration: ms(dur * until), delay, fill: 'backwards' }));
+
+      const box = div('fx-fly');
+      box.inert = true;
+      const timing: KeyframeAnimationOptions = { duration: ms(dur), delay, fill: 'both' };
+      // the turn takes the middle of the flight, and leaves no 3D transform
+      // behind: the new face is up, the old one gone
+      const turning: KeyframeAnimationOptions = { duration: ms(dur * 0.6), delay: delay + ms(dur * 0.2), easing: 'ease-in-out' };
+      const parts: [role: 'from' | 'to' | 'land', s: Shot, turn: number[] | null][] = [];
+      if (S) parts.push(['from', S, [0, -180]]);
+      if (now) parts.push(['to', now, [180, 0]]);
+      if (now && settle) parts.push(['land', now, null]);
+      const moves = parts.map(([role, s, turn]) => {
+        const { el: card, inner } = pinned(`fx-card fx-${role}`, s.box);
+        const path = (most?: number) => [P0, P1, P2].map((P, i) => ({ transform: place(s, P, most), offset: i / 2 }));
+        if (role === 'land') {
+          inner.appendChild(faceOf(s));
+          box.appendChild(card);
+          fadeIn(card, 0.86, 0.93);
+          return track(card.animate(path(1), { ...timing, easing: 'cubic-bezier(.5,0,.3,1)' }));
+        }
+        const shadow = div('fx-shadow');
+        Object.assign(shadow.style, { width: `${s.box.width}px`, height: `${s.box.height}px`, borderRadius: s.radius, transform: s.transform || 'none', transformOrigin: s.origin });
+        inner.append(shadow, faceOf(s));
+        box.appendChild(card);
+        // lifted off the table on the way, not before or after
+        track(shadow.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], timing));
+        if (flip && turn) {
+          inner.classList.add('fx-side');
+          const a = track(inner.animate(turn.map((d) => ({ transform: `perspective(700px) rotateY(${d}deg)` })), { ...turning, fill: role === 'to' ? 'backwards' : 'both' }));
+          // once turned away the old face goes, rather than linger in 3D next to the new one
+          if (role === 'from') a.onfinish = () => { inner.style.display = 'none'; };
+        }
+        // the new face comes in over the old one, which goes once it is
+        // covered; a magnified new face goes too, once the settling copy covers it
+        const crossfade = !!S && !!now && !flip;
+        let fade: Keyframe[] | null = null;
+        if (o.vanish) fade = [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }];
+        else if (role === 'from' && crossfade) fade = [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0, offset: 0.85 }, { opacity: 0 }];
+        else if (role === 'to' && settle) {
+          fade = [...(crossfade ? [{ opacity: 0 }, { opacity: 0, offset: 0.3 }, { opacity: 1, offset: 0.7 }] : [{ opacity: 1 }]),
+            { opacity: 1, offset: 0.93 }, { opacity: 0 }];
+        } else if (role === 'to' && crossfade) fadeIn(card, 0.3, 0.7);
+        if (fade) track(card.animate(fade, timing));
+        return track(card.animate(path(), { ...timing, easing: 'cubic-bezier(.5,0,.3,1)' }));
+      });
+      if (!moves.length) { if (hideTarget) show(to); if (o.land) o.land(); return; }
+      fxLayer.appendChild(box);
+      follow(box, to);
+      moves[moves.length - 1].onfinish = () => {
         box.remove();
         if (g !== gen) return;
         if (hideTarget) show(to);
@@ -274,6 +503,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
       N,
       old: (k: string) => rects.get(k) || null,
       cur: (k: string) => { const e = $(k); return e ? e.getBoundingClientRect() : null; },
+      live: (k: string) => entry($(k)),
       name: (id: string) => { const p = N.players.find((x) => x.id === id); return p ? `<b>${T.esc(p.name)}</b>` : '?'; },
     };
     let t = 0;
@@ -355,27 +585,44 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     return t;
   }
 
-  // Bid tokens flip over together; the winner's lights up.
+  // Bid tokens flip over together; the winner's lights up. Each is drawn as
+  // a token in its slot would be (its size depends on the screen), and at
+  // the end it fades out over what the slot now shows, which is often that
+  // very token.
   function revealBids(t: number, bids: Record<string, number>, winner: string | null, tied: string[] | null) {
     Object.keys(bids).forEach((pid, i) => at(t, () => {
       const slot = $(`bid:${pid}`);
       if (!slot || !layer) return;
       const r = slot.getBoundingClientRect();
-      const tok = div('fx-token');
-      Object.assign(tok.style, { left: `${r.left + r.width / 2 - 14}px`, top: `${r.top + r.height / 2 - 14}px` });
-      const flip = div('fx-flipper');
-      flip.innerHTML = `<div class="token up">${bids[pid]}</div><div class="token down fx-back">✓</div>`;
-      tok.appendChild(flip);
+      if (!r.width) return;
+      const { el: tok, inner } = pinned('fx-fly fx-token', r);
+      tok.inert = true;
+      const ctx = context(slot);
+      // no 3D transform is left once it has turned: the face is up, the back
+      // (kept turned away until then) gone
+      const side = (html: string, from: number, to: number, fill: FillMode) => {
+        const f = faceOf({ node: fromHtml(html), box: { left: 0, top: 0, width: r.width, height: r.height }, transform: 'none', origin: '50% 50%', radius: '', ...ctx });
+        f.classList.add('fx-side');
+        inner.appendChild(f);
+        const a = track(f.animate([{ transform: `perspective(300px) rotateY(${from}deg)` }, { transform: `perspective(300px) rotateY(${to}deg)` }],
+          { duration: ms(0.45), delay: ms(0.3 + i * 0.14), fill, easing: 'ease-in-out' }));
+        return { f, a };
+      };
+      const up = copyIn(side(`<div class="token up">${bids[pid]}</div>`, 180, 0, 'backwards').f);
+      const back = side('<div class="token down">✓</div>', 0, -180, 'both');
+      back.a.onfinish = () => back.f.remove();
       layer.appendChild(tok);
+      follow(tok, slot);
       const under = slot.firstElementChild instanceof HTMLElement ? slot.firstElementChild : null;
       if (under) { under.style.visibility = 'hidden'; cleanups.push(() => { under.style.visibility = ''; }); }
-      track(flip.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }],
-        { duration: ms(0.45), delay: ms(0.3 + i * 0.14), fill: 'both', easing: 'ease-in-out' }));
-      const up = flip.firstElementChild;
       const mark = pid === winner ? 'won' : tied && tied.includes(pid) ? 'tied' : null;
-      at(t + 1.2, () => { if (mark && up) { up.classList.add(mark); pulse(tok, 1.4); } });
-      track(tok.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms(0.3), delay: ms(3.4), fill: 'forwards' }))
-        .onfinish = () => { tok.remove(); show(under); };
+      at(1.2, () => { if (mark && up) { up.classList.add(mark); pulse(tok, 1.4); } });
+      // the fade is started only then: one waiting all along would have the
+      // token drawn through a surface of its own, a little off the slot's
+      at(3.4, () => {
+        show(under);
+        track(tok.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms(0.3), fill: 'forwards' })).onfinish = () => tok.remove();
+      });
     }));
   }
 
@@ -427,13 +674,17 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     let drawn = 0;
     for (let k = left.length; k < 2; k++) {
       if (!N.gemOffer[k]) continue;
-      fly(tr + drawn * 0.22, c.old('gemdeck') || c.cur('gemdeck'), $(`offer:${k}`), { back: 'gemback', dur: 0.75 });
+      fly(tr + drawn * 0.22, c.old('gemdeck') || c.live('gemdeck'), $(`offer:${k}`), { back: 'gemback', dur: 0.75 });
       drawn++;
     }
     const gemDeck = $('gemdeck');
-    count(tr, gemDeck && gemDeck.querySelector('.count'), P.gemDeckCount, N.gemDeckCount, 0.3);
+    count(tr, gemDeck && gemDeck.querySelector<HTMLElement>('.count'), P.gemDeckCount, N.gemDeckCount, 0.3);
     return tr + (drawn ? 0.9 + drawn * 0.22 : 0.3);
   }
+
+  // Where a hand card was. On phones an opponent's hand shows one card (the
+  // rest are display: none), so the others leave from that one.
+  const handCard = (c: Ctx, pid: string, i: number) => [c.old(`hc:${pid}:${i}`), c.old(`hc:${pid}:0`), c.old(`hand:${pid}`)].find((x) => x && x.width) || null;
 
   // The winner turns a gem from their hand face up into the value display.
   function reveal(t: number, c: Step, w: string, gm: Gem) {
@@ -444,7 +695,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     if (i < 0) i = Math.max(0, pw.handCount - 1);
     banner(t, `${c.name(w)} reveals a <b class="c-${gm}">${gm}</b> gem to the value display`, 2.2);
     const st = stack(`vd:${gm}`, P.valueDisplay[gm], Infinity, valueCounter(c, gm));
-    fly(t + 0.35, c.old(`hc:${w}:${i}`) || c.old(`hand:${w}`), st.next(),
+    fly(t + 0.35, handCard(c, w, i), st.next(),
       { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: st.land });
     moveMark(t + 1.35, c, gm);
     return t + 1.8;
@@ -486,9 +737,9 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     const { P, N } = c;
     if (!N.lot) return t;
     banner(t, `Round ${N.round}: ${lotTitle(N.lot)} is up for auction`, 2.0);
-    fly(t + 0.2, c.old('aucdeck') || c.cur('aucdeck'), $('lot'), { back: 'aucback', dur: 0.9 });
+    fly(t + 0.2, c.old('aucdeck') || c.live('aucdeck'), $('lot'), { back: 'aucback', dur: 0.9 });
     const aucDeck = $('aucdeck');
-    if (P) count(t + 0.2, aucDeck && aucDeck.querySelector('.count'), P.auctionDeckCount, N.auctionDeckCount, 0.3);
+    if (P) count(t + 0.2, aucDeck && aucDeck.querySelector<HTMLElement>('.count'), P.auctionDeckCount, N.auctionDeckCount, 0.3);
     for (const p of N.players) { const s = $(`bid:${p.id}`); enter(t + 1.0, s && s.firstElementChild, 0.3); }
     return t + 1.4;
   }
@@ -511,7 +762,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     const lastLanding = new Map<Gem, number>();
     flights.forEach((f, k) => {
       const st = stack(`vd:${f.gm}`, P.valueDisplay[f.gm], Infinity, valueCounter(c, f.gm));
-      fly(t + 0.6 + k * 0.14, c.old(`hc:${f.pid}:${f.oi}`) || c.old(`hand:${f.pid}`), st.next(),
+      fly(t + 0.6 + k * 0.14, handCard(c, f.pid, f.oi), st.next(),
         { hold: true, back: f.faceUp ? null : 'gemback', hideTarget: false, dur: 0.85, land: st.land });
       lastLanding.set(f.gm, t + 0.6 + k * 0.14 + 0.85);
     });
@@ -526,7 +777,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
   function deal(c: Ctx) {
     const { N } = c;
     banner(0, 'Dealing the cards', 1.8);
-    const deck = c.cur('gemdeck');
+    const deck = c.live('gemdeck');
     let k = 0;
     const t0 = 0.4;
     const maxH = Math.max(...N.players.map((p) => p.handCount));
@@ -541,7 +792,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     for (const p of N.players) { const el = $(`coins:${p.id}`); count(t0, el && el.querySelector('b'), 0, p.coins, t - t0); }
     [0, 1].forEach((i) => { if (N.gemOffer[i]) fly(t + i * 0.22, deck, $(`offer:${i}`), { back: 'gemback', dur: 0.7 }); });
     const gemDeck = $('gemdeck');
-    count(t0, gemDeck && gemDeck.querySelector('.count'), N.gemDeckCount + k + 2, N.gemDeckCount, t - t0 + 0.4);
+    count(t0, gemDeck && gemDeck.querySelector<HTMLElement>('.count'), N.gemDeckCount + k + 2, N.gemDeckCount, t - t0 + 0.4);
     t += 1.0;
     N.missions.forEach((m, i) => enter(t + i * 0.14, $(`m:${m.id}`), 0.4, 'translateY(-24px) scale(.8)'));
     t += N.missions.length * 0.14 + 0.4;
@@ -559,13 +810,28 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     anims = [];
     cleanups.splice(0).forEach((f) => f());
     if (layer) layer.textContent = '';
+    follows = [];
     curBanner = null;
     endAt = 0;
   }
 
+  // Where a keyed element is and, for a card or a deck (its top card), how
+  // it looks, for a copy to start from.
+  const topCard = (deck: HTMLElement) => [...deck.children].filter((x): x is HTMLElement => x instanceof HTMLElement && x.matches('.pcard:not(.slot-empty)')).pop() || null;
+  function entry(e: HTMLElement | null): Entry | null {
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    const out: Entry = { left: r.left, top: r.top, width: r.width, height: r.height };
+    const card = e.classList.contains('deck') ? topCard(e) : e.classList.contains('pcard') ? e : null;
+    if (card && speed) out.face = shot(card);
+    return out;
+  }
+
   function capture(): Rects {
     const m: Rects = new Map();
-    document.querySelectorAll('#app [data-k]').forEach((e) => { if (e instanceof HTMLElement && e.dataset.k !== undefined) m.set(e.dataset.k, e.getBoundingClientRect()); });
+    document.querySelectorAll('#app [data-k]').forEach((e) => {
+      if (e instanceof HTMLElement && e.dataset.k !== undefined) { const x = entry(e); if (x) m.set(e.dataset.k, x); }
+    });
     return m;
   }
 
