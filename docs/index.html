@@ -944,10 +944,14 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .ins-points thead th[title] { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 
 /* ---------- replay ----------
-   Same pieces as the table; one step per round, every hand face up. */
+   Same pieces as the table; one step per round, every hand face up.
+   Like the table it fills the window: the row with the auction takes the
+   height left over (its cards stay centred in it), so the nav sits on the
+   bottom edge instead of halfway down a tall window. */
 .replay {
-  display: grid; gap: 14px; padding: 12px 16px 0; align-items: start; align-content: start;
+  display: grid; gap: 14px; padding: 12px 16px 0;
   grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(340px, 380px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas: "time time time" "seats seats seats" "missions stage values" "nav nav nav";
   min-height: calc(100vh - var(--topbar-h));
 }
@@ -980,7 +984,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .pcard.rp-faded { opacity: .6; }
 .rp-total { font: 700 20px/1 var(--serif); color: var(--gold-2); font-variant-numeric: tabular-nums; }
 .rp-stage { align-self: stretch; }
-.rp-story { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.06); display: grid; gap: 10px; }
+.rp-story { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.06); display: grid; gap: 10px; align-content: start; }
 .rp-head { font-size: 17px; font-weight: 650; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rp-lines { margin: 0; display: grid; gap: 6px; }
 .rp-line { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
@@ -996,6 +1000,11 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .rp-mission.claimed .pcard.mission { box-shadow: inset 0 0 0 3px var(--ivory), 0 0 0 3px var(--gold), 0 0 18px rgba(242,184,75,.4); }
 .rp-claim { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); z-index: 2; padding: 1px 7px; border-radius: 99px; background: var(--gold); color: var(--gold-ink); font-size: 11px; font-weight: 800; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .rp-legend { font-size: 12px; color: var(--text-3); margin-top: 10px; line-height: 1.45; }
+/* Parts kept at the height of their tallest round (pinReplay) start at the top
+   of it; the sizer lays out every round's version of them, out of sight. */
+.replay .mission-grid { align-content: start; }
+.rp-sizer { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+.rp-sizer > * { position: absolute; left: 0; top: 0; margin: 0; }
 .rp-nav {
   grid-area: nav; position: sticky; bottom: 0; z-index: 12; margin: 0 -16px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #172233, #121b28); border-top: 1px solid var(--line-2); box-shadow: 0 -6px 24px rgba(0,0,0,.3);
@@ -1005,7 +1014,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .rp-keys { display: block; font-size: 11.5px; color: var(--text-3); }
 
 @media (max-width: 1100px) {
-  .replay { grid-template-columns: minmax(0, 1fr) minmax(320px, 360px); grid-template-areas: "time time" "seats seats" "stage values" "missions values" "nav nav"; }
+  .replay { grid-template-columns: minmax(0, 1fr) minmax(320px, 360px); grid-template-rows: auto auto minmax(0, 1fr) auto auto; grid-template-areas: "time time" "seats seats" "stage values" "missions values" "nav nav"; }
   .replay.n4 .rp-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .replay.n5 .rp-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ins-grid { grid-template-columns: minmax(0, 1fr); }
@@ -1029,7 +1038,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .ins-points thead th { font-size: 9.5px; letter-spacing: .02em; }
   .ins-points tbody th { max-width: 64px; }
   .ins-points .ins-paid { display: block; font-size: 11px; line-height: 1.2; }
-  .replay { grid-template-columns: minmax(0, 1fr); grid-template-areas: "time" "stage" "seats" "values" "missions" "nav"; gap: 10px; padding: 8px 8px 0; }
+  .replay { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; grid-template-areas: "time" "stage" "seats" "values" "missions" "nav"; gap: 10px; padding: 8px 8px 0; }
   .replay .rp-seats, .replay.n4 .rp-seats, .replay.n5 .rp-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .replay.n3 .rp-seats { grid-template-columns: minmax(0, 1fr); }
   .rp-seat { grid-template-areas: "head head" "slot label" "hand hand" "coll coll"; }
@@ -6064,21 +6073,92 @@ function rpSeat(st          , p        , fr                    , g      , end   
   </div>`;
 }
 
-function renderReplay(view         , g      , rev        , rp                            ) {
+// One step of the replay (i = round index, rounds.length = the end), with the
+// parts whose height changes from round to round as HTML.
+function rpFrame(view         , g      , rev        , i        ) {
   const R = rev.rounds.length;
-  const idx = Math.max(0, Math.min(R, rp.idx));
-  rp.idx = idx;
-  const fr = idx === R ? null : rev.rounds[idx];
+  const fr = i === R ? null : rev.rounds[i];
   const end = !fr;
   const st = fr ? fr.start : rev.final;
   const a = fr && fr.auction;
   const nameOf = (id        ) => displayName(playerIn(st, id).name);
+  const myIdx = Math.max(0, st.players.findIndex((p) => p.id === g.me));
+  const order = st.players.slice(myIdx).concat(st.players.slice(0, myIdx));
+  const story = fr ? rpStory(st, fr, rev, g) : rpEndStory(st, g);
+  const claimed = new Map((fr ? fr.claimed : []).map((c) => [c.mission.id, c.playerId]));
+  const ghosts = end ? null : Object.fromEntries(g.gemTypes.map((t) => [t, st.players.reduce((n, p) => n + p.hand.filter((x) => x === t).length, 0)]));
+  return {
+    fr, end, st, a, nameOf, order,
+    seats: order.map((p) => rpSeat(st, p, fr, g, end, view.seats.find((s) => s.id === p.id)?.bot)).join(''),
+    story: `<h4 class="rp-head">${story.head}</h4>
+      <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
+    missions: st.missions.map((m) => { const by = claimed.get(m.id); return `<div class="rp-mission ${by !== undefined ? 'claimed' : ''}">${missionCard(m, null)}${by !== undefined ? `<span class="rp-claim">→ ${esc(nameOf(by))}</span>` : ''}</div>`; }).join('') || '<span class="empty-zone">All claimed</span>',
+    values: `<div class="zone-head"><h3>Values</h3><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+      ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
+      <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>`,
+  };
+}
+
+// Stepping through the replay moves nothing but what the round changed. The
+// parts whose height changes from round to round (the seats as collections
+// wrap, the story under the auction, the missions as they are claimed, the
+// value board) each keep the height of their tallest round, so the auction
+// cards between them hold still. Measured once per replay and width: every
+// round's version is laid out out of sight at that part's width. Not on
+// phones: there the auction comes first with nothing above it that changes,
+// and a story kept as tall as the longest would leave a gap under most.
+const RP_PINS = [['seats', '.rp-seats'], ['story', '.rp-story'], ['missions', '.missions-zone .mission-grid'], ['values', '.zone.values']]         ;
+                                          
+let rpPinned                                                    = null;
+let rpRepin                      = null; // the replay on screen, measured again after a resize
+
+function pinReplay(view         , g      , rev        , key               ) {
+  const root = document.querySelector             ('.replay');
+  if (!root) return;
+  const parts = RP_PINS.map(([k, sel]) => [k, root.querySelector             (sel)]         );
+  if (matchMedia('(max-width: 720px)').matches) {
+    for (const [, el] of parts) if (el) el.style.minHeight = '';
+    return;
+  }
+  const widthsNow = () => parts.map(([, el]) => (el ? el.getBoundingClientRect().width : 0));
+  let frames                                      = null;
+  for (let pass = 0; pass < 2; pass++) {
+    const widths = widthsNow();
+    const layout = `${key}|${widths.map((w) => w.toFixed(1)).join(',')}`;
+    if (!rpPinned || rpPinned.key !== layout) {
+      frames ||= Array.from({ length: rev.rounds.length + 1 }, (_, i) => rpFrame(view, g, rev, i));
+      const box = document.createElement('div');
+      box.className = 'rp-sizer';
+      box.setAttribute('aria-hidden', 'true');
+      box.innerHTML = frames.map((f) => parts.map(([k, el], j) => (el ? `<div class="${el.className}" data-part="${k}" style="width:${widths[j]}px">${f[k]}</div>` : '')).join('')).join('');
+      root.append(box);
+      const h                         = { seats: 0, story: 0, missions: 0, values: 0 };
+      box.querySelectorAll             ('[data-part]').forEach((el) => {
+        const k = el.dataset.part          ;
+        h[k] = Math.max(h[k], Math.ceil(el.getBoundingClientRect().height));
+      });
+      box.remove();
+      rpPinned = { key: layout, h };
+    }
+    for (const [k, el] of parts) if (el) el.style.minHeight = `${rpPinned.h[k]}px`;
+    // the taller page can bring a scrollbar, which narrows every part: then measure again
+    if (widthsNow().every((w, j) => w === widths[j])) break;
+  }
+}
+let rpResizeTimer                    ;
+window.addEventListener('resize', () => {
+  clearTimeout(rpResizeTimer);
+  rpResizeTimer = setTimeout(() => { if (replay && rpRepin) rpRepin(); }, 150);
+});
+
+function renderReplay(view         , g      , rev        , rp                            ) {
+  const R = rev.rounds.length;
+  const idx = Math.max(0, Math.min(R, rp.idx));
+  rp.idx = idx;
+  const { fr, end, st, nameOf, order, ...parts } = rpFrame(view, g, rev, idx);
   spot = '';
   document.title = `Replay · ${fr ? `Round ${fr.round}` : 'End'} · Gem Auction`;
   const focusId = document.activeElement && document.activeElement.id;
-
-  const myIdx = Math.max(0, st.players.findIndex((p) => p.id === g.me));
-  const order = st.players.slice(myIdx).concat(st.players.slice(0, myIdx));
 
   const chip = (r             , i        ) => {
     const x = r.auction;
@@ -6090,7 +6170,6 @@ function renderReplay(view         , g      , rev        , rp                   
   const timeline = `<nav class="rp-time" aria-label="Rounds"><div class="rp-strip">${rev.rounds.map(chip).join('')}
     <button class="rp-chip k-end ${end ? 'on' : ''}" id="rpf-${R}" data-frame="${R}" aria-label="End of the game" ${end ? 'aria-current="step"' : ''}><span class="rp-cr">End</span><span class="rp-cw">${ICON.crown}</span><span class="rp-ci"></span></button></div></nav>`;
 
-  const story = fr ? rpStory(st, fr, rev, g) : rpEndStory(st, g);
   const lot = fr ? st.lot : null;
   const stake = stakeSlots(st, lot);
   const stage = `<section class="zone stage rp-stage" aria-label="Auction">
@@ -6104,24 +6183,14 @@ function renderReplay(view         , g      , rev        , rp                   
       </div>
       ${deck(st.gemDeck.length, 'gemback', 'Gem deck', 'gemdeck')}
     </div>
-    <div class="rp-story" aria-live="polite">
-      <h4 class="rp-head">${story.head}</h4>
-      <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-    </div>
+    <div class="rp-story" aria-live="polite">${parts.story}</div>
   </section>`;
 
-  const claimed = new Map((fr ? fr.claimed : []).map((c) => [c.mission.id, c.playerId]));
   const missions = `<section class="zone missions-zone" aria-label="Missions">
     <div class="zone-head"><h3>Missions</h3></div>
-    <div class="mission-grid">${st.missions.map((m) => { const by = claimed.get(m.id); return `<div class="rp-mission ${by !== undefined ? 'claimed' : ''}">${missionCard(m, null)}${by !== undefined ? `<span class="rp-claim">→ ${esc(nameOf(by))}</span>` : ''}</div>`; }).join('') || '<span class="empty-zone">All claimed</span>'}</div>
+    <div class="mission-grid">${parts.missions}</div>
   </section>`;
-
-  const ghosts = end ? null : Object.fromEntries(g.gemTypes.map((t) => [t, st.players.reduce((n, p) => n + p.hand.filter((x) => x === t).length, 0)]));
-  const values = `<section class="zone values" aria-label="Value board">
-    <div class="zone-head"><h3>Values</h3><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
-    ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
-    <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>
-  </section>`;
+  const values = `<section class="zone values" aria-label="Value board">${parts.values}</section>`;
 
   const nav = `<div class="rp-nav">
     <button id="rpPrev" ${idx === 0 ? 'disabled' : ''} aria-label="Previous round">${ICON.left}<span class="lbl">Previous</span></button>
@@ -6134,12 +6203,15 @@ function renderReplay(view         , g      , rev        , rp                   
     <div class="tools"><button class="small ghost icon" id="closeReplay" title="Back to the results (Esc)" aria-label="Close the replay">${ICON.close}<span class="lbl">Close replay</span></button></div>`;
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
     ${timeline}
-    <section class="rp-seats" aria-label="Players, clockwise">${order.map((p) => rpSeat(st, p, fr, g, end, view.seats.find((s) => s.id === p.id)?.bot)).join('')}</section>
+    <section class="rp-seats" aria-label="Players, clockwise">${parts.seats}</section>
     ${missions}
     ${stage}
     ${values}
     ${nav}
   </div>`;
+
+  rpRepin = () => pinReplay(view, g, rev, rp.key);
+  rpRepin();
 
   const on = (id        , fn            ) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   on('closeReplay', closeReplay);
