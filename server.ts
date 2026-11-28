@@ -5,20 +5,17 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import * as engine from './src/engine.ts';
-import { reseat, RoomError } from './src/room.ts';
+import { reseat, RoomError, summary } from './src/room.ts';
 import * as bots from './src/bots/index.ts';
 import * as C from './src/config.ts';
-import { errorMessage, isRecord } from './src/util.ts';
+import { errorMessage, field, isRecord } from './src/util.ts';
 import { clientModules } from './scripts/bundle.ts';
-import type { Room, RoomInfo, RoomView, Seat } from './src/types.ts';
+import type { Room, RoomInfo, RoomView, SeatsAnswer } from './src/types.ts';
 
-interface ServerSeat extends Seat {
-  /** A person's secret for API calls; bots and people who left have none. */
-  token?: string;
-}
+// Every person's seat has a token (Seat.token), their secret for API calls;
+// bots and people who left have none.
 interface Client { res: http.ServerResponse; playerId: string }
 interface ServerRoom extends Room {
-  seats: ServerSeat[];
   clients: Set<Client>;
   touched: number;
   botTimer: NodeJS.Timeout | null;
@@ -39,6 +36,8 @@ const BUILD = crypto.createHash('sha1').update([
   ...MODULES.values(),
 ].join('')).digest('hex').slice(0, 10);
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
+/** The most rooms one "Your games" request may ask about. */
+const MAX_SEATS = 50;
 const BOT_NAMES = ['Ada', 'Bix', 'Cleo', 'Dorn', 'Esme', 'Fitz', 'Gus', 'Hana'];
 
 const rooms = new Map<string, ServerRoom>();
@@ -131,12 +130,14 @@ function roomView(room: ServerRoom, playerId: string): RoomView {
 }
 
 // Ends a player's event stream(s) and forgets them, so nothing writes to a
-// closed stream (that throws and would take the whole server down).
+// closed stream (that throws and would take the whole server down). A last
+// "gone" event tells the page the seat is gone, so it stops instead of
+// reconnecting (which would be refused).
 function dropClients(room: ServerRoom, playerId: unknown) {
   for (const c of [...room.clients]) {
     if (c.playerId !== playerId) continue;
     room.clients.delete(c);
-    c.res.end();
+    if (!c.res.writableEnded && !c.res.destroyed) c.res.end('event: gone\ndata: {}\n\n');
   }
 }
 
@@ -227,6 +228,25 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
     room.seats.push(seat);
     broadcast(room);
     return send(res, 200, { code: room.code, token: seat.token, playerId: seat.id });
+  }
+
+  // The "Your games" list: for each { code, token } a browser holds, that room
+  // in a few words as the player sees it, or why the seat is gone. Several
+  // rooms in one request, with the tokens in the body rather than the URL.
+  // Looking is not playing: it does not keep a room from expiring.
+  if (req.method === 'POST' && parts[0] === 'seats') {
+    const body = await readJson(req);
+    if (!Array.isArray(body.seats) || body.seats.length > MAX_SEATS) throw new HttpError(400, `Ask about up to ${MAX_SEATS} rooms.`);
+    const answer: SeatsAnswer = { build: BUILD, seats: {} };
+    for (const asked of body.seats) {
+      const code = field(asked, 'code');
+      const token = field(asked, 'token');
+      if (typeof code !== 'string' || !/^[A-Z]{4}$/.test(code)) continue;
+      const room = rooms.get(code);
+      const seat = room && typeof token === 'string' && room.seats.find((s) => !s.isBot && s.token === token);
+      answer.seats[code] = !room ? { gone: 'room' } : !seat ? { gone: 'seat' } : { summary: summary(roomView(room, seat.id)) };
+    }
+    return send(res, 200, answer);
   }
 
   if (parts[0] !== 'room' || !parts[1]) throw new HttpError(404, 'Not found');

@@ -71,6 +71,16 @@ button.big { font-size: 17px; padding: 12px 24px; min-height: 50px; border-radiu
 button.wide { width: 100%; }
 button.icon { padding: 6px 10px; }
 button.link { background: none; border: 0; padding: 0; min-height: 0; color: var(--gold); font-size: 12px; font-weight: 600; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+/* links that look like buttons (they can open in a new tab) */
+a.btn {
+  font-weight: 600; color: var(--text); background: var(--ink-3); text-decoration: none; white-space: nowrap;
+  border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 16px; min-height: 40px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: background .15s, border-color .15s;
+}
+a.btn:hover { background: var(--ink-4); border-color: #4a5f7d; }
+a.btn.small { padding: 5px 13px; min-height: 32px; font-size: 13px; border-radius: 8px; }
+a.btn.primary { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+a.btn.primary:hover { background: var(--gold-2); border-color: var(--gold-2); }
 input, select {
   font: inherit; color: var(--text); background: var(--ink-1); border: 1px solid var(--line-2); border-radius: 10px;
   padding: 9px 12px; min-height: 42px; width: 100%;
@@ -88,6 +98,9 @@ input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 9px; font: 700 19px/1 var(--serif); letter-spacing: .01em; white-space: nowrap; }
+/* the logo is the way home (your games), from anywhere */
+a.brand { color: inherit; text-decoration: none; margin-left: -6px; padding: 6px; border-radius: 9px; transition: background .15s; }
+a.brand:hover { background: rgba(255,255,255,.06); }
 .logo { width: 22px; height: 22px; }
 #roomInfo { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; justify-content: flex-end; }
 .game-meta { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-2); font-size: 14px; }
@@ -210,12 +223,22 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .start-card { display: grid; gap: 16px; }
 .start-go { display: grid; gap: 8px; text-align: center; }
 .start-note { text-align: center; }
-/* text and buttons side by side; the buttons drop below the text on phones */
-.resume-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 14px 14px 18px; border-color: rgba(242,184,75,.45); }
-.resume-text { flex: 1 1 190px; min-width: 0; display: grid; gap: 3px; }
-.resume-text p { font-weight: 600; overflow-wrap: anywhere; }
-.resume-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.resume-actions .ic { width: 14px; height: 14px; }
+/* Your games: one row per game, code, how far it is, who plays, and the way back in */
+.games-card { display: grid; gap: 4px; padding: 14px 14px 6px 16px; border-color: rgba(242,184,75,.45); }
+.games-card[hidden] { display: none; }
+.games-title { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); }
+.games { list-style: none; margin: 0; padding: 0; max-height: min(330px, 46vh); overflow-y: auto; }
+.game-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.game-row + .game-row { border-top: 1px solid var(--line); }
+.game-code { flex-shrink: 0; min-width: 58px; text-align: center; }
+.game-code.device { display: inline-flex; justify-content: center; padding: 4px 9px; color: var(--text-2); }
+.game-code .ic { width: 16px; height: 16px; }
+.game-row.turn .game-code { border-color: var(--gold); }
+.game-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.game-state { font-size: 14px; line-height: 1.35; }
+.game-state > .tag:first-child { margin-left: 0; }
+.game-who { font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 /* the way to the one-device setup: a quiet row under the main card */
 button.device-link { width: 100%; justify-content: flex-start; gap: 14px; padding: 12px 14px; text-align: left; font-weight: 400;
   background: transparent; border: 1px dashed var(--line-2); border-radius: var(--r-lg); }

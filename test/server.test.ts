@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { RoomInfo } from '../src/types.ts';
+import type { RoomInfo, SeatsAnswer } from '../src/types.ts';
 
 // The server reads DATA_DIR when it loads, so it is imported after setting it.
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'gem-test-'));
@@ -27,6 +27,7 @@ const post = (url: string, body: unknown): Promise<Answer> => fetch(base + url, 
 const infoOf = (code: string | undefined): Promise<RoomInfo> => fetch(`${base}/api/room/${code}/info`).then(async (r) => JSON.parse(await r.text()));
 
 // Opens a player's event stream and resolves once the first update arrives.
+// rest: everything the stream sends after that, until the server ends it.
 async function connect(code: string | undefined, token: string | undefined) {
   const ctl = new AbortController();
   const res = await fetch(`${base}/api/room/${code}/stream?token=${token}`, { signal: ctl.signal });
@@ -34,8 +35,12 @@ async function connect(code: string | undefined, token: string | undefined) {
   const reader = res.body.getReader();
   let buf = '';
   while (!buf.includes('data:')) buf += new TextDecoder().decode((await reader.read()).value);
-  reader.read().catch(() => {});
-  return ctl;
+  const rest = (async () => {
+    let more = '';
+    try { for (let r = await reader.read(); !r.done; r = await reader.read()) more += new TextDecoder().decode(r.value); } catch {}
+    return more;
+  })();
+  return Object.assign(ctl, { rest });
 }
 
 async function roomWithTwoPlayers() {
@@ -57,12 +62,13 @@ test('a connected player can leave mid-game: the server keeps running and a bot 
   streams.forEach((s) => s.abort());
 });
 
-test('the host can remove a connected player from the lobby', async () => {
+test('the host can remove a connected player from the lobby; their page is told the seat is gone', async () => {
   const { a, b, streams } = await roomWithTwoPlayers();
   const kicked = await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'kick', playerId: b.playerId });
   assert.strictEqual(kicked.status, 200);
   const info = await infoOf(a.code);
   assert.strictEqual(info.players, 2);
+  assert.match(await streams[1].rest, /event: gone\n/, 'the stream ends with a "gone" event');
   streams.forEach((s) => s.abort());
 });
 
@@ -119,4 +125,74 @@ test('saved rooms with an unknown chart are skipped on load instead of crashing 
   assert.ok(rooms.has('GOOD'));
   assert.ok(!rooms.has('BADC'));
   assert.ok(!rooms.has('BADG'));
+});
+
+// "Your games": what the home page asks about the seats a browser holds.
+const seatsOf = async (seats: unknown): Promise<{ status: number; body: SeatsAnswer; text: string }> => {
+  const r = await fetch(`${base}/api/seats`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seats }) });
+  const text = await r.text();
+  return { status: r.status, body: JSON.parse(text), text };
+};
+const summaryIn = (answer: SeatsAnswer, code: string | undefined) => {
+  const a = answer.seats[String(code)];
+  assert.ok(a && 'summary' in a, JSON.stringify(a));
+  return a.summary;
+};
+
+test('your games: each room in a few words, from each player\'s own seat', async () => {
+  const { a, b, streams } = await roomWithTwoPlayers();
+  const lobby = await seatsOf([{ code: a.code, token: a.token }]);
+  assert.strictEqual(lobby.status, 200);
+  assert.ok(lobby.body.build, 'the build, for the "game updated" bar');
+  assert.deepStrictEqual(summaryIn(lobby.body, a.code), {
+    state: 'lobby', round: 0, yourMove: false, host: true, won: null,
+    players: [{ name: 'Mia', isBot: false }, { name: 'Theo', isBot: false }, { name: 'Ada (bot)', isBot: true }],
+  });
+  await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'start' });
+  await post(`/api/room/${a.code}/action`, { token: a.token, action: { type: 'bid', amount: 2 } });
+  const ask = [{ code: a.code, token: a.token }];
+  const mia = summaryIn((await seatsOf(ask)).body, a.code);
+  const theo = summaryIn((await seatsOf([{ code: a.code, token: b.token }])).body, a.code);
+  assert.deepStrictEqual([mia.state, mia.round, mia.yourMove, mia.host], ['playing', 1, false, true], 'Mia has bid');
+  assert.deepStrictEqual([theo.state, theo.round, theo.yourMove, theo.host], ['playing', 1, true, false], 'Theo has not');
+  streams.forEach((s) => s.abort());
+});
+
+test('your games: nothing private, nothing about other rooms, and gone seats say why', async () => {
+  const { a, b, streams } = await roomWithTwoPlayers();
+  await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'start' });
+  await post(`/api/room/${a.code}/action`, { token: b.token, action: { type: 'bid', amount: 7 } });
+  const room = rooms.get(String(a.code));
+  assert.ok(room && room.game);
+  const touched = room.touched;
+  const other = await post('/api/create', { name: 'Zed' });
+  const { status, body, text } = await seatsOf([
+    { code: a.code, token: a.token },
+    { code: other.code, token: a.token }, // a real room, but not Mia's seat
+    { code: 'QQQQ', token: a.token }, // no such room
+    { code: 'bad', token: a.token }, // not a code: ignored
+  ]);
+  assert.strictEqual(status, 200);
+  assert.deepStrictEqual(Object.keys(body.seats).sort(), [a.code, other.code, 'QQQQ'].sort());
+  assert.deepStrictEqual(body.seats[String(other.code)], { gone: 'seat' });
+  assert.deepStrictEqual(body.seats.QQQQ, { gone: 'room' });
+  // only these fields: no hands, no sealed bids, no tokens, no deck
+  const mine = summaryIn(body, a.code);
+  assert.deepStrictEqual(Object.keys(mine).sort(), ['host', 'players', 'round', 'state', 'won', 'yourMove']);
+  for (const p of mine.players) assert.deepStrictEqual(Object.keys(p).sort(), ['isBot', 'name']);
+  for (const secret of ['hand', 'bid', 'token', 'deck', 'seed', 'record', String(b.token), String(a.token)]) assert.ok(!text.includes(secret), `${secret} in ${text}`);
+  assert.ok(!text.includes(':7') && !text.includes(' 7'), 'Theo\'s sealed bid of 7 is not in it');
+  assert.strictEqual(room.touched, touched, 'looking does not keep the room alive');
+  streams.forEach((s) => s.abort());
+});
+
+test('your games: a removed player\'s seat and a left seat are gone; bad requests are refused', async () => {
+  const { a, b, streams } = await roomWithTwoPlayers();
+  await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'kick', playerId: b.playerId });
+  assert.deepStrictEqual((await seatsOf([{ code: a.code, token: b.token }])).body.seats[String(a.code)], { gone: 'seat' });
+  await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'leave' }); // the last person: the room closes
+  assert.deepStrictEqual((await seatsOf([{ code: a.code, token: a.token }])).body.seats[String(a.code)], { gone: 'room' });
+  assert.strictEqual((await seatsOf('nope')).status, 400);
+  assert.strictEqual((await seatsOf(Array.from({ length: 51 }, () => ({ code: 'ABCD', token: 'x' })))).status, 400);
+  streams.forEach((s) => s.abort());
 });
