@@ -224,6 +224,14 @@ export interface Seat {
   isBot: boolean;
   /** Which bot plays the seat (a name in src/bots); seats saved before bots had names have none. */
   bot?: string;
+  /**
+   * The person's secret, never shown to the others (seat ids are: every
+   * player sees them). On the server it signs API calls; in a peer-to-peer
+   * room the guest sends it to take the seat back. Bots, people who left and
+   * the peer-to-peer host have none, and so do guest seats taken before
+   * guests had one (those still come back by id alone).
+   */
+  token?: string;
 }
 
 export interface Room {
@@ -239,6 +247,32 @@ export interface SeatView { id: string; name: string; isBot: boolean; bot: strin
 
 /** What an invite link shows of a server room before joining (GET /api/room/:code/info). */
 export interface RoomInfo { code: string; host: string | null; players: number; started: boolean; full: boolean }
+
+/**
+ * A room in a few words, for a player's "Your games" list. It is made from
+ * that player's own view (room.summary), so it shows nothing the view hides.
+ */
+export interface RoomSummary {
+  state: 'lobby' | 'playing' | 'over';
+  /** The round being played, or the last one once over; 0 in the lobby. */
+  round: number;
+  /** Everyone seated, clockwise. */
+  players: { name: string; isBot: boolean }[];
+  /** The game waits for this player (a bid, rock-paper-scissors, a reveal). */
+  yourMove: boolean;
+  /** This player runs the lobby. */
+  host: boolean;
+  /** Once over: whether this player won (or shared the win); null before. */
+  won: boolean | null;
+}
+
+/** POST /api/seats: for each room asked about, its summary or why the seat is gone. */
+export interface SeatsAnswer {
+  /** The server's code version (as RoomView.build). */
+  build: string;
+  /** By room code. gone: 'room', no such room (it ended, or expired); 'seat', the token is no longer seated there (removed by the host, or left mid-game). */
+  seats: Record<string, { summary: RoomSummary } | { gone: 'room' | 'seat' }>;
+}
 
 /** A room as one player sees it. */
 export interface RoomView {

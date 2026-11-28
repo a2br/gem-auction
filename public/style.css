@@ -71,12 +71,35 @@ button.big { font-size: 17px; padding: 12px 24px; min-height: 50px; border-radiu
 button.wide { width: 100%; }
 button.icon { padding: 6px 10px; }
 button.link { background: none; border: 0; padding: 0; min-height: 0; color: var(--gold); font-size: 12px; font-weight: 600; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+/* links that look like buttons (they can open in a new tab) */
+a.btn {
+  font-weight: 600; color: var(--text); background: var(--ink-3); text-decoration: none; white-space: nowrap;
+  border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 16px; min-height: 40px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: background .15s, border-color .15s;
+}
+a.btn:hover { background: var(--ink-4); border-color: #4a5f7d; }
+a.btn.small { padding: 5px 13px; min-height: 32px; font-size: 13px; border-radius: 8px; }
+a.btn.primary { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+a.btn.primary:hover { background: var(--gold-2); border-color: var(--gold-2); }
 input, select {
   font: inherit; color: var(--text); background: var(--ink-1); border: 1px solid var(--line-2); border-radius: 10px;
   padding: 9px 12px; min-height: 42px; width: 100%;
 }
 input::placeholder { color: #66748a; }
 input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+/* Selects are drawn here, not by the platform, so they match the inputs in
+   every browser (Safari ignores most styling on its native popup button). A
+   select has no pseudo-elements, so the chevron is a background image. */
+select {
+  -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 36px;
+  background: var(--ink-1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.75 6 6.25l4.5-4.5' fill='none' stroke='%23b3bfd0' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 13px center / 12px 8px;
+  transition: border-color .15s, background-color .15s;
+}
+select:hover:not(:disabled):not(:focus) { border-color: #4a5f7d; background-color: var(--ink-2); }
+select:disabled { opacity: .45; cursor: default; }
+/* the open list, where the platform draws it with these colours (Windows, Linux, Firefox) */
+select option { color: var(--text); background-color: var(--ink-2); }
+@media (forced-colors: active) { select { appearance: auto; background-image: none; } }
 .tag { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,.08); color: var(--text-2); margin-left: 6px; vertical-align: 2px; }
 .tag.gold { background: var(--gold-soft); color: var(--gold-2); }
 .tag.you { background: rgba(76,201,143,.15); color: var(--good); }
@@ -88,6 +111,9 @@ input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 9px; font: 700 19px/1 var(--serif); letter-spacing: .01em; white-space: nowrap; }
+/* the logo is the way home (your games), from anywhere */
+a.brand { color: inherit; text-decoration: none; margin-left: -6px; padding: 6px; border-radius: 9px; transition: background .15s; }
+a.brand:hover { background: rgba(255,255,255,.06); }
 .logo { width: 22px; height: 22px; }
 #roomInfo { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; justify-content: flex-end; }
 .game-meta { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-2); font-size: 14px; }
@@ -210,12 +236,22 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .start-card { display: grid; gap: 16px; }
 .start-go { display: grid; gap: 8px; text-align: center; }
 .start-note { text-align: center; }
-/* text and buttons side by side; the buttons drop below the text on phones */
-.resume-card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 14px 14px 18px; border-color: rgba(242,184,75,.45); }
-.resume-text { flex: 1 1 190px; min-width: 0; display: grid; gap: 3px; }
-.resume-text p { font-weight: 600; overflow-wrap: anywhere; }
-.resume-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.resume-actions .ic { width: 14px; height: 14px; }
+/* Your games: one row per game, code, how far it is, who plays, and the way back in */
+.games-card { display: grid; gap: 4px; padding: 14px 14px 6px 16px; border-color: rgba(242,184,75,.45); }
+.games-card[hidden] { display: none; }
+.games-title { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); }
+.games { list-style: none; margin: 0; padding: 0; max-height: min(330px, 46vh); overflow-y: auto; }
+.game-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.game-row + .game-row { border-top: 1px solid var(--line); }
+.game-code { flex-shrink: 0; min-width: 58px; text-align: center; }
+.game-code.device { display: inline-flex; justify-content: center; padding: 4px 9px; color: var(--text-2); }
+.game-code .ic { width: 16px; height: 16px; }
+.game-row.turn .game-code { border-color: var(--gold); }
+.game-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.game-state { font-size: 14px; line-height: 1.35; }
+.game-state > .tag:first-child { margin-left: 0; }
+.game-who { font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 /* the way to the one-device setup: a quiet row under the main card */
 button.device-link { width: 100%; justify-content: flex-start; gap: 14px; padding: 12px 14px; text-align: left; font-weight: 400;
   background: transparent; border: 1px dashed var(--line-2); border-radius: var(--r-lg); }
@@ -388,7 +424,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 
 /* the auction */
 .stage { grid-area: stage; display: flex; flex-direction: column; }
-.stage-row { flex: 1; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 0 4px; }
+/* Every card in the row (decks, lot, offer) shares one centreline: the 1st/2nd
+   labels hang under the offer cards out of the flow, and the row's bottom
+   padding keeps their room. */
+.stage-row { --label-gap: 8px; --label-h: 16px; flex: 1; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 0 calc(4px + var(--label-gap) + var(--label-h)); }
 .lot-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .lot-slot.live .pcard.lot { box-shadow: inset 0 0 0 3px rgba(255,255,255,.75), inset 0 0 0 4.7px rgba(0,0,0,.25), 0 0 0 3px var(--gold), 0 0 30px rgba(242,184,75,.35); }
 .lot-wrap { position: relative; }
@@ -397,9 +436,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .stage-arrow .ic { width: 26px; height: 26px; }
 .offer { display: flex; gap: 12px; }
 .offer.idle { opacity: .6; }
-.offer-slot { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.offer-slot { position: relative; display: flex; flex-direction: column; align-items: center; }
 .offer-slot.stake .pcard { box-shadow: inset 0 0 0 4px var(--ivory), inset 0 0 0 5px rgba(150,115,50,.28), 0 0 0 3px var(--gold), 0 0 22px rgba(242,184,75,.3); }
-.slot-label { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
+.slot-label { position: absolute; top: calc(100% + var(--label-gap)); left: 50%; transform: translateX(-50%); line-height: var(--label-h);
+  font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
 .offer-slot.stake .slot-label { color: var(--gold-2); }
 .bid-count { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .bid-count .pips { display: inline-flex; gap: 4px; }
@@ -629,7 +669,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .howsteps { grid-template-columns: repeat(2, 1fr); }
   .chart-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .lot-explain { left: 50%; top: calc(100% + 14px); transform: translateX(-50%); }
+  /* under the lot card, clear of the 1st/2nd labels under the offer cards */
+  .lot-explain { left: 50%; top: calc(100% + var(--label-gap) + var(--label-h) + 6px); transform: translateX(-50%); }
 }
 @media (max-width: 860px) {
   .meter, .meter-label { display: none; }
@@ -694,7 +735,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .seat-coll .pcard.lchip .k, .seat-coll .pcard.lchip .lk { display: none; }
   .seat-zone .seat-coll .empty-zone { font-size: 11.5px; }
 
-  .stage-row { gap: 8px; padding: 2px 0 0; }
+  .stage-row { --label-h: 14px; gap: 8px; padding: 2px 0 calc(var(--label-gap) + var(--label-h)); }
   .pcard.lg, .pcard.lot-empty { --w: 64px; }
   .deck, .deck .pcard { --w: 34px; }
   .deck-label { font-size: 10px; }
