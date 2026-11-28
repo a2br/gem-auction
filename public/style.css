@@ -140,7 +140,7 @@ button.ticket:hover:not(:disabled) { background: var(--ivory-2); border: 0; }
 .ticket .ic { width: 15px; height: 15px; }
 .plaque { display: inline-flex; align-items: baseline; gap: 7px; height: 34px; padding: 7px 12px 0; border-radius: 9px; background: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
 .plaque .k { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
-.plaque b { font: 700 19px/1 var(--serif); color: var(--gold-2); }
+.plaque b { font: 650 14.5px/1 var(--font); color: var(--text); }
 .rail-note { color: var(--text-3); font-size: 13px; white-space: nowrap; }
 /* the game's clock: the round, ringed by one segment per gem; won gems fill it clockwise */
 .clock { display: flex; align-items: center; gap: 10px; }
@@ -156,7 +156,8 @@ button.ticket:hover:not(:disabled) { background: var(--ivory-2); border: 0; }
 .dial-in b { font: 700 15px/1 var(--font); color: var(--text); }
 .dial-in .ic { width: 15px; height: 15px; color: var(--gold); }
 .clock-cap { display: grid; gap: 3px; white-space: nowrap; }
-.clock-cap b { font: 700 17px/1 var(--serif); color: var(--gold-2); }
+.clock-cap b { font: 650 14.5px/1 var(--font); color: var(--text); }
+.clock-cap b .num, .clock.over .clock-cap b { color: var(--gold-2); }
 .clock-cap > span { font-size: 12px; line-height: 1; color: var(--text-3); }
 /* the tray: icon tools; Leave/Quit spell themselves out when armed */
 .tray { align-items: center; padding: 3px; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line); }
@@ -810,7 +811,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .ticket { height: 28px; padding: 0 10px; font-size: 12px; letter-spacing: .1em; }
   .ticket.watch span { display: none; }
   .plaque { height: 30px; padding: 6px 9px 0; gap: 5px; }
-  .plaque b { font-size: 17px; }
+  .plaque b { font-size: 14px; }
   .rail-note { display: none; }
   .tools.tray button.icon { width: 34px; height: 34px; }
   .tools.tray button.armed { width: auto; padding: 0 10px; }
@@ -821,7 +822,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .dial-in { inset: 6px; }
   .clock { gap: 7px; }
   .clock-cap > span { display: none; }
-  .clock-cap b { font-size: 15px; }
+  .clock-cap b { font-size: 14px; }
   .tray .ic { width: 19px; height: 19px; }
   .home { padding: 22px 14px 40px; gap: 22px; }
   .hero h1, .home-top .hero h1 { font-size: 36px; }
