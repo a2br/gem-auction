@@ -2,7 +2,8 @@
 // right), the auction in the middle with missions on its left and the value
 // board on its right, and your own area (what to do now, coins, secret hand,
 // collection) in the dock along the bottom. On phones everything stacks and
-// the dock sticks to the bottom of the screen.
+// the dock sticks to the bottom of the screen; on a phone held sideways the
+// dock stands beside the table (style.css, "phones held sideways").
 
 import * as Config from '../../../game/config.ts';
 import * as Engine from '../../../game/engine.ts';
@@ -13,7 +14,7 @@ import { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPaus
 import { IN_ARTIFACT, page } from '../../state.ts';
 import { boardHtml } from '../../ui/board.ts';
 import { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } from '../../ui/cards.ts';
-import { $, $$, $app, $roomInfo } from '../../ui/dom.ts';
+import { $, $$, $app, $roomInfo, enterScreen } from '../../ui/dom.ts';
 import { displayName, esc } from '../../ui/html.ts';
 import { toast } from '../../ui/toast.ts';
 import { ICON } from '../../ui/icons.ts';
@@ -125,6 +126,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const logEl = document.querySelector('.drawer .log');
   const logScroll = logEl ? logEl.scrollTop : 0;
   $roomInfo.innerHTML = railHtml(view, g) + (watch ? '' : firstBar());
+  enterScreen(`table:${view.code ?? (watch ? 'watching' : 'local')}`);
   $app.innerHTML = `
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>

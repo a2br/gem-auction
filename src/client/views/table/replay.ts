@@ -4,7 +4,7 @@ import { localGame } from '../../play/local.ts';
 import { page } from '../../state.ts';
 import { boardHtml, NONE_HELD, PER_TYPE, valueAt } from '../../ui/board.ts';
 import { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } from '../../ui/cards.ts';
-import { $$, $app, $roomInfo } from '../../ui/dom.ts';
+import { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } from '../../ui/dom.ts';
 import { replayRail } from './rail.ts';
 import { displayName, esc, initial, list } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
@@ -22,7 +22,6 @@ let replay: { key: string | null; idx: number } | null = null; // while open; id
 export function openReplay(idx: number) {
   if (!reviewCache.rev) return;
   replay = { key: reviewCache.key, idx };
-  window.scrollTo(0, 0);
   page.redraw();
 }
 export function closeReplay() { replay = null; page.redraw(); }
@@ -165,7 +164,8 @@ function rpFrame(view: AnyView, g: View, rev: Review, i: number) {
 // value board) each keep the height of their tallest round, so the auction
 // cards between them hold still. Measured once per replay and width: every
 // round's version is laid out out of sight at that part's width. Not on
-// phones: there the auction comes first with nothing above it that changes,
+// phones, held upright or sideways (PHONE_LAYOUT): there the auction comes
+// first (in its column) with nothing above it that changes,
 // and a story kept as tall as the longest would leave a gap under most.
 const RP_PINS = [['seats', '.rp-seats'], ['story', '.rp-story'], ['missions', '.missions-zone .mission-grid'], ['values', '.zone.values']] as const;
 type RpPart = (typeof RP_PINS)[number][0];
@@ -176,7 +176,7 @@ function pinReplay(view: AnyView, g: View, rev: Review, key: string | null) {
   const root = document.querySelector<HTMLElement>('.replay');
   if (!root) return;
   const parts = RP_PINS.map(([k, sel]) => [k, root.querySelector<HTMLElement>(sel)] as const);
-  if (matchMedia('(max-width: 720px)').matches) {
+  if (matchMedia(PHONE_LAYOUT).matches) {
     for (const [, el] of parts) if (el) el.style.minHeight = '';
     return;
   }
@@ -259,6 +259,7 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
   </div>`;
 
   $roomInfo.innerHTML = replayRail();
+  enterScreen('replay');
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
     ${timeline}
     <section class="rp-seats" aria-label="Players, clockwise">${parts.seats}</section>
