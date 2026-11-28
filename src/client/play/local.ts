@@ -349,6 +349,8 @@ export function renderLocal(animate = true) {
     $app.insertAdjacentHTML('beforeend', curtainHtml(g, c, pname));
     curtainAt = performance.now();
     const go = document.getElementById('curtainGo');
+    // focus on its button, so a screen reader reads who takes the device (keys.ts guards it)
+    if (go) go.focus({ preventScroll: true });
     if (go) go.onclick = () => {
       const L = playing();
       L.viewer = L.anchor = c.id;

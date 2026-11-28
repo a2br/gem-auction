@@ -1,5 +1,7 @@
 // Finding elements, and two small behaviours shared by many controls.
 
+import { announce } from './announce.ts';
+
 /** The element with this id, which must exist and be a `type`. */
 export function byId<T extends HTMLElement>(id: string, type: abstract new () => T): T {
   const e = document.getElementById(id);
@@ -17,10 +19,18 @@ export const $roomInfo = $('roomInfo');
 // confirm() is unavailable in some frames: ask for a second click instead.
 export function confirmClick(btn: HTMLElement, fn: () => void, label = 'Click again to confirm') {
   if (btn.dataset.armed) return fn();
-  const old = btn.textContent;
+  const old = btn.innerHTML;
+  const name = btn.getAttribute('aria-label'); // a name of its own would hide the new words
   btn.dataset.armed = '1';
   btn.textContent = label;
-  setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = old; } }, 3000);
+  if (name !== null) btn.setAttribute('aria-label', label);
+  announce(label);
+  setTimeout(() => {
+    if (!btn.isConnected) return;
+    delete btn.dataset.armed;
+    btn.innerHTML = old;
+    if (name !== null) btn.setAttribute('aria-label', name);
+  }, 3000);
 }
 
 // A link the page follows itself, unless it is opened elsewhere (a modifier key, or not the main button).

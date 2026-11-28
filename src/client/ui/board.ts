@@ -51,10 +51,12 @@ export function boardHtml(chart: View['chart'], gemTypes: readonly Gem[], displa
     // (with all six revealed, the sixth gem and its "none held" label stand here instead)
     const val = now === null ? ''
       : `<b data-k="vv:${t}">${now}</b>${f !== n ? `<small class="vfin" title="At the end">→ ${fin === null ? '–' : fin}</small>` : ''}`;
+    // read out as the sentence in its title; what draws it is not
     return `<div class="vrow ${now === null ? 'all-out' : ''}" title="${title}">
-        <div class="vgem">${gem(t)}<span class="vname">${t}</span></div>
-        <div class="vtrack"><div class="vzero ${n === 0 ? 'cur' : ''}" data-v="${vals[0]}"></div><div class="vcells" data-k="vd:${t}">${cells.join('')}</div></div>
-        <div class="vval">${val}</div>
+        <span class="sr-only">${title}.</span>
+        <div class="vgem" aria-hidden="true">${gem(t)}<span class="vname">${t}</span></div>
+        <div class="vtrack" aria-hidden="true"><div class="vzero ${n === 0 ? 'cur' : ''}" data-v="${vals[0]}"></div><div class="vcells" data-k="vd:${t}">${cells.join('')}</div></div>
+        <div class="vval" aria-hidden="true">${val}</div>
       </div>`;
   }).join('');
 

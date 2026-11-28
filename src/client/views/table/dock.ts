@@ -8,7 +8,7 @@ import { isField } from '../../ui/dom.ts';
 import { cap, displayName, esc, initial, keycap, list } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
 import { reviewOf } from './review.ts';
-import { bidSlot, EMO, isOwn, pl, RPS_CHOICES } from './seat.ts';
+import { bidSlot, crown, EMO, isOwn, pl, RPS_CHOICES } from './seat.ts';
 import { tip, tipBtn, zoneTip } from './tips.ts';
 import type { OwnPlayerView, PlayerView, View } from '../../../game/types.ts';
 import type { AnyView, GameView } from '../../state.ts';
@@ -109,7 +109,7 @@ function handFan(g: View, me: OwnPlayerView, canReveal: boolean) {
     const now = g.currentValues[h];
     const next = valueAt(vals, g.valueDisplay[h] + 1);
     const what = next === null ? `all ${PER_TYPE} ${h} would be revealed, so nobody can hold ${h}` : `${h} goes from ${now} to ${next} each`;
-    return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
+    return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect" aria-hidden="true"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
   }).join('');
   return `<div class="fan ${canReveal ? 'pick' : ''}" data-k="hand:${me.id}">${cards}</div>`;
 }
@@ -156,20 +156,20 @@ export function dock(g: GameView, me: PlayerView, view: AnyView, canReveal: bool
   // (no data-k on the catch-up bar: the animations would re-enter it every
   // round; watching, only the status waits for the table, not the controls)
   return `<section class="dock ${mine ? 'acting' : ''}" data-k="seat:${me.id}" aria-label="${watch ? 'The bot you follow' : 'Your area'}">
-    <div class="dock-prompt" ${view.catchup || (watch && g.phase !== 'over') ? '' : 'data-k="prompt"'} aria-live="polite">${view.catchup ? catchUpBar(view.catchup) : g.phase === 'over' ? overBar(g) : watch ? watchBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
+    <div class="dock-prompt" ${view.catchup || (watch && g.phase !== 'over') ? '' : 'data-k="prompt"'}>${view.catchup ? catchUpBar(view.catchup) : g.phase === 'over' ? overBar(g) : watch ? watchBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
     <div class="dock-me">
       <div class="purse">
-        <div class="purse-name"><span class="avatar me">${esc(initial(me.name))}</span><b>${who}</b>${g.prevWinner === me.id ? `<span class="crown" data-k="crown:${me.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</div>
+        <div class="purse-name"><span class="avatar me" aria-hidden="true">${esc(initial(me.name))}</span><b>${who}</b>${g.prevWinner === me.id ? crown(me.id) : ''}</div>
         ${coins(me.coins, 'big', `coins:${me.id}`)}
-        ${me.locked ? `<div class="muted small">+ ${me.locked} locked</div>` : ''}
+        ${me.locked ? `<div class="muted small">+ ${me.locked} locked<span class="sr-only"> in investments</span></div>` : ''}
         <div class="purse-bid">${bidSlot(g, me)}</div>
       </div>
       <div class="hand-zone ${canReveal ? 'pick' : ''}">
-        <div class="zone-head">${watch ? `<h3 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h3>` : `<h3><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h3>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
+        <div class="zone-head">${watch ? `<h2 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h2>` : `<h2><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : '<span class="sr-only">Your </span>Hand'}<span class="sr-only"> (secret)</span></span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h2>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
         ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : !isOwn(me) ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
       </div>
       <div class="coll-zone">
-        <div class="zone-head"><h3>Collection</h3></div>
+        <div class="zone-head"><h2><span class="sr-only">${watch || multi ? `${who}’s` : 'Your'} </span>Collection</h2></div>
         <div class="seat-coll">${collection(g, me)}</div>
       </div>
     </div>
