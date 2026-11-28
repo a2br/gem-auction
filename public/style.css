@@ -641,16 +641,16 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .netbar { position: fixed; top: calc(var(--topbar-h) + 10px); left: 50%; transform: translateX(-50%); z-index: 50; padding: 7px 16px; border-radius: 99px; font-size: 13px; font-weight: 600; background: #3a2c0d; color: var(--gold-2); border: 1px solid var(--gold); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 .updatebar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 16px; border-radius: 99px; font-size: 14px; background: var(--ink-2); border: 1px solid var(--gold); box-shadow: 0 8px 26px rgba(0,0,0,.5); }
 
-/* table animations (anim.js) */
+/* table animations (anim.ts) */
 .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
-.fx-fly { position: absolute; perspective: 700px; will-change: transform; }
-.fx-flipper { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
-.fx-flipper > * { position: absolute !important; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.fx-flipper > .fx-back { transform: rotateY(180deg) !important; }
-.fx-fly .pcard { box-shadow: 0 12px 26px rgba(0,0,0,.5); animation: none !important; }
+/* a flight: copies of a card (fx-face) in stand-ins for its ancestors (fx-ctx, display: contents) */
+.fx-fly { position: absolute; left: 0; top: 0; }
+.fx-card, .fx-in, .fx-face { position: absolute; left: 0; top: 0; }
+.fx-face, .fx-face * { animation: none !important; transition: none !important; }
+.fx-ctx::before, .fx-ctx::after { content: none !important; }
+.fx-side { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.fx-shadow { position: absolute; left: 0; top: 0; box-shadow: 0 12px 26px rgba(0,0,0,.5); }
 .fx-coin { position: absolute; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1b8, #f2b84b 45%, #b9801d); box-shadow: 0 0 0 1px #8a5d10, 0 2px 0 #8a5d10; }
-.fx-token { position: absolute; width: 28px; height: 28px; perspective: 300px; }
-.fx-token .fx-flipper > .token { width: 28px; height: 28px; }
 .fx-banner { position: absolute; padding: 9px 20px; border-radius: 99px; font-size: 15px; font-weight: 500; white-space: nowrap; color: #fff;
   background: rgba(14,21,32,.96); border: 1px solid var(--gold); box-shadow: 0 10px 30px rgba(0,0,0,.55); }
 .fx-banner .gem { margin: 0 2px; }
