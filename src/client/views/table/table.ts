@@ -2,7 +2,8 @@
 // right), the auction in the middle with missions on its left and the value
 // board on its right, and your own area (what to do now, coins, secret hand,
 // collection) in the dock along the bottom. On phones everything stacks and
-// the dock sticks to the bottom of the screen.
+// the dock sticks to the bottom of the screen; on a phone held sideways the
+// dock stands beside the table (style.css, "phones held sideways").
 
 import * as Config from '../../../game/config.ts';
 import * as Engine from '../../../game/engine.ts';
@@ -12,7 +13,7 @@ import { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPaus
 import { page, state } from '../../state.ts';
 import { boardHtml } from '../../ui/board.ts';
 import { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } from '../../ui/cards.ts';
-import { $, $$, $app, $roomInfo, confirmClick } from '../../ui/dom.ts';
+import { $, $$, $app, $roomInfo, confirmClick, enterScreen } from '../../ui/dom.ts';
 import { displayName, esc } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
 import { rulesIfOpen, wireRules } from '../rules.ts';
@@ -146,6 +147,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
       ${view.local ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
         : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${state.session?.mode === 'host' ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="Leave">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`}
     </div>`;
+  enterScreen(`table:${view.code ?? (watch ? 'watching' : 'local')}`);
   $app.innerHTML = `${watch ? '' : firstBar()}
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>

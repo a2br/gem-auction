@@ -41,9 +41,12 @@
   --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* Touch: two quick taps (on the bid's + and −, say) don't zoom the page,
+   though pinching still does; and no grey flash over controls, which have
+   their own pressed look. */
+html { -webkit-text-size-adjust: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 body {
-  margin: 0; min-height: 100vh; font: 15px/1.45 var(--font); color: var(--text);
+  margin: 0; min-height: 100vh; min-height: 100svh; font: 15px/1.45 var(--font); color: var(--text);
   background: radial-gradient(1200px 700px at 50% -10%, #16233a 0%, transparent 70%), var(--bg);
 }
 h1, h2, h3, h4 { margin: 0; line-height: 1.2; }
@@ -68,13 +71,18 @@ button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   transition: background .15s, border-color .15s, transform .1s;
 }
-button:hover:not(:disabled) { background: var(--ink-4); border-color: #4a5f7d; }
 button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
-button.primary:hover:not(:disabled) { background: var(--gold-2); border-color: var(--gold-2); }
 button.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
-button.ghost:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: transparent; color: var(--text); }
+/* Hover looks only with a pointer that hovers: on a touch screen a tapped
+   button kept its hover colour until the next tap somewhere else. */
+@media (hover: hover) {
+  button:hover:not(:disabled) { background: var(--ink-4); border-color: #4a5f7d; }
+  button.primary:hover:not(:disabled) { background: var(--gold-2); border-color: var(--gold-2); }
+  button.ghost:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: transparent; color: var(--text); }
+}
+@media (hover: none) { button.primary:active:not(:disabled) { background: var(--gold-2); border-color: var(--gold-2); } }
 button.small { padding: 5px 11px; min-height: 32px; font-size: 13px; border-radius: 8px; }
 button.big { font-size: 17px; padding: 12px 24px; min-height: 50px; border-radius: 12px; }
 button.wide { width: 100%; }
@@ -86,15 +94,17 @@ a.btn {
   border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 16px; min-height: 40px;
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: background .15s, border-color .15s;
 }
-a.btn:hover { background: var(--ink-4); border-color: #4a5f7d; }
+@media (hover: hover) { a.btn:hover { background: var(--ink-4); border-color: #4a5f7d; } }
 a.btn.small { padding: 5px 13px; min-height: 32px; font-size: 13px; border-radius: 8px; }
 a.btn.primary { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
-a.btn.primary:hover { background: var(--gold-2); border-color: var(--gold-2); }
+@media (hover: hover) { a.btn.primary:hover { background: var(--gold-2); border-color: var(--gold-2); } }
 input, select {
   font: inherit; color: var(--text); background: var(--ink-1); border: 1px solid var(--line-2); border-radius: 10px;
   padding: 9px 12px; min-height: 42px; width: 100%;
 }
 input::placeholder { color: #66748a; }
+/* iOS zooms into a text box set under 16px when it takes focus, and stays zoomed */
+@media (pointer: coarse) { input, select { font-size: 16px; } }
 input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
 /* Selects are drawn here, not by the platform, so they match the inputs in
    every browser (Safari ignores most styling on its native popup button). A
@@ -116,7 +126,7 @@ select option { color: var(--text); background-color: var(--ink-2); }
 /* ---------- top bar ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 25; height: var(--topbar-h); display: flex; align-items: center; gap: 16px;
-  justify-content: space-between; padding: 0 18px; background: rgba(10,15,21,.88); backdrop-filter: blur(10px);
+  justify-content: space-between; padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); background: rgba(10,15,21,.88); backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 9px; font: 700 19px/1 var(--serif); letter-spacing: .01em; white-space: nowrap; }
@@ -133,7 +143,8 @@ a.brand:hover { background: rgba(255,255,255,.06); }
 .meter-label { white-space: nowrap; color: var(--text-3); font-size: 13px; }
 .tools { display: flex; gap: 2px; margin-left: auto; }
 
-main { min-height: calc(100vh - var(--topbar-h)); }
+/* phones held sideways: the notch and the rounded corners take the sides */
+main { min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h)); padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 
 /* ---------- gems ---------- */
 .gem { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.22em; flex-shrink: 0; }
@@ -249,18 +260,20 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .games-card { display: grid; gap: 4px; padding: 14px 14px 6px 16px; border-color: rgba(242,184,75,.45); }
 .games-card[hidden] { display: none; }
 .games-title { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); }
-.games { list-style: none; margin: 0; padding: 0; max-height: min(330px, 46vh); overflow-y: auto; }
-.game-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.games { list-style: none; margin: 0; padding: 0; max-height: min(330px, 46vh); max-height: min(330px, 46svh); overflow-y: auto; overscroll-behavior: contain; }
+.game-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; }
 .game-row + .game-row { border-top: 1px solid var(--line); }
 .game-code { flex-shrink: 0; min-width: 58px; text-align: center; }
 .game-code.device { display: inline-flex; justify-content: center; padding: 4px 9px; color: var(--text-2); }
 .game-code .ic { width: 16px; height: 16px; }
 .game-row.turn .game-code { border-color: var(--gold); }
-.game-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+/* the text keeps a readable width: where the buttons would squeeze it to a
+   word per line, they go under it, on the right */
+.game-text { flex: 1 1 150px; min-width: 0; display: grid; gap: 2px; }
 .game-state { font-size: 14px; line-height: 1.35; }
 .game-state > .tag:first-child { margin-left: 0; }
 .game-who { font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.game-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.game-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; margin-left: auto; }
 /* the way to the one-device setup: a quiet row under the main card */
 button.device-link { width: 100%; justify-content: flex-start; gap: 14px; padding: 12px 14px; text-align: left; font-weight: 400;
   background: transparent; border: 1px dashed var(--line-2); border-radius: var(--r-lg); }
@@ -276,7 +289,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .setup-note { text-align: center; margin-top: -6px; }
 .field { display: grid; gap: 6px; }
 .field-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
-.field-row { display: flex; align-items: center; gap: 10px; }
+.field-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .field-row select { width: auto; min-width: 72px; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 13px; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
@@ -291,7 +304,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .watch-row .seat-n .ic { width: 17px; height: 17px; }
 .watch-row select { flex: 1; }
 .watch-resume { padding: 12px 14px 12px 16px; border-color: rgba(242,184,75,.45); }
-.watch-resume > div { flex: 1; min-width: 0; }
+.watch-resume > div { flex: 1 1 160px; min-width: 0; }
+.watch-resume > button { margin-left: auto; }
 .how { display: grid; gap: 16px; }
 .home .how { margin-top: 20px; }
 .how-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -334,7 +348,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .code { font: 700 40px/1.1 var(--mono); letter-spacing: .22em; color: var(--gold-2); }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 4px; }
 .section-head h3, .zone-head h3 { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-2); }
-.seat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.seat-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .seat-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--ink-1); border: 1px solid var(--line); min-height: 52px; }
 .seat-row.empty { border-style: dashed; background: transparent; }
 .avatar.empty { border-style: dashed; background: transparent; }
@@ -362,6 +376,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .lobby-card { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 520px) {
   .seat-row { gap: 8px; padding: 8px; }
+  /* the name whole, its tags (host, you, the bot's level) under it if they don't fit beside it */
+  .seat-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; white-space: normal; }
+  .seat-who b { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seat-who .tag { margin-left: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seat-row .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .kick { padding: 5px 7px; }
   .kick .ic { display: block; width: 16px; height: 16px; }
@@ -378,7 +396,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(340px, 380px);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: "opps opps opps" "missions stage values" "dock dock dock";
-  min-height: calc(100vh - var(--topbar-h));
+  min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h));
   overflow-x: clip;
 }
 .zone { position: relative; background: rgba(255,255,255,.022); border: 1px solid rgba(255,255,255,.06); border-radius: 16px; padding: 12px 14px; min-width: 0; }
@@ -397,6 +415,15 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   display: grid; gap: 8px; align-content: start; min-width: 0; padding: 10px 12px; border-radius: 14px;
   background: linear-gradient(180deg, var(--ink-2), #111925); border: 1px solid var(--line); transition: box-shadow .2s, border-color .2s;
 }
+/* The name comes first: short of room the bot's level gives way (it was
+   the name that got cut, "Ada…"), and in a narrow seat it goes, with the
+   avatar (the name's initial again). */
+.seat-zone { container-type: inline-size; }
+.seat-name { display: flex; align-items: center; }
+.seat-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.seat-name .tag { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.seat-name .crown { flex-shrink: 0; }
+@container (max-width: 180px) { .seat-name .tag, .seat-head .avatar { display: none; } }
 .seat-zone.acting { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px rgba(242,184,75,.25); }
 .seat-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .seat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
@@ -476,7 +503,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 /* loan / investment explainer */
 .lot-help { position: absolute; top: -10px; right: -10px; z-index: 3; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%;
   background: var(--gold); color: var(--gold-ink); border: 2px solid var(--ink-1); font-weight: 800; font-size: 14px; }
-.lot-help:hover:not(:disabled) { background: var(--gold-2); border-color: var(--ink-1); transform: scale(1.08); }
+@media (hover: hover) { .lot-help:hover:not(:disabled) { background: var(--gold-2); border-color: var(--ink-1); transform: scale(1.08); } }
 .lot-explain { position: absolute; left: calc(100% + 16px); top: -20px; width: min(320px, 86vw); z-index: 16; display: grid; gap: 8px;
   background: var(--ink-2); border: 1px solid var(--gold); border-radius: 14px; padding: 14px 16px; font-size: 13.5px; line-height: 1.5; text-align: left; color: var(--text);
   box-shadow: 0 16px 40px rgba(0,0,0,.6); }
@@ -529,6 +556,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .fan .pcard + .pcard { margin-left: calc(var(--w) * -.22); }
 .hand-zone .zone-note { text-align: center; margin-top: 2px; }
 .coll-zone .seat-coll { gap: 8px 10px; }
+/* nothing won yet: say so rather than show an empty box under its title */
+.coll-zone .seat-coll:empty::before { content: 'Nothing yet'; font-size: 13px; color: var(--text-3); font-style: italic; }
 .peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 
 /* prompt: what to do now */
@@ -584,8 +613,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .tip-btn { width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 13px; font-weight: 800; background: transparent; border: 1.5px solid var(--line-2); color: var(--text-3); }
 .tip-btn:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: var(--text-3); color: var(--text); }
 .tip-btn.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
-.firstbar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px 0; color: var(--text-2); font-size: 14px; }
-.firstbar + .table { min-height: calc(100vh - var(--topbar-h) - 46px); }
+.firstbar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px 0; color: var(--text-2); font-size: 14px; white-space: nowrap; }
+.firstbar + .table { min-height: calc(100vh - var(--topbar-h) - 46px); min-height: calc(100svh - var(--topbar-h) - 46px); }
 
 /* ---------- "your move" spotlights ----------
    Reveal: the rest of the table dims; your hand lifts and glows, each card
@@ -612,8 +641,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .sent { pointer-events: none; opacity: .55; transition: opacity .15s; }
 
 /* ---------- overlays ---------- */
-.modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4,7,12,.66); backdrop-filter: blur(3px); }
-.modal-card { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: 16px; padding: 22px; border-radius: 20px; background: var(--ink-2); border: 1px solid var(--line-2); box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); background: rgba(4,7,12,.66); backdrop-filter: blur(3px); }
+.modal-card { width: min(560px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; display: grid; gap: 16px; padding: 22px; border-radius: 20px; background: var(--ink-2); border: 1px solid var(--line-2); box-shadow: 0 24px 60px rgba(0,0,0,.6); }
 .modal-card.wide { width: min(820px, 100%); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .modal-head h2 { font: 700 24px/1.15 var(--serif); }
@@ -649,16 +678,18 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 /* history */
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 28; width: min(380px, 92vw); display: flex; flex-direction: column; background: var(--ink-2); border-left: 1px solid var(--line-2); box-shadow: -20px 0 40px rgba(0,0,0,.4); transform: translateX(105%); transition: transform .22s var(--ease-out); }
 .drawer.open { transform: none; }
+.drawer { padding-right: env(safe-area-inset-right); }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .drawer-head h2 { font: 700 22px/1 var(--serif); }
-.log { flex: 1; overflow-y: auto; padding: 6px 16px 20px; }
+.log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 16px calc(20px + env(safe-area-inset-bottom)); }
 .log section { padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
 .log h4 { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--gold-2); margin-bottom: 4px; }
 .log p { font-size: 13.5px; color: var(--text-2); padding: 2px 0; }
 
 /* pass-and-play curtain */
-.curtain { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(6,10,16,.94); backdrop-filter: blur(16px); }
-.curtain-card { text-align: center; display: grid; gap: 14px; justify-items: center; max-width: 460px; }
+/* centred while it fits; taller than the screen (a phone held sideways), it scrolls instead of losing its top */
+.curtain { position: fixed; inset: 0; z-index: 40; display: flex; overflow-y: auto; overscroll-behavior: contain; padding: 20px max(20px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); background: rgba(6,10,16,.94); backdrop-filter: blur(16px); }
+.curtain-card { margin: auto; text-align: center; display: grid; gap: 14px; justify-items: center; max-width: 460px; }
 .curtain-lock { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--gold-soft); color: var(--gold-2); }
 .curtain-lock .ic { width: 26px; height: 26px; }
 .curtain-name { font: 700 48px/1.05 var(--serif); color: var(--gold-2); }
@@ -666,10 +697,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .recap { width: 100%; display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line); }
 
 /* bars and toasts */
-.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 60; max-width: calc(100vw - 32px); padding: 11px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.5); background: #5a1d24; border: 1px solid var(--bad); color: #fff; }
+.toast { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 60; max-width: calc(100vw - 32px); padding: 11px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.5); background: #5a1d24; border: 1px solid var(--bad); color: #fff; }
 .toast.ok { background: #123b2a; border-color: var(--good); }
 .netbar { position: fixed; top: calc(var(--topbar-h) + 10px); left: 50%; transform: translateX(-50%); z-index: 50; padding: 7px 16px; border-radius: 99px; font-size: 13px; font-weight: 600; background: #3a2c0d; color: var(--gold-2); border: 1px solid var(--gold); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-.updatebar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 16px; border-radius: 99px; font-size: 14px; background: var(--ink-2); border: 1px solid var(--gold); box-shadow: 0 8px 26px rgba(0,0,0,.5); }
+.updatebar { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 50; display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 16px; border-radius: 99px; font-size: 14px; background: var(--ink-2); border: 1px solid var(--gold); box-shadow: 0 8px 26px rgba(0,0,0,.5); }
 
 /* table animations (anim.ts) */
 .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
@@ -714,7 +745,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 @media (max-width: 720px) {
   :root { --topbar-h: 50px; }
   body { font-size: 15px; }
-  .topbar { padding: 0 10px; gap: 8px; }
+  .topbar { padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); gap: 8px; }
   .brand { font-size: 17px; }
   .brand-name { display: none; }
   #roomInfo { gap: 6px; justify-content: space-between; }
@@ -735,19 +766,36 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .howsteps, .rules-card .howsteps, .rules-more { grid-template-columns: 1fr; }
   .howstep { padding: 14px; gap: 6px; }
   .chart-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-  .chart-opt { padding: 8px 6px 6px; }
-  .chart-name { font-size: 12px; }
+  /* room for the longest chart name ("Scarcity") down to 320px */
+  .chart-opt { padding: 8px 4px 6px; }
+  .chart-name { font-size: 11.5px; }
   .chart-name b { display: block; font-size: 14px; }
   .chart-nums { display: none; }
   .bars { height: 26px; gap: 1.5px; }
   .lobby { padding: 16px 12px 40px; }
   .code { font-size: 34px; }
 
-  .table { grid-template-columns: minmax(0, 1fr); grid-template-areas: "opps" "stage" "values" "missions" "dock"; grid-template-rows: none; gap: 10px; padding: 8px 8px 0; min-height: calc(100vh - var(--topbar-h)); align-content: start; }
+  .modal { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); align-items: flex-end; }
+  .modal-card, .modal-card.wide { width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .final-values { gap: 5px; }
+  .fv { padding: 8px 2px; }
+  .ranking li { grid-template-columns: 30px minmax(0, 1fr) 48px; gap: 10px; }
+  .ranking .bar { display: none; }
+  .results h2 { font-size: 25px; }
+  .curtain-name { font-size: 40px; }
+  .fx-banner { white-space: normal; width: 88vw; text-align: center; border-radius: 16px; }
+}
+
+/* The table on phones, and on phones held sideways (short and wide), where
+   the board's column is as narrow as a phone's: see "phones held sideways". */
+@media (max-width: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
+  .table { grid-template-columns: minmax(0, 1fr); grid-template-areas: "opps" "stage" "values" "missions" "dock"; grid-template-rows: none; gap: 10px; padding: 8px 8px 0; min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h)); align-content: start; }
   .zone { padding: 10px; border-radius: 14px; }
   .zone-head { margin-bottom: 6px; }
   .opps, .n1 .opps, .n2 .opps { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(118px, 1fr); overflow-x: auto; gap: 8px; scrollbar-width: none; }
   .opps::-webkit-scrollbar { display: none; }
+  .opps { overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 0; }
+  .opps > .seat-zone { scroll-snap-align: start; }
   .seat-zone { padding: 8px 9px; gap: 5px; border-radius: 12px; }
   .seat-head { gap: 6px; }
   .seat-head .avatar { display: none; }
@@ -774,13 +822,18 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .stage-arrow .ic { width: 18px; height: 18px; }
   .slot-label { font-size: 9.5px; letter-spacing: .04em; }
   .last { font-size: 12.5px; margin-top: 8px; padding-top: 8px; }
-  .lot-explain { position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; transform: none; z-index: 30; }
+  .lot-explain { position: fixed; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; transform: none; z-index: 30; }
+  .lot-help { width: 22px; height: 22px; top: -11px; right: -11px; font-size: 12px; border-width: 1.5px; }
+  .lot-help::before { content: ''; position: absolute; inset: -9px; }
 
   .vrow { grid-template-columns: 62px 1fr 38px; gap: 6px; padding: 2px 0 12px; }
   .vgem > .gem { width: 20px; height: 20px; }
   .vname { font-size: 12px; }
-  .vslot, .vzero, .pcard.vslot { width: 29px; height: 30px; }
-  .pcard.vslot { --w: 29px; }
+  /* the steps follow the width (the chart's columns below too), so the
+     tracks stay inside the board on narrow phones */
+  .values { --step: clamp(22px, calc((100vw - 165px) / 6), 29px); }
+  .vslot, .vzero, .pcard.vslot { width: var(--step, 29px); height: 30px; }
+  .pcard.vslot { --w: var(--step, 29px); }
   .vval b { font-size: 20px; }
 
   .missions-zone { padding-bottom: 14px; }
@@ -794,9 +847,9 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .pcard.mission .reward { font-size: 16px; }
 
   /* the dock sticks to the bottom: what to do + your hand are always in reach */
-  .dock { position: sticky; bottom: 0; z-index: 12; margin: 0 -8px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); gap: 8px; border-radius: 18px 18px 0 0; border-bottom: 0; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
+  .dock { position: sticky; bottom: 0; z-index: 12; margin: 0 -8px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); gap: 6px; border-radius: 18px 18px 0 0; border-bottom: 0; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
   .dock.acting { box-shadow: 0 0 0 1px var(--gold), 0 -10px 30px rgba(0,0,0,.5); }
-  .prompt { grid-template-columns: 1fr; padding: 10px 12px; gap: 8px; }
+  .prompt { grid-template-columns: minmax(0, 1fr); padding: 8px 10px; gap: 6px; }
   .prompt-title { font-size: 16.5px; }
   .prompt-sub { font-size: 12.5px; }
   .prompt .rps { min-width: 0; }
@@ -805,7 +858,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .bidbox { flex: 1; justify-content: space-between; }
   .bidrow .bid-cap { display: none; }
   .tip-btn { width: 30px; height: 30px; }
-  .bidbox input { flex: 1; min-width: 0; }
+  .bidbox input { flex: 1; min-width: 0; width: 40px; }
   #bidBtn { flex-shrink: 0; padding: 0 22px; }
   .prompt.reveal, .prompt.catchup { grid-template-columns: minmax(0, 1fr) auto; }
   .prompt.catchup .prompt-title { font-size: 15px; }
@@ -826,39 +879,43 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .pcard.md { --w: 44px; }
   .fan.pick { gap: 10px; padding-bottom: 14px; }
   .fan.pick .pcard.md { --w: 50px; }
-  .modal { padding: 0; align-items: flex-end; }
-  .modal-card, .modal-card.wide { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
-  .final-values { gap: 5px; }
-  .fv { padding: 8px 2px; }
-  .ranking li { grid-template-columns: 30px minmax(0, 1fr) 48px; gap: 10px; }
-  .ranking .bar { display: none; }
-  .results h2 { font-size: 25px; }
-  .curtain-name { font-size: 40px; }
-  .fx-banner { white-space: normal; width: 88vw; text-align: center; border-radius: 16px; }
 }
 
 @media (max-width: 1280px) {
   .point-down .ic.side { display: none; }
   .point-down .ic:not(.side) { display: inline; }
 }
-@media (max-width: 720px) {
-  .stage .pcard.lg, .stage .pcard.lot-empty { --w: 62px; }
-  .stage .deck, .stage .deck .pcard { --w: 32px; }
-  /* compact seats: name + coins / bid status / hand count + collection */
-  .seat-zone { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head head" "slot label" "hand coll"; column-gap: 6px; row-gap: 5px; align-items: center; }
+@media (max-width: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
+  /* The auction row (two decks, the lot, the arrow, two offer cards) follows
+     the width, so it fits down to 280px instead of running off both edges. */
+  .stage .pcard.lg, .stage .pcard.lot-empty { --w: clamp(46px, 15.5vw, 62px); }
+  .stage .deck, .stage .deck .pcard { --w: clamp(24px, 8.5vw, 32px); }
+  .stage-row, .offer { gap: clamp(5px, 2vw, 8px); }
+  .stage .pcard.lot .kind { font-size: max(6.5px, calc(var(--w) * .14)); letter-spacing: .03em; }
+  /* round 1 has no last auction: no empty line under the cards */
+  .last { min-height: 0; margin-top: 6px; padding-top: 7px; }
+  .last:empty { display: none; }
+  /* compact seats: name + coins / bid status and hand count / the collection
+     across the whole width (beside the hand count it was squeezed into a
+     column that grew a row per chip); no collection, no row */
+  .seat-zone { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "head head head" "slot label hand" "coll coll coll"; column-gap: 6px; row-gap: 5px; align-items: center; }
   .seat-head { grid-area: head; }
   .seat-status { display: contents; }
   .seat-zone .bidslot { grid-area: slot; width: 24px; height: 24px; }
   .seat-zone .bidslot .token { width: 24px; height: 24px; font-size: 12px; }
   .seat-zone .bidlabel { grid-area: label; overflow: hidden; text-overflow: ellipsis; }
-  .seat-hand { grid-area: hand; margin-left: 0; align-self: center; }
+  .seat-hand { grid-area: hand; margin-left: 0; align-self: center; justify-self: end; }
   .seat-hand .pcard:nth-child(n+2) { display: none; }
+  .rp-hand .pcard:nth-child(n+2) { display: flex; } /* the replay shows every hand */
   .hand-n { margin-left: 3px; }
   .seat-zone .seat-coll { grid-area: coll; }
+  .seat-zone .seat-coll:empty { display: none; }
   .seat-zone .seat-coll .empty-zone { display: none; }
 
   /* compact dock: one row of coins / hand / collection under the prompt */
-  .dock-me { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "purse hand coll"; align-items: stretch; }
+  .dock-me { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "purse hand coll"; align-items: stretch; gap: 6px; }
+  .dock-me > div { padding: 6px 8px; }
+  .dock-me .zone-head { min-height: 0; margin-bottom: 3px; }
   .purse { min-width: 0; padding: 6px 8px !important; }
   .purse-name { display: none; }
   .purse .muted.small { font-size: 11px; }
@@ -875,7 +932,39 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   /* your reveal: the hand takes the whole row */
   .table.spot-reveal .dock-me > .purse, .table.spot-reveal .dock-me > .coll-zone { display: none; }
   .table.spot-reveal .dock-me { grid-template-columns: 1fr; grid-template-areas: "hand"; }
-  .fan.pick .pcard.md { --w: 52px; }
+  /* a hand of five to pick from fits side by side down to 280px */
+  .fan.pick { gap: clamp(6px, 2vw, 10px); }
+  .fan.pick .pcard.md { --w: clamp(40px, 13.5vw, 52px); }
+  .fan.pick .pcard .effect { padding: 1px 5px; font-size: clamp(10px, 3vw, 11.5px); }
+  .coll-zone .seat-coll:empty::before { font-size: 12px; }
+}
+/* Narrow phones: early on a hand of five takes most of the row and the
+   collection is empty, so it gives the hand its room rather than show a
+   sliver that clipped its own title; it comes back with the first gem won. */
+@media (max-width: 360px) {
+  .dock-me:has(> .coll-zone > .seat-coll:empty) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "purse hand"; }
+  .dock-me > .coll-zone:has(> .seat-coll:empty) { display: none; }
+  .coll-zone::before { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .coins.big { gap: 7px; }
+  .coins.big .coin { width: 19px; height: 19px; }
+  .coins.big b { font-size: 23px; }
+  .fan .pcard + .pcard { margin-left: calc(var(--w) * -.36); }
+}
+/* the narrowest (folded) phones: the auction row drops its arrow, and the
+   value board its colour names (gems differ by shape too), to fit */
+@media (max-width: 340px) {
+  .firstbar { gap: 4px; padding-inline: 8px; }
+  .firstbar > span { display: none; } /* "First game?": the button says it */
+  .chart-picker { gap: 4px; }
+  .chart-opt { padding: 7px 3px 5px; }
+  .chart-name { font-size: 10.5px; letter-spacing: -.01em; }
+}
+@media (max-width: 300px) {
+  .stage-arrow { display: none; }
+  .values { --step: clamp(20px, calc((100vw - 124px) / 6), 29px); }
+  .vrow { grid-template-columns: 22px minmax(0, 1fr) 34px; }
+  .vname { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .vp-axis { visibility: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -961,10 +1050,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(340px, 380px);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas: "time time time" "seats seats seats" "missions stage values" "nav nav nav";
-  min-height: calc(100vh - var(--topbar-h));
+  min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h));
 }
 .rp-time { grid-area: time; min-width: 0; }
-.rp-strip { position: relative; display: flex; gap: 4px; overflow-x: auto; padding: 3px 3px 6px; scrollbar-width: thin; }
+.rp-strip { position: relative; display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px 3px 6px; scrollbar-width: thin; }
 .rp-chip { flex: 0 0 auto; width: 46px; min-height: 0; padding: 4px 2px 3px; flex-direction: column; gap: 1px; border-radius: 9px; background: var(--ink-2); border-color: var(--line); font-weight: 600; line-height: 1.2; }
 .rp-cr { font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .rp-cw { height: 16px; display: inline-flex; align-items: center; gap: 1px; font-size: 11px; font-weight: 800; }
@@ -1034,7 +1123,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .mission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .vzero, .vp-col { width: 29px; }
+  .vzero, .vp-col { width: var(--step, 29px); }
   .vrow.vplot { --bar-max: 34px; }
   .vp-axis { font-size: 10px; }
   .vslot.sixth { right: 4px; top: 2px; }
@@ -1049,7 +1138,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .replay { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; grid-template-areas: "time" "stage" "seats" "values" "missions" "nav"; gap: 10px; padding: 8px 8px 0; }
   .replay .rp-seats, .replay.n4 .rp-seats, .replay.n5 .rp-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .replay.n3 .rp-seats { grid-template-columns: minmax(0, 1fr); }
-  .rp-seat { grid-template-areas: "head head" "slot label" "hand hand" "coll coll"; }
+  .rp-seat { grid-template-areas: "head head head" "slot label label" "hand hand hand" "coll coll coll"; }
   .rp-seat .bidslot { justify-content: flex-start; }
   .rp-seat .seat-hand { justify-self: start; }
   .rp-hand .pcard:nth-child(n+2) { display: flex; }
@@ -1064,7 +1153,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 }
 
 /* invite link */
-.invite-page { min-height: calc(100vh - var(--topbar-h)); display: grid; place-content: center; justify-items: center; gap: 18px; padding: 32px 16px; }
+.invite-page { min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h)); display: grid; place-content: center; justify-items: center; gap: 18px; padding: 32px 16px; }
 .invite-card { width: min(400px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; padding: 28px 24px; }
 .invite-card h1 { font: 700 30px/1.15 var(--serif); }
 .invite-card .hero-gems { margin-bottom: 4px; }
@@ -1112,15 +1201,16 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 
 /* Shorter desktop windows with the value chart: the chart under the tracks
    repeats each step's value in the same column, so the numbers under the
-   steps go and the chart is flatter, which keeps the table in the window. */
-@media (min-width: 721px) and (max-height: 860px) {
+   steps go and the chart is flatter, which keeps the table in the window.
+   Phones held sideways too (see there). */
+@media (min-width: 721px) and (max-height: 860px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
   .vrow:not(.vplot) { padding-bottom: 3px; }
   .vrow:not(.vplot) .vslot::after, .vrow:not(.vplot) .vzero::after { display: none; }
   .vrow.vplot { --bar-max: 26px; padding-top: 4px; }
 }
 /* Laptops this short use narrower steps: the chart's columns (and the 0 column)
    follow them so each value stays under its step. */
-@media (min-width: 721px) and (max-height: 720px) {
+@media (min-width: 721px) and (max-height: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
   .vzero, .vp-col { width: 22px; }
   .vslot, .vzero, .pcard.vslot { height: 22px; }
   .vrow.vplot { --bar-max: 18px; padding-top: 2px; margin-top: 0; }
@@ -1149,6 +1239,73 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 .keys-list { display: grid; grid-template-columns: 84px 1fr; gap: 8px 14px; align-items: center; margin: 0; }
 .keys-list dt { display: flex; gap: 4px; }
 .keys-list dd { margin: 0; font-size: 14px; color: var(--text-2); }
+
+/* =================== phones held sideways ===================
+   Short and wide (a phone in landscape): under the top bar there is room for
+   little more than the dock, which covered the whole table, auction and value
+   board included. Here the table is two columns: the board on the left as on
+   a phone (opponents, auction, values, missions; it scrolls), and the dock
+   beside it, always in view, so what is on auction and the value board stay
+   visible while you bid or reveal. The value board is the short-window one
+   (above), which fits under the top bar whole. */
+@media (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
+  :root { --topbar-h: 46px; }
+  .topbar { gap: 10px; }
+  /* the home page: the title at the top, not centred on the taller column beside it (below the fold) */
+  .home-top { align-items: start; }
+  .tools .lbl { display: none; }
+  .tools button.icon { width: 40px; height: 40px; padding: 0; }
+  .tools .ic { width: 20px; height: 20px; }
+  .meter { display: block; width: 56px; }
+  .table {
+    grid-template-columns: minmax(0, 1fr) clamp(272px, 40vw, 330px); grid-template-rows: none;
+    grid-template-areas: "opps dock" "stage dock" "values dock" "missions dock";
+    align-items: start; gap: 8px; padding: 8px 8px 12px;
+  }
+  .dock {
+    position: sticky; top: calc(var(--topbar-h) + 8px); bottom: auto; align-self: start; margin: 0;
+    max-height: calc(100vh - var(--topbar-h) - 16px); max-height: calc(100dvh - var(--topbar-h) - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+    grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px; border-radius: 16px; border-bottom: 1px solid var(--line-2); box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  .dock.acting { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 24px rgba(242,184,75,.16); }
+  .prompt.watch-bar { grid-template-columns: minmax(0, 1fr); }
+  .watch-ctl { justify-content: flex-start; }
+  .dock-me { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "purse hand" "coll coll"; }
+  .dock .pcard.md { --w: 42px; }
+  .fan { min-height: 0; }
+  .fan.pick { gap: clamp(6px, 1vw, 8px); }
+  .fan.pick .pcard.md { --w: clamp(40px, 6vw, 48px); }
+  .prompt-title { font-size: 16px; }
+  .values { --step: 22px; }
+  .vslot, .vzero, .pcard.vslot, .vp-col { width: var(--step); }
+  .pcard.vslot .gem { width: 14px; height: 14px; }
+  .vrow { grid-template-columns: 62px minmax(0, 1fr) 34px; }
+  .pcard.mission { min-height: 68px; }
+  /* the loan / investment explainer: over the board's column, not the dock */
+  .lot-explain { right: auto; width: min(380px, calc(60vw - 24px)); }
+  /* the replay alike: the round (auction and story) on the left, the players
+     beside it, so stepping shows the auction without scrolling down to it */
+  .replay { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "time time" "stage seats" "values missions" "nav nav"; align-items: start; gap: 8px; padding: 8px 8px 0; }
+  .replay .rp-seats, .replay.n3 .rp-seats, .replay.n4 .rp-seats, .replay.n5 .rp-seats { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  /* its auction is half the width, not the whole: smaller cards */
+  .replay .stage .pcard.lg, .replay .stage .pcard.lot-empty { --w: clamp(46px, 8vw, 62px); }
+  .replay .stage .deck, .replay .stage .deck .pcard { --w: clamp(24px, 4.4vw, 32px); }
+  .rp-nav { align-self: end; margin: 0 -8px; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
+  .rp-nav button { min-width: 0; min-height: 38px; padding: 6px 14px; }
+  .rp-keys { display: none; }
+}
+
+/* Phones (and phones held sideways): the bottom of the screen is your dock,
+   where you bid, so an error or the update notice comes in under the top bar
+   instead of over the bid box. Long-pressing a card doesn't select its text. */
+@media (max-width: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
+  .toast, .updatebar { top: calc(var(--topbar-h) + 10px); bottom: auto; }
+}
+@media (pointer: coarse) {
+  .table, .replay, .curtain { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .table input { -webkit-user-select: text; user-select: text; }
+}
+
 
 </style>
 </head>
@@ -2803,7 +2960,24 @@ const all =                    (selector        , type                      , ro
 const $$ = (selector        ) => all(selector, HTMLElement);
 
 const $app = $('app');
+/**
+ * Where the table and the replay are laid out for a phone: a phone, or one
+ * held sideways (short and wide). The same query as style.css's block that
+ * starts "The table on phones".
+ */
+const PHONE_LAYOUT = '(max-width: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px)';
 const $roomInfo = $('roomInfo');
+// The screen on show (the home page, a setup, a lobby, a table, the replay).
+// Each is drawn in place of the last, so a new one would open as far down as
+// the last was scrolled: on a phone, where you scroll down to a Start button,
+// a game opened halfway down the table. A different screen starts at the top;
+// the same one (a table redrawn on every move) stays where it is.
+let shownScreen = '';
+function enterScreen(name        ) {
+  if (name === shownScreen) return;
+  shownScreen = name;
+  window.scrollTo(0, 0);
+}
 // confirm() is unavailable in some frames: ask for a second click instead.
 function confirmClick(btn             , fn            , label = 'Click again to confirm') {
   if (btn.dataset.armed) return fn();
@@ -2822,7 +2996,7 @@ const sameTabClick = (fn            ) => (e            ) => {
 /** Whether an element takes typing (a text box, a select, an editable element). */
 const isField = (a         ) => (a instanceof HTMLElement && a.isContentEditable) || ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName);
 
-return { byId, $, all, $$, $app, $roomInfo, confirmClick, sameTabClick, isField };
+return { byId, $, all, $$, $app, PHONE_LAYOUT, $roomInfo, enterScreen, confirmClick, sameTabClick, isField };
 })();
 __modules["src/client/ui/toast.ts"] = (function () {
 // Short messages at the bottom of the page (errors, "Copied").
@@ -3964,7 +4138,7 @@ __modules["src/client/pacing.ts"] = (function () {
 const { hasGame, page, store } = __modules["src/client/state.ts"];
 const { create: createAnim } = __modules["src/client/ui/anim.ts"];
 const { lotCard } = __modules["src/client/ui/cards.ts"];
-const { $app } = __modules["src/client/ui/dom.ts"];
+const { $app, PHONE_LAYOUT } = __modules["src/client/ui/dom.ts"];
 const { cap, esc } = __modules["src/client/ui/html.ts"];
                                              
                                           
@@ -4020,11 +4194,17 @@ function draw(v                          , animate         ) {
   const table = $app.querySelector('.table');
   if (table && spot) spotTimer = setTimeout(() => {
     table.classList.add('spot-on');
-    // phones: bring the value board (where the gem lands) into view above the dock
+    // phones: bring the value board (where the gem lands) into view, above
+    // the dock, or beside it on a phone held sideways (style.css, "phones held
+    // sideways"); too tall for the room left, its top (the tracks) stays in view
     const vb = table.querySelector('.values');
     const dk = table.querySelector('.dock');
-    if (spot === 'reveal' && vb && dk && window.matchMedia('(max-width: 720px)').matches) {
-      const gap = vb.getBoundingClientRect().bottom - dk.getBoundingClientRect().top + 8;
+    if (spot === 'reveal' && vb && dk && window.matchMedia(PHONE_LAYOUT).matches) {
+      const b = vb.getBoundingClientRect(), k = dk.getBoundingClientRect();
+      const floor = k.left >= b.right - 1 ? window.innerHeight : k.top;
+      const bar = document.querySelector('.topbar');
+      const ceiling = bar ? bar.getBoundingClientRect().bottom : 0;
+      const gap = Math.min(b.bottom - floor + 8, b.top - ceiling - 8);
       if (gap > 0) window.scrollBy({ top: gap, behavior: speedName === 'off' ? 'auto' : 'smooth' });
     }
   }, d ? d + 150 : 30);
@@ -5143,7 +5323,7 @@ const { localGame } = __modules["src/client/play/local.ts"];
 const { page } = __modules["src/client/state.ts"];
 const { boardHtml, NONE_HELD, PER_TYPE, valueAt } = __modules["src/client/ui/board.ts"];
 const { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } = __modules["src/client/ui/cards.ts"];
-const { $$, $app, $roomInfo } = __modules["src/client/ui/dom.ts"];
+const { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } = __modules["src/client/ui/dom.ts"];
 const { displayName, esc, initial, list } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { byColour, judged, netCls, playerIn, reviewCache, reviewOf, signed, worthText } = __modules["src/client/views/table/review.ts"];
@@ -5160,7 +5340,6 @@ let replay                                             = null; // while open; id
 function openReplay(idx        ) {
   if (!reviewCache.rev) return;
   replay = { key: reviewCache.key, idx };
-  window.scrollTo(0, 0);
   page.redraw();
 }
 function closeReplay() { replay = null; page.redraw(); }
@@ -5303,7 +5482,8 @@ function rpFrame(view         , g      , rev        , i        ) {
 // value board) each keep the height of their tallest round, so the auction
 // cards between them hold still. Measured once per replay and width: every
 // round's version is laid out out of sight at that part's width. Not on
-// phones: there the auction comes first with nothing above it that changes,
+// phones, held upright or sideways (PHONE_LAYOUT): there the auction comes
+// first (in its column) with nothing above it that changes,
 // and a story kept as tall as the longest would leave a gap under most.
 const RP_PINS = [['seats', '.rp-seats'], ['story', '.rp-story'], ['missions', '.missions-zone .mission-grid'], ['values', '.zone.values']]         ;
                                           
@@ -5314,7 +5494,7 @@ function pinReplay(view         , g      , rev        , key               ) {
   const root = document.querySelector             ('.replay');
   if (!root) return;
   const parts = RP_PINS.map(([k, sel]) => [k, root.querySelector             (sel)]         );
-  if (matchMedia('(max-width: 720px)').matches) {
+  if (matchMedia(PHONE_LAYOUT).matches) {
     for (const [, el] of parts) if (el) el.style.minHeight = '';
     return;
   }
@@ -5399,6 +5579,7 @@ function renderReplay(view         , g      , rev        , rp                   
   $roomInfo.innerHTML = `
     <div class="game-meta"><span class="round">Replay</span><span class="meter-label">all cards face up</span></div>
     <div class="tools"><button class="small ghost icon" id="closeReplay" title="Back to the results (Esc)" aria-label="Close the replay">${ICON.close}<span class="lbl">Close replay</span></button></div>`;
+  enterScreen('replay');
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
     ${timeline}
     <section class="rp-seats" aria-label="Players, clockwise">${parts.seats}</section>
@@ -6352,7 +6533,7 @@ const Config = __modules["src/game/config.ts"];
 const { goHome } = __modules["src/client/nav.ts"];
 const { LOCAL_KEY, startLocal } = __modules["src/client/play/local.ts"];
 const { store } = __modules["src/client/state.ts"];
-const { $, $app, all, byId } = __modules["src/client/ui/dom.ts"];
+const { $, $app, all, byId, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { esc } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { botOptions, chartPicker } = __modules["src/client/ui/pickers.ts"];
@@ -6410,6 +6591,7 @@ function wireLocalSetup() {
 // Pass-and-play setup, on its own screen: who is at the device, bots, chart.
 function renderDeviceSetup() {
   document.title = 'Play on this device · Gem Auction';
+  enterScreen('device');
   $app.innerHTML = `
     <div class="setup-page">
       <button class="ghost small back-link" id="backHome">${ICON.left}<span>Back</span></button>
@@ -6431,7 +6613,7 @@ const { joinRoom } = __modules["src/client/play/p2p/rooms.ts"];
 const { busy, post, takeServerSeat } = __modules["src/client/play/server.ts"];
 const { STATIC, store } = __modules["src/client/state.ts"];
 const { heroGems } = __modules["src/client/ui/cards.ts"];
-const { $, $app, $roomInfo, byId } = __modules["src/client/ui/dom.ts"];
+const { $, $app, $roomInfo, byId, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { displayName, esc } = __modules["src/client/ui/html.ts"];
 const { rulesIfOpen, rulesTool, wireRules } = __modules["src/client/views/rules.ts"];
                                                     
@@ -6441,6 +6623,7 @@ const { rulesIfOpen, rulesTool, wireRules } = __modules["src/client/views/rules.
 function renderInvite(code        ) {
   document.title = `Join room ${code} · Gem Auction`;
   $roomInfo.innerHTML = rulesTool();
+  enterScreen(`invite:${code}`);
   $app.innerHTML = `
     <div class="invite-page">
       <section class="card invite-card">
@@ -6493,7 +6676,7 @@ const Config = __modules["src/game/config.ts"];
 const { goHome, setPlace } = __modules["src/client/nav.ts"];
 const { savedLocalGame, startLocal, WATCH_KEY, watchSetup } = __modules["src/client/play/local.ts"];
 const { page } = __modules["src/client/state.ts"];
-const { $, $app, all, byId } = __modules["src/client/ui/dom.ts"];
+const { $, $app, all, byId, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { displayName, esc, list } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { botOptions, chartPicker } = __modules["src/client/ui/pickers.ts"];
@@ -6506,6 +6689,7 @@ function renderWatchSetup() {
   document.title = 'Watch bots play · Gem Auction';
   const { levels, chart } = watchSetup();
   const resume = savedLocalGame(WATCH_KEY);
+  enterScreen('watch');
   $app.innerHTML = `
     <div class="setup-page">
       <button class="ghost small back-link" id="backHome">${ICON.left}<span>Back</span></button>
@@ -6565,7 +6749,7 @@ const { joinRoom } = __modules["src/client/play/p2p/rooms.ts"];
 const { busy, noticeBuild, post, takeServerSeat } = __modules["src/client/play/server.ts"];
 const { IN_ARTIFACT, page, STATIC, store } = __modules["src/client/state.ts"];
 const { heroGems } = __modules["src/client/ui/cards.ts"];
-const { $, $app, $roomInfo, all, byId, confirmClick, sameTabClick } = __modules["src/client/ui/dom.ts"];
+const { $, $app, $roomInfo, all, byId, confirmClick, enterScreen, sameTabClick } = __modules["src/client/ui/dom.ts"];
 const { esc, list, whoPlays } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { toast } = __modules["src/client/ui/toast.ts"];
@@ -6701,6 +6885,7 @@ function renderHome() {
   const savedName = store.getItem('gemauction.name') || '';
   const next = IN_ARTIFACT ? 'Next, share the room code with friends or add bots.' : 'Next, invite friends with a link or add bots.';
   const artifactNote = IN_ARTIFACT ? '<p class="muted small start-note">Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).</p>' : '';
+  enterScreen('home');
   $app.innerHTML = `
     <div class="home">
       <div class="home-top">
@@ -6778,7 +6963,7 @@ const { inviteLink } = __modules["src/client/nav.ts"];
 const { leaveGame, lobby } = __modules["src/client/play/actions.ts"];
 const { post } = __modules["src/client/play/server.ts"];
 const { IN_ARTIFACT, page, state, store } = __modules["src/client/state.ts"];
-const { $, $$, $app, all, byId, confirmClick } = __modules["src/client/ui/dom.ts"];
+const { $, $$, $app, all, byId, confirmClick, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { displayName, esc, initial } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { botOptions, botTag, chartPicker } = __modules["src/client/ui/pickers.ts"];
@@ -6828,6 +7013,7 @@ function renderLobby() {
     : `<p class="muted small seat-note">Sitting around one table? ${isHost ? `Drag the players into the order you sit in. You have ${sides}.` : `You should have ${sides}. The host can change the order.`}</p>`;
   const active = document.activeElement;
   const focused = active instanceof HTMLElement ? active.dataset.grip : null;
+  enterScreen(`lobby:${view.code}`);
   $app.innerHTML = `
     <div class="lobby">
       <section class="card lobby-card">
@@ -7103,7 +7289,8 @@ __modules["src/client/views/table/table.ts"] = (function () {
 // right), the auction in the middle with missions on its left and the value
 // board on its right, and your own area (what to do now, coins, secret hand,
 // collection) in the dock along the bottom. On phones everything stacks and
-// the dock sticks to the bottom of the screen.
+// the dock sticks to the bottom of the screen; on a phone held sideways the
+// dock stands beside the table (style.css, "phones held sideways").
 
 const Config = __modules["src/game/config.ts"];
 const Engine = __modules["src/game/engine.ts"];
@@ -7113,7 +7300,7 @@ const { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPause
 const { page, state } = __modules["src/client/state.ts"];
 const { boardHtml } = __modules["src/client/ui/board.ts"];
 const { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } = __modules["src/client/ui/cards.ts"];
-const { $, $$, $app, $roomInfo, confirmClick } = __modules["src/client/ui/dom.ts"];
+const { $, $$, $app, $roomInfo, confirmClick, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { displayName, esc } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { rulesIfOpen, wireRules } = __modules["src/client/views/rules.ts"];
@@ -7247,6 +7434,7 @@ function renderGame(view                          )       {
       ${view.local ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
         : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${state.session?.mode === 'host' ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="Leave">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`}
     </div>`;
+  enterScreen(`table:${view.code ?? (watch ? 'watching' : 'local')}`);
   $app.innerHTML = `${watch ? '' : firstBar()}
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>
@@ -7377,7 +7565,7 @@ __modules["src/client/views/waiting.ts"] = (function () {
 const { go } = __modules["src/client/nav.ts"];
 const { resetPacing } = __modules["src/client/pacing.ts"];
 const { takeOverHosting } = __modules["src/client/play/p2p/rooms.ts"];
-const { $, $app, $roomInfo } = __modules["src/client/ui/dom.ts"];
+const { $, $app, $roomInfo, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { esc } = __modules["src/client/ui/html.ts"];
 const { rulesIfOpen, rulesTool, wireRules } = __modules["src/client/views/rules.ts"];
 
@@ -7386,6 +7574,7 @@ function renderConnecting(code        ) {
   resetPacing();
   document.title = `Room ${code} · Gem Auction`;
   $roomInfo.innerHTML = '';
+  enterScreen(`connecting:${code}`);
   $app.innerHTML = `<div class="connecting"><span class="token wait"><i></i><i></i><i></i></span><span>Connecting to room ${esc(code)}…</span><button class="small ghost" id="cancelConn">Cancel</button></div>`;
   $('cancelConn').onclick = () => go(null);
 }
@@ -7395,6 +7584,7 @@ function renderHostedElsewhere(code        , asked         ) {
   resetPacing();
   document.title = `Room ${code} · Gem Auction`;
   $roomInfo.innerHTML = rulesTool();
+  enterScreen(`elsewhere:${code}`);
   $app.innerHTML = `
     <div class="invite-page">
       <section class="card invite-card">

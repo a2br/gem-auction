@@ -5,7 +5,7 @@
 import { hasGame, page, store } from './state.ts';
 import { create as createAnim } from './ui/anim.ts';
 import { lotCard } from './ui/cards.ts';
-import { $app } from './ui/dom.ts';
+import { $app, PHONE_LAYOUT } from './ui/dom.ts';
 import { cap, esc } from './ui/html.ts';
 import type { View } from '../game/types.ts';
 import type { AnyView } from './state.ts';
@@ -61,11 +61,17 @@ export function draw(v: AnyView & { game: View }, animate: boolean) {
   const table = $app.querySelector('.table');
   if (table && spot) spotTimer = setTimeout(() => {
     table.classList.add('spot-on');
-    // phones: bring the value board (where the gem lands) into view above the dock
+    // phones: bring the value board (where the gem lands) into view, above
+    // the dock, or beside it on a phone held sideways (style.css, "phones held
+    // sideways"); too tall for the room left, its top (the tracks) stays in view
     const vb = table.querySelector('.values');
     const dk = table.querySelector('.dock');
-    if (spot === 'reveal' && vb && dk && window.matchMedia('(max-width: 720px)').matches) {
-      const gap = vb.getBoundingClientRect().bottom - dk.getBoundingClientRect().top + 8;
+    if (spot === 'reveal' && vb && dk && window.matchMedia(PHONE_LAYOUT).matches) {
+      const b = vb.getBoundingClientRect(), k = dk.getBoundingClientRect();
+      const floor = k.left >= b.right - 1 ? window.innerHeight : k.top;
+      const bar = document.querySelector('.topbar');
+      const ceiling = bar ? bar.getBoundingClientRect().bottom : 0;
+      const gap = Math.min(b.bottom - floor + 8, b.top - ceiling - 8);
       if (gap > 0) window.scrollBy({ top: gap, behavior: speedName === 'off' ? 'auto' : 'smooth' });
     }
   }, d ? d + 150 : 30);
