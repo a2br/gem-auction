@@ -1,51 +1,54 @@
-// Gene-driven computer player. Every decision is a small formula over what its
-// own seat can see (its viewFor() view), and a genome (the numbers listed in
-// GENES) sets the weights. Genomes are evolved by self-play (selfplay/train.ts);
-// the difficulty levels in levels.ts are genomes picked from that training.
+// The bot. Each decision is a weighted sum of a few numbers its seat can see,
+// all measured in coins: a bid is sum(weight × feature), rounded and kept
+// between 0 and what it may bid. Which gem to reveal is the colour with the
+// highest weighted score. The weights are evolved by self-play
+// (selfplay/train.ts); each level in levels.ts is one set of weights.
 
 import * as C from '../config.ts';
 import { field } from '../util.ts';
-import type { Action, Gem, GemCounts, InvestSpec, LoanSpec, Lot, OwnPlayerView, PlayerView, Rng, Rps, View } from '../types.ts';
+import type { Action, Gem, GemCounts, Lot, MissionSpec, OwnPlayerView, Rng, Rps, View } from '../types.ts';
 
 const THROWS: Rps[] = ['rock', 'paper', 'scissors'];
 
-// [name, low, high, meaning]. Random genomes are drawn from [low, high] and
-// mutations stay inside it.
-export const GENES = [
-  // Treasure: value = expected worth of the gems (+ missions); bid a share of it.
-  ['shade', 0, 1.5, 'Share of a lot\'s value it bids at the start of the game'],
-  ['shadeLate', -1, 1, 'Change of that share by the end of the game'],
-  ['shadeCrowd', -0.3, 0.3, 'Change of that share per player above 4'],
-  ['deny', 0, 1.5, 'Weight on the mission points the lot would give the rival who wants it most'],
-  ['partial', 0, 1, 'Credit for half-finished missions'],
-  ['budget', 0, 3, 'Spending cap per gem, as a multiple of the going rate (table cash / gems left)'],
-  ['budgetLate', -2, 2, 'Change of that cap by the end of the game'],
-  ['budgetMine', 0, 3, 'Floor on that cap, as a multiple of its own coins per gem it can expect to win'],
-  ['snipe', 0, 1, 'How far it moves its bid toward one coin above the best predicted rival bid'],
-  ['ceiling', 0.1, 1.6, 'Most it will pay, as a multiple of value'],
-  ['jitter', 0, 0.6, 'Random noise on bids'],
-  // Investment: the bid comes back plus the bonus, but locked coins can't buy gems.
-  ['invest', 0, 3, 'Investment bid, as a multiple of the bonus'],
-  ['investCap', 0, 1, 'Most of its coins it locks on an investment'],
-  ['investLate', 0.5, 1.05, 'Game progress after which it locks much more'],
-  ['investLateCap', 0, 1, 'Share of its coins it locks after that point'],
-  // Loan: costs exactly the bid in the end; the cash helps when short.
-  ['loan', 0, 1.2, 'Loan bid, as a multiple of the amount, scaled by how short of cash it is'],
-  ['loanNeed', 1, 15, 'Coins per remaining gem (per player) below which it feels short'],
-  ['loanStop', 0.3, 1.05, 'Game progress after which it stops bidding on loans'],
-  // Reveal: which hand gem to show after winning.
-  ['revMine', -3, 3, 'Reveal colours whose value step helps its own collection'],
-  ['revRival', -3, 3, 'Reveal colours whose value step helps the best-placed rival'],
-  ['revHand', -3, 3, 'Reveal colours it holds several of in hand'],
-  ['revOffer', -3, 3, 'Reveal colours that are on offer now'],
-] as const;
-export const GENE_NAMES = GENES.map((g) => g[0]);
+// For each decision, its features in order: [name, meaning]. A level holds
+// one weight per feature, in the same order.
+export const FEATURES = {
+  treasure: [
+    ['one', 'A constant 10 coins'],
+    ['worth', 'Expected final value of the gems in the lot, computed exactly'],
+    ['worthLate', 'worth × share of the game gone'],
+    ['missionsDone', 'Rewards of the missions the lot would complete for me'],
+    ['missionsHalf', 'Rewards of the missions it moves forward, × the share of their gems it adds'],
+    ['myCash', 'My coins per gem I can expect to win (gems left / players), × gems in the lot'],
+    ['tableCash', 'Coins at the table per gem left, × gems in the lot'],
+    ['rivalCash', 'Coins of the richest rival'],
+  ],
+  invest: [
+    ['one', 'A constant 10 coins'],
+    ['bonus', 'The investment bonus'],
+    ['myCoins', 'My coins'],
+    ['myCoinsLate', 'My coins × share of the game gone'],
+  ],
+  loan: [
+    ['one', 'A constant 10 coins'],
+    ['amount', 'The loan amount'],
+    ['myCash', 'My coins per gem I can expect to win'],
+    ['amountLate', 'Loan amount × share of the game gone'],
+  ],
+  reveal: [
+    ['mine', 'Next value step of the colour × how many of it I have collected'],
+    ['rival', 'Next value step of the colour × the most any rival has collected'],
+  ],
+} as const;
 
-export type GeneName = (typeof GENES)[number][0];
-/** A value for every gene. */
-export type Genome = Record<GeneName, number>;
+export type Kind = keyof typeof FEATURES;
+export const KINDS: Kind[] = ['treasure', 'invest', 'loan', 'reveal'];
+/** One weight per feature of each decision, in FEATURES order. */
+export type Weights = Record<Kind, number[]>;
 /** A difficulty level (levels.ts). */
-export interface Level { name: string; rating: number; from: string; genes: Genome }
+export interface Level { name: string; rating: number; from: string; weights: Weights }
+
+export const RANGE = 1.5; // every weight lies in [-RANGE, RANGE]
 
 const TOTAL_GEMS = C.GEM_TYPES.length * C.PER_TYPE;
 const BINOM: number[][] = [];
@@ -88,109 +91,85 @@ export function expectedValues(v: View, me: { id: string; hand: readonly Gem[] }
   return out;
 }
 
-function missionPoints(missions: View['missions'], gems: GemCounts, partial: number) {
-  let total = 0;
+/** Mission coins a lot brings: [rewards completed, rewards × share of gems added]. */
+export function missionGain(missions: readonly MissionSpec[], gems: GemCounts, add: readonly Gem[]): [number, number] {
+  let done = 0, half = 0;
   for (const m of missions) {
-    let size = 0, have = 0;
-    for (const [g, c] of C.missionNeeds(m)) { size += c; have += Math.min(c, gems[g]); }
-    total += have === size ? m.reward : m.reward * (have / size) * partial;
+    let size = 0, before = 0, after = 0;
+    for (const [g, need] of C.missionNeeds(m)) {
+      size += need;
+      before += Math.min(need, gems[g]);
+      after += Math.min(need, gems[g] + countOf(add, g));
+    }
+    if (before === size || after === before) continue;
+    if (after === size) done += m.reward;
+    else half += (m.reward * (after - before)) / size;
   }
-  return total;
+  return [done, half];
 }
 
-function missionGain(v: View, gems: GemCounts, add: Gem[], partial: number) {
-  const after = { ...gems };
-  for (const g of add) after[g] += 1;
-  return missionPoints(v.missions, after, partial) - missionPoints(v.missions, gems, partial);
-}
-
-type TreasureLot = Extract<Lot, { kind: 'treasure' }>;
-
-function treasureBid(v: View, lot: TreasureLot, me: OwnPlayerView, opps: PlayerView[], P: Genome, rng: Rng, t: number, n: number) {
-  const gems = v.gemOffer.filter((g) => g !== null).slice(0, lot.effectiveGems);
-  const est = expectedValues(v, me);
-  const common = gems.reduce((a, g) => a + est[g], 0);
-  const rivalGain = opps.map((p) => missionGain(v, p.gems, gems, P.partial));
-  const value = common + missionGain(v, me.gems, gems, P.partial) + P.deny * Math.max(0, ...rivalGain);
-  const shade = Math.max(0, P.shade + P.shadeLate * t + P.shadeCrowd * (n - 4));
-  const left = Math.max(1, v.gemsLeft);
-  const going = v.players.reduce((a, p) => a + p.coins, 0) / left;
-  const budgetFor = (coins: number) => Math.max(0, going * (P.budget + P.budgetLate * t), (coins / (left / n)) * P.budgetMine) * lot.effectiveGems;
-  let bid = Math.min(value * shade, budgetFor(me.coins));
-  if (P.snipe > 0) {
-    // Predict each rival's bid as if they played like me, then aim one coin above the best.
-    let rival = 0;
-    opps.forEach((p, i) => { rival = Math.max(rival, Math.min(p.coins, (common + rivalGain[i]) * shade, budgetFor(p.coins))); });
-    bid += P.snipe * (Math.round(rival) + 1 - bid);
+/** The feature values for a lot, in FEATURES order for its kind. */
+export function features(v: View, lot: Lot, me: OwnPlayerView): number[] {
+  const n = v.players.length;
+  const start = TOTAL_GEMS - n * C.SETUP_BY_PLAYER_COUNT[n].handGems;
+  const late = Math.min(1, Math.max(0, 1 - v.gemsLeft / start));
+  const share = Math.max(1, v.gemsLeft) / n; // gems I can expect to win
+  if (lot.kind === 'treasure') {
+    const gems = v.gemOffer.filter((g) => g !== null).slice(0, lot.effectiveGems);
+    const est = expectedValues(v, me);
+    const worth = gems.reduce((a, g) => a + est[g], 0);
+    const [done, half] = missionGain(v.missions, me.gems, gems);
+    const table = v.players.reduce((a, p) => a + p.coins, 0);
+    const rival = Math.max(0, ...v.players.filter((p) => p.id !== me.id).map((p) => p.coins));
+    return [10, worth, worth * late, done, half, (me.coins / share) * gems.length, (table / (share * n)) * gems.length, rival];
   }
-  bid = Math.min(bid, value * P.ceiling);
-  return bid * (1 + P.jitter * (2 * rng() - 1));
+  if (lot.kind === 'invest') return [10, lot.amount, me.coins, me.coins * late];
+  return [10, lot.amount, me.coins / share, lot.amount * late];
 }
 
-function investBid(lot: InvestSpec, me: OwnPlayerView, P: Genome, rng: Rng, t: number) {
-  let bid = Math.min(me.coins * P.investCap, lot.amount * P.invest);
-  if (t >= P.investLate) bid = Math.max(bid, me.coins * P.investLateCap);
-  return bid * (1 + P.jitter * (2 * rng() - 1));
-}
-
-function loanBid(v: View, lot: LoanSpec, me: OwnPlayerView, P: Genome, t: number, n: number) {
-  if (t >= P.loanStop) return 0;
-  const need = Math.max(0, 1 - me.coins / (P.loanNeed * Math.max(1, v.gemsLeft / n)));
-  return lot.amount * need * P.loan;
-}
-
-function valueStep(v: View, g: Gem) {
+function revealChoice(v: View, me: OwnPlayerView, w: number[], rng: Rng): Gem | null {
   const vals = v.chart.values;
-  const c = Math.min(v.valueDisplay[g], vals.length - 1);
-  return (vals[Math.min(c + 1, vals.length - 1)] - vals[c]) / 4;
-}
-
-function revealChoice(v: View, me: OwnPlayerView, opps: PlayerView[], P: Genome, rng: Rng) {
+  const top = vals.length - 1;
   let best: { g: Gem; score: number } | null = null;
   for (const g of new Set(me.hand)) {
-    const rival = Math.max(0, ...opps.map((p) => p.gems[g]));
-    const score = valueStep(v, g) * (P.revMine * me.gems[g] + P.revRival * rival + P.revOffer * countOf(v.gemOffer, g))
-      + P.revHand * (countOf(me.hand, g) - 1) + rng() * 1e-3;
+    const c = Math.min(v.valueDisplay[g], top);
+    const step = vals[Math.min(c + 1, top)] - vals[c];
+    const rival = Math.max(0, ...v.players.filter((p) => p.id !== me.id).map((p) => p.gems[g]));
+    const score = step * (w[0] * me.gems[g] + w[1] * rival) + rng() * 1e-6;
     if (!best || score > best.score) best = { g, score };
   }
   return best && best.g;
 }
 
-const isGenome = (x: Record<string, number>): x is Genome => GENE_NAMES.every((name) => Object.hasOwn(x, name));
+const dot = (w: number[], f: number[]) => w.reduce((a, x, i) => a + x * f[i], 0);
 
-/** Fills missing genes with the middle of their range and clamps the rest. */
-export function normalize(genes: unknown): Genome {
-  const P: Record<string, number> = {};
-  for (const [name, lo, hi] of GENES) {
-    const x = Number(genes ? field(genes, name) : genes);
-    P[name] = Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : (lo + hi) / 2;
-  }
-  if (!isGenome(P)) throw new Error('normalize: a gene is missing'); // cannot happen: every gene was set
-  return P;
+/** Weights for every decision, each list the right length and inside the range. */
+export function normalize(weights: unknown): Weights {
+  const list = (kind: Kind) => {
+    const given = field(weights, kind);
+    return FEATURES[kind].map((_, i) => {
+      const x = Number(Array.isArray(given) ? given[i] : undefined);
+      return Number.isFinite(x) ? Math.min(RANGE, Math.max(-RANGE, x)) : 0;
+    });
+  };
+  return { treasure: list('treasure'), invest: list('invest'), loan: list('loan'), reveal: list('reveal') };
 }
 
-/** The next move for the seat a view belongs to, or null. P: a normalized genome. */
-export function decide(v: View, rng: Rng, P: Genome): Action | null {
+/** The next move for the seat a view belongs to, or null. W: normalized weights. */
+export function decide(v: View, rng: Rng, W: Weights): Action | null {
   const playerId = v.me;
   const me = v.players.find((p): p is OwnPlayerView => p.id === playerId && p.hand !== null);
   if (!me) return null;
-  const opps = v.players.filter((p) => p.id !== playerId);
-  const n = v.players.length;
-  const start = TOTAL_GEMS - n * C.SETUP_BY_PLAYER_COUNT[n].handGems;
-  const t = Math.min(1, Math.max(0, 1 - v.gemsLeft / start));
-
   const lot = v.lot;
   if (v.phase === 'bidding' && !me.hasBid && lot && me.bidCap !== null) {
-    const bid = lot.kind === 'treasure' ? treasureBid(v, lot, me, opps, P, rng, t, n)
-      : lot.kind === 'invest' ? investBid(lot, me, P, rng, t)
-        : loanBid(v, lot, me, P, t, n);
+    const bid = dot(W[lot.kind], features(v, lot, me));
     return { type: 'bid', amount: Math.max(0, Math.min(me.bidCap, Math.round(bid) || 0)) };
   }
   if (v.phase === 'rps' && v.rps && v.rps.tied.includes(me.id) && !v.rps.myChoice) {
     return { type: 'rps', choice: THROWS[Math.floor(rng() * 3)] };
   }
   if (v.phase === 'reveal' && v.pendingReveal === playerId) {
-    const gem = revealChoice(v, me, opps, P, rng);
+    const gem = revealChoice(v, me, W.reveal, rng);
     if (gem) return { type: 'reveal', gem };
   }
   return null;

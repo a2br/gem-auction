@@ -2,6 +2,8 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { FEATURES } from '../src/bots/policy.ts';
+import type { Weights } from '../src/bots/policy.ts';
 
 export const RUNS = path.join(import.meta.dirname, 'runs');
 
@@ -12,13 +14,12 @@ export interface TrainConfig {
 }
 export interface Generation {
   gen: number;
-  fitness: number[];
-  winRatio: number[];
-  /** One array of gene values per genome, in the order of Run.genes. */
-  genomes: number[][];
-  champion: number;
-  /** By player count: the champion against old bots. */
-  bench: Record<string, { win: number; pair: number }>;
+  /** The generation's best weight set, one weight per slot of Run.slots. */
+  champion: number[];
+  fitness: number;
+  meanFitness: number;
+  /** The champion's wins / fair share against v1 Expert bots (a yardstick, not used for selection). */
+  vsV1: number;
   games: number;
   seconds: number;
 }
@@ -26,56 +27,22 @@ export interface Generation {
 export interface Run {
   name: string;
   config: TrainConfig;
-  genes: { name: string; lo: number; hi: number }[];
+  /** 'treasure.worth' and so on: the weights of a genome, in order. */
+  slots: string[];
   generations: Generation[];
 }
 
-/** results/ratings.json (rate.ts). */
-export interface RatedEntrant {
-  label: string;
-  group: 'baseline' | 'random' | 'champion';
-  run?: string;
-  gen?: number;
-  genes?: Record<string, number>;
-  elo: number;
-  games: number;
-  winRatio: number;
-}
-export interface Ratings { games: number; entrants: RatedEntrant[] }
-/** A rated genome (a run's champion or an untrained one): it has genes, a run and a generation. */
-export type RatedGenome = RatedEntrant & { run: string; gen: number; genes: Record<string, number> };
-export const isRatedGenome = (e: RatedEntrant): e is RatedGenome =>
-  (e.group === 'champion' || e.group === 'random') && e.run !== undefined && e.gen !== undefined && e.genes !== undefined;
-
-/** results/tiers.json (tiers.ts). */
-export interface Tier {
-  key: string;
-  name: string;
-  label: string;
-  run: string;
-  gen: number;
-  elo: number;
-  genes: Record<string, number>;
-  vsOld: Record<string, number>;
-}
-export interface Tiers {
-  step: number;
-  tiers: Tier[];
-  h2h: { cols: string[]; matrix: number[][]; games: number };
-  behaviour: Record<string, { t: number; share: number; n: number }[]>;
-  style: Record<string, { treasuresWon: number; coinsLeft: number; spentOnTreasure: number; winRatio: number }>;
+/** A flat genome (one weight per slot, in FEATURES order) as the bot's weights. */
+export function toWeights(g: number[]): Weights {
+  let i = 0;
+  const take = (k: keyof typeof FEATURES) => FEATURES[k].map(() => g[i++]);
+  return { treasure: take('treasure'), invest: take('invest'), loan: take('loan'), reveal: take('reveal') };
 }
 
 /** Every finished or running training run in selfplay/runs, named after its file. */
 export function loadRuns(): Run[] {
   return fs.readdirSync(RUNS).filter((f) => /\.json$/.test(f)).sort()
     .map((f) => ({ name: f.replace(/\.json$/, ''), ...JSON.parse(fs.readFileSync(path.join(RUNS, f), 'utf8')) }));
-}
-
-/** Genome i of generation gen, as { gene: value }. */
-export function genomeAt(run: Run, gen: number, i: number): Record<string, number> {
-  const g = run.generations[gen].genomes[i];
-  return Object.fromEntries(run.genes.map((x, k) => [x.name, g[k]]));
 }
 
 /**
