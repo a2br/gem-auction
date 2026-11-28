@@ -11,7 +11,7 @@ import { joinRoom } from '../play/p2p/rooms.ts';
 import { busy, noticeBuild, post, takeServerSeat } from '../play/server.ts';
 import { IN_ARTIFACT, page, STATIC, store } from '../state.ts';
 import { heroGems } from '../ui/cards.ts';
-import { $, $app, $roomInfo, all, byId, confirmClick, sameTabClick } from '../ui/dom.ts';
+import { $, $app, $roomInfo, all, byId, confirmClick, enterScreen, sameTabClick } from '../ui/dom.ts';
 import { esc, list, whoPlays } from '../ui/html.ts';
 import { ICON } from '../ui/icons.ts';
 import { toast } from '../ui/toast.ts';
@@ -51,7 +51,7 @@ function gameRow(e: GameEntry) {
   const forget = (sum && sum.state === 'over') || e.seat.mode === 'guest';
   const tags = `${turn ? '<span class="tag gold">Your move</span>' : ''}${e.seat.mode === 'host' ? '<span class="tag" title="This browser runs the room: the others can play while one of your tabs has it open">you host</span>' : ''}`;
   return `<li class="game-row ${turn ? 'turn' : ''}">
-    <span class="chip game-code" aria-label="Room ${[...e.code].join(' ')}">${e.code}</span>
+    <span class="chip game-code"><span aria-hidden="true">${e.code}</span><span class="sr-only">Room ${[...e.code].join(' ')}</span></span>
     <div class="game-text">
       <div class="game-state">${state ? `<b>${state}</b>` : ''}${tags}</div>
       ${sum ? `<div class="game-who">${whoPlays(sum.players)}</div>` : ''}
@@ -147,6 +147,7 @@ export function renderHome() {
   const savedName = store.getItem('gemauction.name') || '';
   const next = IN_ARTIFACT ? 'Next, share the room code with friends or add bots.' : 'Next, invite friends with a link or add bots.';
   const artifactNote = IN_ARTIFACT ? '<p class="muted small start-note">Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).</p>' : '';
+  enterScreen('home');
   $app.innerHTML = `
     <div class="home">
       <div class="home-top">
@@ -168,12 +169,12 @@ export function renderHome() {
           <div class="join-row"><input id="code" class="code-input" placeholder="CODE" maxlength="4" aria-label="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="join">Join</button></div>
           ${artifactNote}
         </section>
-        <button class="device-link" id="toDevice" aria-labelledby="deviceTitle" aria-describedby="deviceSub">
+        <button class="device-link" id="toDevice">
           <span class="play-icon">${ICON.device}</span>
           <span class="device-text"><b id="deviceTitle">Play on this device</b><span class="muted" id="deviceSub">Pass it around for the secret moves</span></span>
           <span class="device-arrow">${ICON.arrow}</span>
         </button>
-        <button class="device-link" id="toWatch" aria-labelledby="watchTitle" aria-describedby="watchSub">
+        <button class="device-link" id="toWatch">
           <span class="play-icon">${ICON.bot}</span>
           <span class="device-text"><b id="watchTitle">Watch bots play</b><span class="muted" id="watchSub">Every hand face up, then the replay</span></span>
           <span class="device-arrow">${ICON.arrow}</span>

@@ -3,7 +3,7 @@
 import { go } from '../nav.ts';
 import { resetPacing } from '../pacing.ts';
 import { takeOverHosting } from '../play/p2p/rooms.ts';
-import { $, $app, $roomInfo } from '../ui/dom.ts';
+import { $, $app, $roomInfo, enterScreen } from '../ui/dom.ts';
 import { esc } from '../ui/html.ts';
 import { rulesIfOpen, rulesTool, wireRules } from './rules.ts';
 
@@ -12,6 +12,7 @@ export function renderConnecting(code: string) {
   resetPacing();
   document.title = `Room ${code} · Gem Auction`;
   $roomInfo.innerHTML = '';
+  enterScreen(`connecting:${code}`);
   $app.innerHTML = `<div class="connecting"><span class="token wait"><i></i><i></i><i></i></span><span>Connecting to room ${esc(code)}…</span><button class="small ghost" id="cancelConn">Cancel</button></div>`;
   $('cancelConn').onclick = () => go(null);
 }
@@ -21,6 +22,7 @@ export function renderHostedElsewhere(code: string, asked: boolean) {
   resetPacing();
   document.title = `Room ${code} · Gem Auction`;
   $roomInfo.innerHTML = rulesTool();
+  enterScreen(`elsewhere:${code}`);
   $app.innerHTML = `
     <div class="invite-page">
       <section class="card invite-card">

@@ -81,6 +81,8 @@ function runKey(c: Command) {
 export function listenToKeys() {
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
+    // a held Enter must not press a move it lands on (a gem to reveal, a throw)
+    if (e.repeat && e.key === 'Enter' && e.target instanceof Element && e.target.closest('[data-reveal], [data-rps]')) { e.preventDefault(); return; }
     const c = Keys.resolve({ key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat }, keyContext());
     if (!c) return;
     e.preventDefault();

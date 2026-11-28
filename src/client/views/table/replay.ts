@@ -4,7 +4,8 @@ import { localGame } from '../../play/local.ts';
 import { page } from '../../state.ts';
 import { boardHtml, NONE_HELD, PER_TYPE, valueAt } from '../../ui/board.ts';
 import { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } from '../../ui/cards.ts';
-import { $$, $app, $roomInfo } from '../../ui/dom.ts';
+import { announce, spoken } from '../../ui/announce.ts';
+import { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } from '../../ui/dom.ts';
 import { replayRail } from './rail.ts';
 import { displayName, esc, initial, list } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
@@ -18,14 +19,14 @@ import type { AnyView } from '../../state.ts';
 // happened; the last step is the end of the game. Faint gems on the value
 // board are those still in hands: they all reach the board by the end.
 let replay: { key: string | null; idx: number } | null = null; // while open; idx = round index, rounds.length = the end
+let rpSaid: string | null = null; // the step last read out (each is read once, as it comes up)
 
 export function openReplay(idx: number) {
   if (!reviewCache.rev) return;
   replay = { key: reviewCache.key, idx };
-  window.scrollTo(0, 0);
   page.redraw();
 }
-export function closeReplay() { replay = null; page.redraw(); }
+export function closeReplay() { replay = rpSaid = null; page.redraw(); }
 export function setFrame(i: number) { if (replay) { replay.idx = i; page.redraw(); } }
 export const stepReplay = (d: number) => replay && reviewCache.rev && setFrame(Math.max(0, Math.min(reviewCache.rev.rounds.length, replay.idx + d)));
 
@@ -150,10 +151,10 @@ function rpFrame(view: AnyView, g: View, rev: Review, i: number) {
   return {
     fr, end, st, a, nameOf, order,
     seats: order.map((p) => rpSeat(st, p, fr, g, end, view.seats.find((s) => s.id === p.id)?.bot)).join(''),
-    story: `<h4 class="rp-head">${story.head}</h4>
+    story: `<h3 class="rp-head">${story.head}</h3>
       <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
     missions: st.missions.map((m) => { const by = claimed.get(m.id); return `<div class="rp-mission ${by !== undefined ? 'claimed' : ''}">${missionCard(m, null)}${by !== undefined ? `<span class="rp-claim">→ ${esc(nameOf(by))}</span>` : ''}</div>`; }).join('') || '<span class="empty-zone">All claimed</span>',
-    values: `<div class="zone-head"><h3>Values</h3><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    values: `<div class="zone-head"><h2>Values</h2><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
       ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
       <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>`,
   };
@@ -165,7 +166,8 @@ function rpFrame(view: AnyView, g: View, rev: Review, i: number) {
 // value board) each keep the height of their tallest round, so the auction
 // cards between them hold still. Measured once per replay and width: every
 // round's version is laid out out of sight at that part's width. Not on
-// phones: there the auction comes first with nothing above it that changes,
+// phones, held upright or sideways (PHONE_LAYOUT): there the auction comes
+// first (in its column) with nothing above it that changes,
 // and a story kept as tall as the longest would leave a gap under most.
 const RP_PINS = [['seats', '.rp-seats'], ['story', '.rp-story'], ['missions', '.missions-zone .mission-grid'], ['values', '.zone.values']] as const;
 type RpPart = (typeof RP_PINS)[number][0];
@@ -176,7 +178,7 @@ function pinReplay(view: AnyView, g: View, rev: Review, key: string | null) {
   const root = document.querySelector<HTMLElement>('.replay');
   if (!root) return;
   const parts = RP_PINS.map(([k, sel]) => [k, root.querySelector<HTMLElement>(sel)] as const);
-  if (matchMedia('(max-width: 720px)').matches) {
+  if (matchMedia(PHONE_LAYOUT).matches) {
     for (const [, el] of parts) if (el) el.style.minHeight = '';
     return;
   }
@@ -225,29 +227,29 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
     const what = !x ? '' : x.lot.kind === 'treasure' ? x.taken.map((t) => gem(t)).join('') : x.lot.kind === 'loan' ? `L${x.lot.amount}` : `+${x.lot.amount}`;
     const label = !x ? `Round ${r.round}` : `Round ${r.round}: ${nameOf(x.winner)} won ${x.lot.kind === 'treasure' ? x.taken.join(' and ') : x.lot.kind === 'loan' ? `the loan of ${x.lot.amount}` : `the investment +${x.lot.amount}`} for ${x.bid}`;
     return `<button class="rp-chip k-${x ? x.lot.kind : 'none'} ${i === idx ? 'on' : ''}" id="rpf-${i}" data-frame="${i}" title="${esc(label)}" aria-label="${esc(label)}" ${i === idx ? 'aria-current="step"' : ''}>
-      <span class="rp-cr">${r.round}</span><span class="rp-cw">${what}</span><span class="rp-ci">${x ? esc(nameOf(x.winner).slice(0, 3)) : ''}</span></button>`;
+      <span class="rp-cr">${r.round}</span><span class="rp-cw" aria-hidden="true">${what}</span><span class="rp-ci" aria-hidden="true">${x ? esc(nameOf(x.winner).slice(0, 3)) : ''}</span></button>`;
   };
   const timeline = `<nav class="rp-time" aria-label="Rounds"><div class="rp-strip">${rev.rounds.map(chip).join('')}
-    <button class="rp-chip k-end ${end ? 'on' : ''}" id="rpf-${R}" data-frame="${R}" aria-label="End of the game" ${end ? 'aria-current="step"' : ''}><span class="rp-cr">End</span><span class="rp-cw">${ICON.crown}</span><span class="rp-ci"></span></button></div></nav>`;
+    <button class="rp-chip k-end ${end ? 'on' : ''}" id="rpf-${R}" data-frame="${R}" aria-label="End of the game" ${end ? 'aria-current="step"' : ''}><span class="rp-cr">End</span><span class="rp-cw" aria-hidden="true">${ICON.crown}</span><span class="rp-ci"></span></button></div></nav>`;
 
   const lot = fr ? st.lot : null;
   const stake = stakeSlots(st, lot);
   const stage = `<section class="zone stage rp-stage" aria-label="Auction">
-    <div class="zone-head"><h3>${fr ? `Round ${fr.round} <span class="muted">of ${R}</span>` : 'End of the game'}</h3></div>
+    <div class="zone-head"><h2>${fr ? `Round ${fr.round} <span class="muted">of ${R}</span>` : 'End of the game'}</h2></div>
     <div class="stage-row">
       ${deck(st.auctionDeck.length, 'aucback', 'Auction deck', 'aucdeck')}
       <div class="lot-slot"><div class="lot-wrap">${lotCard(lot, 'lg')}</div></div>
       <div class="stage-arrow ${lot && lot.kind === 'treasure' ? '' : 'off'}" aria-hidden="true">${ICON.arrow}</div>
-      <div class="offer ${lot && lot.kind === 'treasure' ? '' : 'idle'}" aria-label="Gem offer">
+      <div class="offer ${lot && lot.kind === 'treasure' ? '' : 'idle'}" role="group" aria-label="Gem offer">
         ${[0, 1].map((i) => `<div class="offer-slot ${stake.includes(i) ? 'stake' : ''}">${gemCard(st.gemOffer[i], 'lg')}<span class="slot-label">${i === 0 ? '1st' : '2nd'}</span></div>`).join('')}
       </div>
       ${deck(st.gemDeck.length, 'gemback', 'Gem deck', 'gemdeck')}
     </div>
-    <div class="rp-story" aria-live="polite">${parts.story}</div>
+    <div class="rp-story">${parts.story}</div>
   </section>`;
 
   const missions = `<section class="zone missions-zone" aria-label="Missions">
-    <div class="zone-head"><h3>Missions</h3></div>
+    <div class="zone-head"><h2>Missions</h2></div>
     <div class="mission-grid">${parts.missions}</div>
   </section>`;
   const values = `<section class="zone values" aria-label="Value board">${parts.values}</section>`;
@@ -259,7 +261,9 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
   </div>`;
 
   $roomInfo.innerHTML = replayRail();
+  enterScreen('replay');
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
+    <h1 class="sr-only">Replay</h1>
     ${timeline}
     <section class="rp-seats" aria-label="Players, clockwise">${parts.seats}</section>
     ${missions}
@@ -282,11 +286,15 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
   if (strip && cur) strip.scrollLeft = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2;
   const f = focusId && document.getElementById(focusId);
   if (f && !('disabled' in f && f.disabled)) f.focus({ preventScroll: true });
+  else if (!f || document.activeElement === document.body) document.getElementById(end ? 'rpPrev' : 'rpNext')?.focus({ preventScroll: true });
+  // what happened in this round, read out
+  const step = `${rp.key}:${idx}`;
+  if (step !== rpSaid) { rpSaid = step; announce(`${fr ? `Round ${fr.round} of ${R}.` : 'End of the game.'} ${spoken(parts.story)}`); }
 }
 
 export const replayOpen = () => !!replay;
 /** Closes the replay without drawing (the screen is being reset). */
-export const forgetReplay = () => { replay = null; };
+export const forgetReplay = () => { replay = rpSaid = null; };
 /** Draws the replay if it is open for this game (true); a replay of another game is closed. */
 export function showReplay(view: AnyView, g: View) {
   if (!replay) return false;

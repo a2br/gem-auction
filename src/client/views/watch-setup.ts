@@ -5,7 +5,7 @@ import * as Config from '../../game/config.ts';
 import { goHome, setPlace } from '../nav.ts';
 import { savedLocalGame, startLocal, WATCH_KEY, watchSetup } from '../play/local.ts';
 import { page } from '../state.ts';
-import { $, $app, all, byId } from '../ui/dom.ts';
+import { $, $app, all, byId, enterScreen } from '../ui/dom.ts';
 import { displayName, esc, list } from '../ui/html.ts';
 import { ICON } from '../ui/icons.ts';
 import { botOptions, chartPicker } from '../ui/pickers.ts';
@@ -18,13 +18,14 @@ export function renderWatchSetup() {
   document.title = 'Watch bots play · Gem Auction';
   const { levels, chart } = watchSetup();
   const resume = savedLocalGame(WATCH_KEY);
+  enterScreen('watch');
   $app.innerHTML = `
     <div class="setup-page">
       <button class="ghost small back-link" id="backHome">${ICON.left}<span>Back</span></button>
       ${resume ? `<section class="card game-row watch-resume"><div><b>Bots playing</b><div class="muted small">${list(resume.players.map((p) => esc(displayName(p.name))))} · round ${resume.round}</div></div>
         <button class="small primary" id="resumeWatch">Go back to them</button></section>` : ''}
       <section class="card play-card" id="watchCard">
-        <div class="play-head"><span class="play-icon">${ICON.bot}</span><div><h2>Watch bots play</h2>
+        <div class="play-head"><span class="play-icon">${ICON.bot}</span><div><h1>Watch bots play</h1>
           <p class="muted">Bots only, every hand face up. When it ends, the replay steps through it round by round.</p></div></div>
         <div class="field-row"><span class="field-label">Bots</span><span class="muted small">Each is named after its level; seats are shuffled.</span></div>
         <div class="stack-sm" id="watchBots">${levels.map(watchRow).join('')}</div>

@@ -41,9 +41,12 @@
   --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* Touch: two quick taps (on the bid's + and −, say) don't zoom the page,
+   though pinching still does; and no grey flash over controls, which have
+   their own pressed look. */
+html { -webkit-text-size-adjust: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 body {
-  margin: 0; min-height: 100vh; font: 15px/1.45 var(--font); color: var(--text);
+  margin: 0; min-height: 100vh; min-height: 100svh; font: 15px/1.45 var(--font); color: var(--text);
   background: radial-gradient(1200px 700px at 50% -10%, #16233a 0%, transparent 70%), var(--bg);
 }
 h1, h2, h3, h4 { margin: 0; line-height: 1.2; }
@@ -53,6 +56,10 @@ b { font-weight: 650; }
 .muted { color: var(--text-3); }
 .small { font-size: 13px; }
 .hidden { display: none !important; }
+/* read by screen readers, not shown */
+/* a dialog given focus as a whole (so its title is read) needs no ring */
+[role="dialog"][tabindex="-1"]:focus { outline: none; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .num { font-variant-numeric: tabular-nums; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row.end { justify-content: flex-end; }
@@ -68,13 +75,18 @@ button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   transition: background .15s, border-color .15s, transform .1s;
 }
-button:hover:not(:disabled) { background: var(--ink-4); border-color: #4a5f7d; }
 button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
-button.primary:hover:not(:disabled) { background: var(--gold-2); border-color: var(--gold-2); }
 button.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
-button.ghost:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: transparent; color: var(--text); }
+/* Hover looks only with a pointer that hovers: on a touch screen a tapped
+   button kept its hover colour until the next tap somewhere else. */
+@media (hover: hover) {
+  button:hover:not(:disabled) { background: var(--ink-4); border-color: #4a5f7d; }
+  button.primary:hover:not(:disabled) { background: var(--gold-2); border-color: var(--gold-2); }
+  button.ghost:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: transparent; color: var(--text); }
+}
+@media (hover: none) { button.primary:active:not(:disabled) { background: var(--gold-2); border-color: var(--gold-2); } }
 button.small { padding: 5px 11px; min-height: 32px; font-size: 13px; border-radius: 8px; }
 button.big { font-size: 17px; padding: 12px 24px; min-height: 50px; border-radius: 12px; }
 button.wide { width: 100%; }
@@ -86,15 +98,17 @@ a.btn {
   border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 16px; min-height: 40px;
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: background .15s, border-color .15s;
 }
-a.btn:hover { background: var(--ink-4); border-color: #4a5f7d; }
+@media (hover: hover) { a.btn:hover { background: var(--ink-4); border-color: #4a5f7d; } }
 a.btn.small { padding: 5px 13px; min-height: 32px; font-size: 13px; border-radius: 8px; }
 a.btn.primary { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
-a.btn.primary:hover { background: var(--gold-2); border-color: var(--gold-2); }
+@media (hover: hover) { a.btn.primary:hover { background: var(--gold-2); border-color: var(--gold-2); } }
 input, select {
   font: inherit; color: var(--text); background: var(--ink-1); border: 1px solid var(--line-2); border-radius: 10px;
   padding: 9px 12px; min-height: 42px; width: 100%;
 }
 input::placeholder { color: #66748a; }
+/* iOS zooms into a text box set under 16px when it takes focus, and stays zoomed */
+@media (pointer: coarse) { input, select { font-size: 16px; } }
 input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
 /* Selects are drawn here, not by the platform, so they match the inputs in
    every browser (Safari ignores most styling on its native popup button). A
@@ -116,7 +130,7 @@ select option { color: var(--text); background-color: var(--ink-2); }
 /* ---------- top bar ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 25; height: var(--topbar-h); display: flex; align-items: center; gap: 16px;
-  justify-content: space-between; padding: 0 18px; background: rgba(10,15,21,.88); backdrop-filter: blur(10px);
+  justify-content: space-between; padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); background: rgba(10,15,21,.88); backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 9px; font: 700 19px/1 var(--serif); letter-spacing: .01em; white-space: nowrap; }
@@ -132,7 +146,7 @@ a.brand:hover { background: rgba(255,255,255,.06); }
 /* In a game the bar is a rail of table pieces (rail.ts), not a site header:
    the logo alone as a token (home), the room's ticket, the game's clock, and
    a tray of tools. */
-.topbar:has(.rail) { gap: 10px; padding: 0 14px; background: linear-gradient(180deg, rgba(10,15,21,.97), rgba(10,15,21,.82)); border-bottom-color: transparent; }
+.topbar:has(.rail) { gap: 10px; padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(10,15,21,.97), rgba(10,15,21,.82)); border-bottom-color: transparent; }
 .topbar:has(.rail) .brand-name { display: none; }
 .topbar:has(.rail) a.brand { margin: 0; padding: 0; width: 40px; height: 40px; justify-content: center; border-radius: 11px; background: var(--ink-2); border: 1px solid var(--line); }
 .topbar:has(.rail) a.brand:hover { border-color: var(--line-2); background: var(--ink-3); }
@@ -186,7 +200,8 @@ button.ticket:hover:not(:disabled) { background: var(--ivory-2); border: 0; }
   .topbar:has(.rail) .rail { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; }
 }
 
-main { min-height: calc(100vh - var(--topbar-h)); }
+/* phones held sideways: the notch and the rounded corners take the sides */
+main { min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h)); padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 
 /* ---------- gems ---------- */
 .gem { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.22em; flex-shrink: 0; }
@@ -284,6 +299,7 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .card { background: linear-gradient(180deg, var(--ink-2), #111925); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
 .play-card { display: grid; gap: 14px; }
 .play-head { display: flex; gap: 14px; align-items: flex-start; }
+.play-head h1 { font-size: 20px; font-weight: 650; }
 .play-head p { margin-top: 4px; font-size: 14px; }
 .play-icon { width: 42px; height: 42px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--gold-soft); color: var(--gold-2); }
 .play-icon .ic { width: 22px; height: 22px; }
@@ -302,18 +318,20 @@ main { min-height: calc(100vh - var(--topbar-h)); }
 .games-card { display: grid; gap: 4px; padding: 14px 14px 6px 16px; border-color: rgba(242,184,75,.45); }
 .games-card[hidden] { display: none; }
 .games-title { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); }
-.games { list-style: none; margin: 0; padding: 0; max-height: min(330px, 46vh); overflow-y: auto; }
-.game-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.games { list-style: none; margin: 0; padding: 0; max-height: min(330px, 46vh); max-height: min(330px, 46svh); overflow-y: auto; overscroll-behavior: contain; }
+.game-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0; }
 .game-row + .game-row { border-top: 1px solid var(--line); }
 .game-code { flex-shrink: 0; min-width: 58px; text-align: center; }
 .game-code.device { display: inline-flex; justify-content: center; padding: 4px 9px; color: var(--text-2); }
 .game-code .ic { width: 16px; height: 16px; }
 .game-row.turn .game-code { border-color: var(--gold); }
-.game-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+/* the text keeps a readable width: where the buttons would squeeze it to a
+   word per line, they go under it, on the right */
+.game-text { flex: 1 1 150px; min-width: 0; display: grid; gap: 2px; }
 .game-state { font-size: 14px; line-height: 1.35; }
 .game-state > .tag:first-child { margin-left: 0; }
 .game-who { font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.game-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.game-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; margin-left: auto; }
 /* the way to the one-device setup: a quiet row under the main card */
 button.device-link { width: 100%; justify-content: flex-start; gap: 14px; padding: 12px 14px; text-align: left; font-weight: 400;
   background: transparent; border: 1px dashed var(--line-2); border-radius: var(--r-lg); }
@@ -329,7 +347,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .setup-note { text-align: center; margin-top: -6px; }
 .field { display: grid; gap: 6px; }
 .field-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
-.field-row { display: flex; align-items: center; gap: 10px; }
+.field-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .field-row select { width: auto; min-width: 72px; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 13px; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
@@ -344,7 +362,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .watch-row .seat-n .ic { width: 17px; height: 17px; }
 .watch-row select { flex: 1; }
 .watch-resume { padding: 12px 14px 12px 16px; border-color: rgba(242,184,75,.45); }
-.watch-resume > div { flex: 1; min-width: 0; }
+.watch-resume > div { flex: 1 1 160px; min-width: 0; }
+.watch-resume > button { margin-left: auto; }
 .how { display: grid; gap: 16px; }
 .home .how { margin-top: 20px; }
 .how-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -386,8 +405,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .room-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .code { font: 700 40px/1.1 var(--mono); letter-spacing: .22em; color: var(--gold-2); }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 4px; }
-.section-head h3, .zone-head h3 { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-2); }
-.seat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.section-head h2, .zone-head h2 { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-2); }
+.seat-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .seat-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; background: var(--ink-1); border: 1px solid var(--line); min-height: 52px; }
 .seat-row.empty { border-style: dashed; background: transparent; }
 .avatar.empty { border-style: dashed; background: transparent; }
@@ -415,6 +434,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .lobby-card { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 520px) {
   .seat-row { gap: 8px; padding: 8px; }
+  /* the name whole, its tags (host, you, the bot's level) under it if they don't fit beside it */
+  .seat-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; white-space: normal; }
+  .seat-who b { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seat-who .tag { margin-left: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seat-row .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .kick { padding: 5px 7px; }
   .kick .ic { display: block; width: 16px; height: 16px; }
@@ -431,14 +454,14 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(340px, 380px);
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: "opps opps opps" "missions stage values" "dock dock dock";
-  min-height: calc(100vh - var(--topbar-h));
+  min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h));
   overflow-x: clip;
 }
 .zone { position: relative; background: rgba(255,255,255,.022); border: 1px solid rgba(255,255,255,.06); border-radius: 16px; padding: 12px 14px; min-width: 0; }
 .zone-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; min-height: 22px; }
-.zone-head h3 { display: inline-flex; align-items: center; gap: 6px; }
-.zone-head h3 .ic { width: 14px; height: 14px; }
-.zone-head h3 .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.zone-head h2 { display: inline-flex; align-items: center; gap: 6px; }
+.zone-head h2 .ic { width: 14px; height: 14px; }
+.zone-head h2 .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
 
 /* opponents */
 .opps { grid-area: opps; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 12px; }
@@ -449,6 +472,15 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   display: grid; gap: 8px; align-content: start; min-width: 0; padding: 10px 12px; border-radius: 14px;
   background: linear-gradient(180deg, var(--ink-2), #111925); border: 1px solid var(--line); transition: box-shadow .2s, border-color .2s;
 }
+/* The name comes first: short of room the bot's level gives way (it was
+   the name that got cut, "Ada…"), and in a narrow seat it goes, with the
+   avatar (the name's initial again). */
+.seat-zone { container-type: inline-size; }
+.seat-name { display: flex; align-items: center; }
+.seat-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.seat-name .tag { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.seat-name .crown { flex-shrink: 0; }
+@container (max-width: 180px) { .seat-name .tag, .seat-head .avatar { display: none; } }
 .seat-zone.acting { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px rgba(242,184,75,.25); }
 .seat-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .seat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
@@ -528,11 +560,11 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 /* loan / investment explainer */
 .lot-help { position: absolute; top: -10px; right: -10px; z-index: 3; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%;
   background: var(--gold); color: var(--gold-ink); border: 2px solid var(--ink-1); font-weight: 800; font-size: 14px; }
-.lot-help:hover:not(:disabled) { background: var(--gold-2); border-color: var(--ink-1); transform: scale(1.08); }
+@media (hover: hover) { .lot-help:hover:not(:disabled) { background: var(--gold-2); border-color: var(--ink-1); transform: scale(1.08); } }
 .lot-explain { position: absolute; left: calc(100% + 16px); top: -20px; width: min(320px, 86vw); z-index: 16; display: grid; gap: 8px;
   background: var(--ink-2); border: 1px solid var(--gold); border-radius: 14px; padding: 14px 16px; font-size: 13.5px; line-height: 1.5; text-align: left; color: var(--text);
   box-shadow: 0 16px 40px rgba(0,0,0,.6); }
-.lot-explain h4 { font-size: 15px; }
+.lot-explain h3 { font-size: 15px; }
 .lot-explain .ex { background: var(--gold-soft); border-radius: 10px; padding: 8px 10px; }
 .lot-explain button { justify-self: end; }
 
@@ -578,6 +610,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .fan .pcard { transform: rotate(calc(var(--i) * 6deg)) translateY(calc(var(--i) * var(--i) * 2px)); transform-origin: 50% 140%; transition: transform .18s var(--ease-out), box-shadow .18s; }
 .fan .pcard + .pcard { margin-left: calc(var(--w) * -.22); }
 .coll-zone .seat-coll { gap: 8px 10px; }
+/* nothing won yet: say so rather than show an empty box under its title */
+.coll-zone .seat-coll:empty::before { content: 'Nothing yet'; font-size: 13px; color: var(--text-3); font-style: italic; }
 .peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 
 /* prompt: what to do now */
@@ -684,8 +718,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .sent { pointer-events: none; opacity: .55; transition: opacity .15s; }
 
 /* ---------- overlays ---------- */
-.modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4,7,12,.66); backdrop-filter: blur(3px); }
-.modal-card { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: 16px; padding: 22px; border-radius: 20px; background: var(--ink-2); border: 1px solid var(--line-2); box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); background: rgba(4,7,12,.66); backdrop-filter: blur(3px); }
+.modal-card { width: min(560px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; display: grid; gap: 16px; padding: 22px; border-radius: 20px; background: var(--ink-2); border: 1px solid var(--line-2); box-shadow: 0 24px 60px rgba(0,0,0,.6); }
 .modal-card.wide { width: min(820px, 100%); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .modal-head h2 { font: 700 24px/1.15 var(--serif); }
@@ -721,10 +755,11 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 /* history (history.ts): a ledger of the auctions, newest first */
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 28; width: min(400px, 94vw); display: flex; flex-direction: column; background: var(--ink-2); border-left: 1px solid var(--line-2); box-shadow: -20px 0 40px rgba(0,0,0,.4); transform: translateX(105%); transition: transform .22s var(--ease-out); }
 .drawer.open { transform: none; }
+.drawer { padding-right: env(safe-area-inset-right); }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .drawer-head h2 { font: 700 22px/1 var(--serif); }
 .drawer-head p { margin-top: 4px; }
-.log { flex: 1; overflow-y: auto; padding: 2px 10px 24px; }
+.log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 10px calc(24px + env(safe-area-inset-bottom)); }
 .hx { list-style: none; margin: 0; padding: 0; }
 .hx-round { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 9px; align-items: start; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.05); }
 .hx-r { width: 22px; height: 22px; min-height: 0; margin-top: 2px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -769,8 +804,9 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .hx-empty { padding: 18px 4px; font-size: 13px; }
 
 /* pass-and-play curtain */
-.curtain { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(6,10,16,.94); backdrop-filter: blur(16px); }
-.curtain-card { text-align: center; display: grid; gap: 14px; justify-items: center; max-width: 460px; }
+/* centred while it fits; taller than the screen (a phone held sideways), it scrolls instead of losing its top */
+.curtain { position: fixed; inset: 0; z-index: 40; display: flex; overflow-y: auto; overscroll-behavior: contain; padding: 20px max(20px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); background: rgba(6,10,16,.94); backdrop-filter: blur(16px); }
+.curtain-card { margin: auto; text-align: center; display: grid; gap: 14px; justify-items: center; max-width: 460px; }
 .curtain-lock { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--gold-soft); color: var(--gold-2); }
 .curtain-lock .ic { width: 26px; height: 26px; }
 .curtain-name { font: 700 48px/1.05 var(--serif); color: var(--gold-2); }
@@ -778,10 +814,10 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .recap { width: 100%; display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line); }
 
 /* bars and toasts */
-.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 60; max-width: calc(100vw - 32px); padding: 11px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.5); background: #5a1d24; border: 1px solid var(--bad); color: #fff; }
+.toast { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 60; max-width: calc(100vw - 32px); padding: 11px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.5); background: #5a1d24; border: 1px solid var(--bad); color: #fff; }
 .toast.ok { background: #123b2a; border-color: var(--good); }
 .netbar { position: fixed; top: calc(var(--topbar-h) + 10px); left: 50%; transform: translateX(-50%); z-index: 50; padding: 7px 16px; border-radius: 99px; font-size: 13px; font-weight: 600; background: #3a2c0d; color: var(--gold-2); border: 1px solid var(--gold); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-.updatebar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 16px; border-radius: 99px; font-size: 14px; background: var(--ink-2); border: 1px solid var(--gold); box-shadow: 0 8px 26px rgba(0,0,0,.5); }
+.updatebar { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 50; display: flex; gap: 8px; align-items: center; padding: 6px 8px 6px 16px; border-radius: 99px; font-size: 14px; background: var(--ink-2); border: 1px solid var(--gold); box-shadow: 0 8px 26px rgba(0,0,0,.5); }
 
 /* table animations (anim.ts) */
 .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 15; overflow: hidden; }
@@ -825,7 +861,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 @media (max-width: 720px) {
   :root { --topbar-h: 50px; }
   body { font-size: 15px; }
-  .topbar { padding: 0 10px; gap: 8px; }
+  .topbar { padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); gap: 8px; }
   .brand { font-size: 17px; }
   .brand-name { display: none; }
   #roomInfo { gap: 6px; justify-content: space-between; }
@@ -833,7 +869,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .tools button.icon { width: 40px; height: 40px; padding: 0; }
   .tools .ic { width: 20px; height: 20px; }
   .game-meta { gap: 8px; font-size: 13px; }
-  .topbar:has(.rail) { padding: 0 8px; gap: 6px; }
+  .topbar:has(.rail) { padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); gap: 6px; }
   .topbar:has(.rail) a.brand { width: 36px; height: 36px; }
   .rail { gap: 6px; }
   .ticket { height: 28px; padding: 0 10px; font-size: 12px; letter-spacing: .1em; }
@@ -864,19 +900,36 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .howsteps, .rules-card .howsteps, .rules-more { grid-template-columns: 1fr; }
   .howstep { padding: 14px; gap: 6px; }
   .chart-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-  .chart-opt { padding: 8px 6px 6px; }
-  .chart-name { font-size: 12px; }
+  /* room for the longest chart name ("Scarcity") down to 320px */
+  .chart-opt { padding: 8px 4px 6px; }
+  .chart-name { font-size: 11.5px; }
   .chart-name b { display: block; font-size: 14px; }
   .chart-nums { display: none; }
   .bars { height: 26px; gap: 1.5px; }
   .lobby { padding: 16px 12px 40px; }
   .code { font-size: 34px; }
 
-  .table { grid-template-columns: minmax(0, 1fr); grid-template-areas: "opps" "stage" "values" "missions" "dock"; grid-template-rows: none; gap: 10px; padding: 8px 8px 0; min-height: calc(100vh - var(--topbar-h)); align-content: start; }
+  .modal { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); align-items: flex-end; }
+  .modal-card, .modal-card.wide { width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .final-values { gap: 5px; }
+  .fv { padding: 8px 2px; }
+  .ranking li { grid-template-columns: 30px minmax(0, 1fr) 48px; gap: 10px; }
+  .ranking .bar { display: none; }
+  .results h2 { font-size: 25px; }
+  .curtain-name { font-size: 40px; }
+  .fx-banner { white-space: normal; width: 88vw; text-align: center; border-radius: 16px; }
+}
+
+/* The table on phones, and on phones held sideways (short and wide), where
+   the board's column is as narrow as a phone's: see "phones held sideways". */
+@media (max-width: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
+  .table { grid-template-columns: minmax(0, 1fr); grid-template-areas: "opps" "stage" "values" "missions" "dock"; grid-template-rows: none; gap: 10px; padding: 8px 8px 0; min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h)); align-content: start; }
   .zone { padding: 10px; border-radius: 14px; }
   .zone-head { margin-bottom: 6px; }
   .opps, .n1 .opps, .n2 .opps { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(118px, 1fr); overflow-x: auto; gap: 8px; scrollbar-width: none; }
   .opps::-webkit-scrollbar { display: none; }
+  .opps { overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 0; }
+  .opps > .seat-zone { scroll-snap-align: start; }
   .seat-zone { padding: 8px 9px; gap: 5px; border-radius: 12px; }
   .seat-head { gap: 6px; }
   .seat-head .avatar { display: none; }
@@ -903,13 +956,18 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .stage-arrow .ic { width: 18px; height: 18px; }
   .slot-label { font-size: 9.5px; letter-spacing: .04em; }
   .last { font-size: 12.5px; margin-top: 8px; padding-top: 8px; }
-  .lot-explain { position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; transform: none; z-index: 30; }
+  .lot-explain { position: fixed; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; transform: none; z-index: 30; }
+  .lot-help { width: 22px; height: 22px; top: -11px; right: -11px; font-size: 12px; border-width: 1.5px; }
+  .lot-help::before { content: ''; position: absolute; inset: -9px; }
 
   .vrow { grid-template-columns: 62px 1fr 38px; gap: 6px; padding: 2px 0 12px; }
   .vgem > .gem { width: 20px; height: 20px; }
   .vname { font-size: 12px; }
-  .vslot, .vzero, .pcard.vslot { width: 29px; height: 30px; }
-  .pcard.vslot { --w: 29px; }
+  /* the steps follow the width (the chart's columns below too), so the
+     tracks stay inside the board on narrow phones */
+  .values { --step: clamp(22px, calc((100vw - 165px) / 6), 29px); }
+  .vslot, .vzero, .pcard.vslot { width: var(--step, 29px); height: 30px; }
+  .pcard.vslot { --w: var(--step, 29px); }
   .vval b { font-size: 20px; }
 
   .missions-zone { padding-bottom: 14px; }
@@ -922,9 +980,9 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .pcard.mission .reward { font-size: 16px; }
 
   /* the dock sticks to the bottom: what to do + your hand are always in reach */
-  .dock { position: sticky; bottom: 0; z-index: 12; margin: 0 -8px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); gap: 8px; border-radius: 18px 18px 0 0; border-bottom: 0; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
+  .dock { position: sticky; bottom: 0; z-index: 12; margin: 0 -8px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); gap: 6px; border-radius: 18px 18px 0 0; border-bottom: 0; box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
   .dock.acting { box-shadow: 0 0 0 1px var(--gold), 0 -10px 30px rgba(0,0,0,.5); }
-  .prompt { grid-template-columns: 1fr; padding: 10px 12px; gap: 8px; }
+  .prompt { grid-template-columns: minmax(0, 1fr); padding: 8px 10px; gap: 6px; }
   .prompt-title { font-size: 16.5px; }
   .prompt-sub { font-size: 12.5px; }
   .prompt .rps { min-width: 0; }
@@ -933,7 +991,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .bidbox { flex: 1; justify-content: space-between; }
   .bidrow .bid-cap { display: none; }
   .tip-btn { width: 30px; height: 30px; }
-  .bidbox input { flex: 1; min-width: 0; }
+  .bidbox input { flex: 1; min-width: 0; width: 40px; }
   #bidBtn { flex-shrink: 0; padding: 0 22px; }
   .prompt.reveal, .prompt.catchup { grid-template-columns: minmax(0, 1fr) auto; }
   .prompt.catchup .prompt-title { font-size: 15px; }
@@ -949,49 +1007,53 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .coll-zone .zone-head { display: none; }
   .coll-zone .seat-coll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 4px 8px 4px 0; }
   .coll-zone::before { content: 'Collection'; display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); margin-bottom: 2px; }
-  .dock-me .zone-head h3 { font-size: 10.5px; }
+  .dock-me .zone-head h2 { font-size: 10.5px; }
   .fan { min-height: 0; padding: 2px 4px 4px; }
   .pcard.md { --w: 44px; }
   .fan.pick { gap: 10px; padding-bottom: 14px; }
   .fan.pick .pcard.md { --w: 50px; }
-  .modal { padding: 0; align-items: flex-end; }
-  .modal-card, .modal-card.wide { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
-  .final-values { gap: 5px; }
-  .fv { padding: 8px 2px; }
-  .ranking li { grid-template-columns: 30px minmax(0, 1fr) 48px; gap: 10px; }
-  .ranking .bar { display: none; }
-  .results h2 { font-size: 25px; }
-  .curtain-name { font-size: 40px; }
-  .fx-banner { white-space: normal; width: 88vw; text-align: center; border-radius: 16px; }
 }
 
 @media (max-width: 1280px) {
   .point-down .ic.side { display: none; }
   .point-down .ic:not(.side) { display: inline; }
 }
-@media (max-width: 720px) {
-  .stage .pcard.lg, .stage .pcard.lot-empty { --w: 62px; }
-  .stage .deck, .stage .deck .pcard { --w: 32px; }
-  /* compact seats: name + coins / bid status / hand count + collection */
-  .seat-zone { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "head head" "slot label" "hand coll"; column-gap: 6px; row-gap: 5px; align-items: center; }
+@media (max-width: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
+  /* The auction row (two decks, the lot, the arrow, two offer cards) follows
+     the width, so it fits down to 280px instead of running off both edges. */
+  .stage .pcard.lg, .stage .pcard.lot-empty { --w: clamp(46px, 15.5vw, 62px); }
+  .stage .deck, .stage .deck .pcard { --w: clamp(24px, 8.5vw, 32px); }
+  .stage-row, .offer { gap: clamp(5px, 2vw, 8px); }
+  .stage .pcard.lot .kind { font-size: max(6.5px, calc(var(--w) * .14)); letter-spacing: .03em; }
+  /* round 1 has no last auction: no empty line under the cards */
+  .last { min-height: 0; margin-top: 6px; padding-top: 7px; }
+  .last:empty { display: none; }
+  /* compact seats: name + coins / bid status and hand count / the collection
+     across the whole width (beside the hand count it was squeezed into a
+     column that grew a row per chip); no collection, no row */
+  .seat-zone { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "head head head" "slot label hand" "coll coll coll"; column-gap: 6px; row-gap: 5px; align-items: center; }
   .seat-head { grid-area: head; }
   .seat-status { display: contents; }
   .seat-zone .bidslot { grid-area: slot; width: 24px; height: 24px; }
   .seat-zone .bidslot .token { width: 24px; height: 24px; font-size: 12px; }
   .seat-zone .bidlabel { grid-area: label; overflow: hidden; text-overflow: ellipsis; }
-  .seat-hand { grid-area: hand; margin-left: 0; align-self: center; }
+  .seat-hand { grid-area: hand; margin-left: 0; align-self: center; justify-self: end; }
   .seat-hand .pcard:nth-child(n+2) { display: none; }
+  .rp-hand .pcard:nth-child(n+2) { display: flex; } /* the replay shows every hand */
   .hand-n { margin-left: 3px; }
   .seat-zone .seat-coll { grid-area: coll; }
+  .seat-zone .seat-coll:empty { display: none; }
   .seat-zone .seat-coll .empty-zone { display: none; }
 
   /* compact dock: one row of coins / hand / collection under the prompt */
-  .dock-me { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "purse hand coll"; align-items: stretch; }
+  .dock-me { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "purse hand coll"; align-items: stretch; gap: 6px; }
+  .dock-me > div { padding: 6px 8px; }
+  .dock-me .zone-head { min-height: 0; margin-bottom: 3px; }
   .purse { min-width: 0; padding: 6px 8px !important; }
   .purse-name { display: none; }
   .purse .muted.small { font-size: 11px; }
   .purse-bid .bidlabel { display: none; }
-  .hand-zone .zone-head h3 .muted { display: none; }
+  .hand-zone .zone-head h2 .muted { display: none; }
   .fan .pcard + .pcard { margin-left: calc(var(--w) * -.3); }
   .pcard.md { --w: 38px; }
   .coll-zone .seat-coll { flex-wrap: wrap; overflow: visible; gap: 6px 8px; padding: 2px 0; }
@@ -1003,7 +1065,58 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   /* your reveal: the hand takes the whole row */
   .table.spot-reveal .dock-me > .purse, .table.spot-reveal .dock-me > .coll-zone { display: none; }
   .table.spot-reveal .dock-me { grid-template-columns: 1fr; grid-template-areas: "hand"; }
-  .fan.pick .pcard.md { --w: 52px; }
+  /* a hand of five to pick from fits side by side down to 280px */
+  .fan.pick { gap: clamp(6px, 2vw, 10px); }
+  .fan.pick .pcard.md { --w: clamp(40px, 13.5vw, 52px); }
+  .fan.pick .pcard .effect { padding: 1px 5px; font-size: clamp(10px, 3vw, 11.5px); }
+  .coll-zone .seat-coll:empty::before { font-size: 12px; }
+}
+/* The game's top bar on narrow phones: everything on one row, but the tray
+   covered the round ("Round 12" under its buttons, up to 375px wide with a
+   room's ticket). It tightens first; still too narrow, the round's caption
+   goes (the dial still shows the gems left, its label the round). Fonts
+   differ from phone to phone: whatever is left over is cut at the tray's
+   edge rather than slid under it. */
+@media (max-width: 400px) {
+  .topbar:has(.rail) { gap: 4px; }
+  .topbar .rail { overflow: hidden; }
+  .topbar:has(.rail) a.brand { width: 34px; height: 34px; }
+  .rail, .clock { gap: 5px; }
+  .ticket { padding: 0 8px; letter-spacing: .06em; }
+  .tools.tray button.icon { width: 32px; height: 32px; }
+  .tray-sep { margin: 0 1px; }
+}
+@media (max-width: 370px) { .topbar:has(.ticket) .clock-cap { display: none; } }
+@media (max-width: 318px) { .clock-cap { display: none; } }
+/* folded phones: the room's ticket too (the lobby shows the code), so the dial keeps its room */
+@media (max-width: 300px) { .topbar .ticket { display: none; } }
+/* Narrow phones: early on a hand of five takes most of the row and the
+   collection is empty, so it gives the hand its room rather than show a
+   sliver that clipped its own title; it comes back with the first gem won. */
+@media (max-width: 360px) {
+  .dock-me:has(> .coll-zone > .seat-coll:empty) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "purse hand"; }
+  .dock-me > .coll-zone:has(> .seat-coll:empty) { display: none; }
+  .coll-zone::before { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .coins.big { gap: 7px; }
+  .coins.big .coin { width: 19px; height: 19px; }
+  .coins.big b { font-size: 23px; }
+  .fan .pcard + .pcard { margin-left: calc(var(--w) * -.36); }
+}
+/* the narrowest (folded) phones: the auction row drops its arrow, and the
+   value board its colour names (gems differ by shape too), to fit */
+@media (max-width: 340px) {
+  .firstbar { gap: 4px; padding-inline: 8px; }
+  .firstbar > span { display: none; } /* "First game?": the button says it */
+  .chart-picker { gap: 4px; }
+  .chart-opt { padding: 7px 3px 5px; }
+  .chart-name { font-size: 10.5px; letter-spacing: -.01em; }
+}
+@media (max-width: 300px) {
+  .stage-arrow { display: none; }
+  .values { --step: clamp(20px, calc((100vw - 124px) / 6), 29px); }
+  .vrow { grid-template-columns: 22px minmax(0, 1fr) 34px; }
+  .vname { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .vp-axis { visibility: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1089,10 +1202,10 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   grid-template-columns: minmax(200px, 240px) minmax(0, 1fr) minmax(340px, 380px);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas: "time time time" "seats seats seats" "missions stage values" "nav nav nav";
-  min-height: calc(100vh - var(--topbar-h));
+  min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h));
 }
 .rp-time { grid-area: time; min-width: 0; }
-.rp-strip { position: relative; display: flex; gap: 4px; overflow-x: auto; padding: 3px 3px 6px; scrollbar-width: thin; }
+.rp-strip { position: relative; display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px 3px 6px; scrollbar-width: thin; }
 .rp-chip { flex: 0 0 auto; width: 46px; min-height: 0; padding: 4px 2px 3px; flex-direction: column; gap: 1px; border-radius: 9px; background: var(--ink-2); border-color: var(--line); font-weight: 600; line-height: 1.2; }
 .rp-cr { font-size: 10px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .rp-cw { height: 16px; display: inline-flex; align-items: center; gap: 1px; font-size: 11px; font-weight: 800; }
@@ -1162,7 +1275,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .mission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .vzero, .vp-col { width: 29px; }
+  .vzero, .vp-col { width: var(--step, 29px); }
   .vrow.vplot { --bar-max: 34px; }
   .vp-axis { font-size: 10px; }
   .vslot.sixth { right: 4px; top: 2px; }
@@ -1177,7 +1290,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .replay { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; grid-template-areas: "time" "stage" "seats" "values" "missions" "nav"; gap: 10px; padding: 8px 8px 0; }
   .replay .rp-seats, .replay.n4 .rp-seats, .replay.n5 .rp-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .replay.n3 .rp-seats { grid-template-columns: minmax(0, 1fr); }
-  .rp-seat { grid-template-areas: "head head" "slot label" "hand hand" "coll coll"; }
+  .rp-seat { grid-template-areas: "head head head" "slot label label" "hand hand hand" "coll coll coll"; }
   .rp-seat .bidslot { justify-content: flex-start; }
   .rp-seat .seat-hand { justify-self: start; }
   .rp-hand .pcard:nth-child(n+2) { display: flex; }
@@ -1192,7 +1305,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 }
 
 /* invite link */
-.invite-page { min-height: calc(100vh - var(--topbar-h)); display: grid; place-content: center; justify-items: center; gap: 18px; padding: 32px 16px; }
+.invite-page { min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h)); display: grid; place-content: center; justify-items: center; gap: 18px; padding: 32px 16px; }
 .invite-card { width: min(400px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; padding: 28px 24px; }
 .invite-card h1 { font: 700 30px/1.15 var(--serif); }
 .invite-card .hero-gems { margin-bottom: 4px; }
@@ -1240,15 +1353,16 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 
 /* Shorter desktop windows with the value chart: the chart under the tracks
    repeats each step's value in the same column, so the numbers under the
-   steps go and the chart is flatter, which keeps the table in the window. */
-@media (min-width: 721px) and (max-height: 860px) {
+   steps go and the chart is flatter, which keeps the table in the window.
+   Phones held sideways too (see there). */
+@media (min-width: 721px) and (max-height: 860px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
   .vrow:not(.vplot) { padding-bottom: 3px; }
   .vrow:not(.vplot) .vslot::after, .vrow:not(.vplot) .vzero::after { display: none; }
   .vrow.vplot { --bar-max: 26px; padding-top: 4px; }
 }
 /* Laptops this short use narrower steps: the chart's columns (and the 0 column)
    follow them so each value stays under its step. */
-@media (min-width: 721px) and (max-height: 720px) {
+@media (min-width: 721px) and (max-height: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
   .vzero, .vp-col { width: 22px; }
   .vslot, .vzero, .pcard.vslot { height: 22px; }
   .vrow.vplot { --bar-max: 18px; padding-top: 2px; margin-top: 0; }
@@ -1278,6 +1392,77 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 .keys-list dt { display: flex; gap: 4px; }
 .keys-list dd { margin: 0; font-size: 14px; color: var(--text-2); }
 
+/* =================== phones held sideways ===================
+   Short and wide (a phone in landscape): under the top bar there is room for
+   little more than the dock, which covered the whole table, auction and value
+   board included. Here the table is two columns: the board on the left as on
+   a phone (opponents, auction, values, missions; it scrolls), and the dock
+   beside it, always in view, so what is on auction and the value board stay
+   visible while you bid or reveal. The value board is the short-window one
+   (above), which fits under the top bar whole. */
+@media (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
+  :root { --topbar-h: 46px; }
+  .topbar { gap: 10px; }
+  /* the home page: the title at the top, not centred on the taller column beside it (below the fold) */
+  .home-top { align-items: start; }
+  /* the game's rail at its phone sizes, to fit the shorter bar */
+  .topbar:has(.rail) a.brand { width: 36px; height: 36px; }
+  .dial { width: 40px; height: 40px; }
+  .dial-in { inset: 6px; }
+  .tools.tray button.icon { width: 34px; height: 34px; }
+  .table {
+    grid-template-columns: minmax(0, 1fr) clamp(272px, 40vw, 330px); grid-template-rows: none;
+    grid-template-areas: "opps dock" "stage dock" "values dock" "missions dock";
+    align-items: start; gap: 8px; padding: 8px 8px 12px;
+  }
+  .dock {
+    position: sticky; top: calc(var(--topbar-h) + 8px); bottom: auto; align-self: start; margin: 0;
+    max-height: calc(100vh - var(--topbar-h) - 16px); max-height: calc(100dvh - var(--topbar-h) - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+    grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px; border-radius: 16px; border-bottom: 1px solid var(--line-2); box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  .dock.acting { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 24px rgba(242,184,75,.16); }
+  .prompt.watch-bar { grid-template-columns: minmax(0, 1fr); }
+  .watch-ctl { justify-content: flex-start; }
+  /* the step's tip: the prompt heads the dock here, so the tip hangs under it, pointing up */
+  .step-tip { bottom: auto; top: calc(100% + 10px); }
+  .step-tip::after { bottom: auto; top: -6px; border-width: 1px 0 0 1px; }
+  .dock-me { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "purse hand" "coll coll"; }
+  .dock .pcard.md { --w: 42px; }
+  .fan { min-height: 0; }
+  .fan.pick { gap: clamp(6px, 1vw, 8px); }
+  .fan.pick .pcard.md { --w: clamp(40px, 6vw, 48px); }
+  .prompt-title { font-size: 16px; }
+  .values { --step: 22px; }
+  .vslot, .vzero, .pcard.vslot, .vp-col { width: var(--step); }
+  .pcard.vslot .gem { width: 14px; height: 14px; }
+  .vrow { grid-template-columns: 62px minmax(0, 1fr) 34px; }
+  .pcard.mission { min-height: 68px; }
+  /* the loan / investment explainer: over the board's column, not the dock */
+  .lot-explain { right: auto; width: min(380px, calc(60vw - 24px)); }
+  /* the replay alike: the round (auction and story) on the left, the players
+     beside it, so stepping shows the auction without scrolling down to it */
+  .replay { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "time time" "stage seats" "values missions" "nav nav"; align-items: start; gap: 8px; padding: 8px 8px 0; }
+  .replay .rp-seats, .replay.n3 .rp-seats, .replay.n4 .rp-seats, .replay.n5 .rp-seats { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  /* its auction is half the width, not the whole: smaller cards */
+  .replay .stage .pcard.lg, .replay .stage .pcard.lot-empty { --w: clamp(46px, 8vw, 62px); }
+  .replay .stage .deck, .replay .stage .deck .pcard { --w: clamp(24px, 4.4vw, 32px); }
+  .rp-nav { align-self: end; margin: 0 -8px; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); }
+  .rp-nav button { min-width: 0; min-height: 38px; padding: 6px 14px; }
+  .rp-keys { display: none; }
+}
+
+/* Phones (and phones held sideways): the bottom of the screen is your dock,
+   where you bid, so an error or the update notice comes in under the top bar
+   instead of over the bid box. Long-pressing a card doesn't select its text. */
+@media (max-width: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px) {
+  .toast, .updatebar { top: calc(var(--topbar-h) + 10px); bottom: auto; }
+}
+@media (pointer: coarse) {
+  .table, .replay, .curtain { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .table input { -webkit-user-select: text; user-select: text; }
+}
+
+
 </style>
 </head>
 <body>
@@ -1287,6 +1472,8 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   </header>
   <main id="app"></main>
   <div id="toast" class="toast hidden"></div>
+  <div id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="alert" class="sr-only" role="alert" aria-atomic="true"></div>
   <script>/* PeerJS 1.5.5, MIT licence */
 (()=>{function e(e,t,n,r){Object.defineProperty(e,t,{get:n,set:r,enumerable:!0,configurable:!0})}function t(e){return e&&e.__esModule?e.default:e}class n{constructor(){this.chunkedMTU=16300,this._dataCount=1,this.chunk=e=>{let t=[],n=e.byteLength,r=Math.ceil(n/this.chunkedMTU),i=0,s=0;for(;s<n;){let o=Math.min(n,s+this.chunkedMTU),a=e.slice(s,o),c={__peerData:this._dataCount,n:i,data:a,total:r};t.push(c),s=o,i++}return this._dataCount++,t}}}class r{append_buffer(e){this.flush(),this._parts.push(e)}append(e){this._pieces.push(e)}flush(){if(this._pieces.length>0){let e=new Uint8Array(this._pieces);this._parts.push(e),this._pieces=[]}}toArrayBuffer(){let e=[];for(let t of this._parts)e.push(t);return function(e){let t=0;for(let n of e)t+=n.byteLength;let n=new Uint8Array(t),r=0;for(let t of e){let e=new Uint8Array(t.buffer,t.byteOffset,t.byteLength);n.set(e,r),r+=t.byteLength}return n}(e).buffer}constructor(){this.encoder=new TextEncoder,this._pieces=[],this._parts=[]}}function i(e){return new o(e).unpack()}function s(e){let t=new a,n=t.pack(e);return n instanceof Promise?n.then(()=>t.getBuffer()):t.getBuffer()}class o{unpack(){let e,t=this.unpack_uint8();if(t<128)return t;if((224^t)<32)return(224^t)-32;if((e=160^t)<=15)return this.unpack_raw(e);if((e=176^t)<=15)return this.unpack_string(e);if((e=144^t)<=15)return this.unpack_array(e);if((e=128^t)<=15)return this.unpack_map(e);switch(t){case 192:return null;case 193:case 212:case 213:case 214:case 215:return;case 194:return!1;case 195:return!0;case 202:return this.unpack_float();case 203:return this.unpack_double();case 204:return this.unpack_uint8();case 205:return this.unpack_uint16();case 206:return this.unpack_uint32();case 207:return this.unpack_uint64();case 208:return this.unpack_int8();case 209:return this.unpack_int16();case 210:return this.unpack_int32();case 211:return this.unpack_int64();case 216:return e=this.unpack_uint16(),this.unpack_string(e);case 217:return e=this.unpack_uint32(),this.unpack_string(e);case 218:return e=this.unpack_uint16(),this.unpack_raw(e);case 219:return e=this.unpack_uint32(),this.unpack_raw(e);case 220:return e=this.unpack_uint16(),this.unpack_array(e);case 221:return e=this.unpack_uint32(),this.unpack_array(e);case 222:return e=this.unpack_uint16(),this.unpack_map(e);case 223:return e=this.unpack_uint32(),this.unpack_map(e)}}unpack_uint8(){let e=255&this.dataView[this.index];return this.index++,e}unpack_uint16(){let e=this.read(2),t=(255&e[0])*256+(255&e[1]);return this.index+=2,t}unpack_uint32(){let e=this.read(4),t=((256*e[0]+e[1])*256+e[2])*256+e[3];return this.index+=4,t}unpack_uint64(){let e=this.read(8),t=((((((256*e[0]+e[1])*256+e[2])*256+e[3])*256+e[4])*256+e[5])*256+e[6])*256+e[7];return this.index+=8,t}unpack_int8(){let e=this.unpack_uint8();return e<128?e:e-256}unpack_int16(){let e=this.unpack_uint16();return e<32768?e:e-65536}unpack_int32(){let e=this.unpack_uint32();return e<0x80000000?e:e-0x100000000}unpack_int64(){let e=this.unpack_uint64();return e<0x8000000000000000?e:e-0xffffffffffffffff}unpack_raw(e){if(this.length<this.index+e)throw Error(`BinaryPackFailure: index is out of range ${this.index} ${e} ${this.length}`);let t=this.dataBuffer.slice(this.index,this.index+e);return this.index+=e,t}unpack_string(e){let t,n,r=this.read(e),i=0,s="";for(;i<e;)(t=r[i])<160?(n=t,i++):(192^t)<32?(n=(31&t)<<6|63&r[i+1],i+=2):(224^t)<16?(n=(15&t)<<12|(63&r[i+1])<<6|63&r[i+2],i+=3):(n=(7&t)<<18|(63&r[i+1])<<12|(63&r[i+2])<<6|63&r[i+3],i+=4),s+=String.fromCodePoint(n);return this.index+=e,s}unpack_array(e){let t=Array(e);for(let n=0;n<e;n++)t[n]=this.unpack();return t}unpack_map(e){let t={};for(let n=0;n<e;n++)t[this.unpack()]=this.unpack();return t}unpack_float(){let e=this.unpack_uint32();return(0==e>>31?1:-1)*(8388607&e|8388608)*2**((e>>23&255)-127-23)}unpack_double(){let e=this.unpack_uint32(),t=this.unpack_uint32(),n=(e>>20&2047)-1023;return(0==e>>31?1:-1)*((1048575&e|1048576)*2**(n-20)+t*2**(n-52))}read(e){let t=this.index;if(t+e<=this.length)return this.dataView.subarray(t,t+e);throw Error("BinaryPackFailure: read index out of range")}constructor(e){this.index=0,this.dataBuffer=e,this.dataView=new Uint8Array(this.dataBuffer),this.length=this.dataBuffer.byteLength}}class a{getBuffer(){return this._bufferBuilder.toArrayBuffer()}pack(e){if("string"==typeof e)this.pack_string(e);else if("number"==typeof e)Math.floor(e)===e?this.pack_integer(e):this.pack_double(e);else if("boolean"==typeof e)!0===e?this._bufferBuilder.append(195):!1===e&&this._bufferBuilder.append(194);else if(void 0===e)this._bufferBuilder.append(192);else if("object"==typeof e)if(null===e)this._bufferBuilder.append(192);else{let t=e.constructor;if(e instanceof Array){let t=this.pack_array(e);if(t instanceof Promise)return t.then(()=>this._bufferBuilder.flush())}else if(e instanceof ArrayBuffer)this.pack_bin(new Uint8Array(e));else if("BYTES_PER_ELEMENT"in e)this.pack_bin(new Uint8Array(e.buffer,e.byteOffset,e.byteLength));else if(e instanceof Date)this.pack_string(e.toString());else if(e instanceof Blob)return e.arrayBuffer().then(e=>{this.pack_bin(new Uint8Array(e)),this._bufferBuilder.flush()});else if(t==Object||t.toString().startsWith("class")){let t=this.pack_object(e);if(t instanceof Promise)return t.then(()=>this._bufferBuilder.flush())}else throw Error(`Type "${t.toString()}" not yet supported`)}else throw Error(`Type "${typeof e}" not yet supported`);this._bufferBuilder.flush()}pack_bin(e){let t=e.length;if(t<=15)this.pack_uint8(160+t);else if(t<=65535)this._bufferBuilder.append(218),this.pack_uint16(t);else if(t<=0xffffffff)this._bufferBuilder.append(219),this.pack_uint32(t);else throw Error("Invalid length");this._bufferBuilder.append_buffer(e)}pack_string(e){let t=this._textEncoder.encode(e),n=t.length;if(n<=15)this.pack_uint8(176+n);else if(n<=65535)this._bufferBuilder.append(216),this.pack_uint16(n);else if(n<=0xffffffff)this._bufferBuilder.append(217),this.pack_uint32(n);else throw Error("Invalid length");this._bufferBuilder.append_buffer(t)}pack_array(e){let t=e.length;if(t<=15)this.pack_uint8(144+t);else if(t<=65535)this._bufferBuilder.append(220),this.pack_uint16(t);else if(t<=0xffffffff)this._bufferBuilder.append(221),this.pack_uint32(t);else throw Error("Invalid length");let n=r=>{if(r<t){let t=this.pack(e[r]);return t instanceof Promise?t.then(()=>n(r+1)):n(r+1)}};return n(0)}pack_integer(e){if(e>=-32&&e<=127)this._bufferBuilder.append(255&e);else if(e>=0&&e<=255)this._bufferBuilder.append(204),this.pack_uint8(e);else if(e>=-128&&e<=127)this._bufferBuilder.append(208),this.pack_int8(e);else if(e>=0&&e<=65535)this._bufferBuilder.append(205),this.pack_uint16(e);else if(e>=-32768&&e<=32767)this._bufferBuilder.append(209),this.pack_int16(e);else if(e>=0&&e<=0xffffffff)this._bufferBuilder.append(206),this.pack_uint32(e);else if(e>=-0x80000000&&e<=0x7fffffff)this._bufferBuilder.append(210),this.pack_int32(e);else if(e>=-0x8000000000000000&&e<=0x8000000000000000)this._bufferBuilder.append(211),this.pack_int64(e);else if(e>=0&&e<=0xffffffffffffffff)this._bufferBuilder.append(207),this.pack_uint64(e);else throw Error("Invalid integer")}pack_double(e){let t=0;e<0&&(t=1,e=-e);let n=Math.floor(Math.log(e)/Math.LN2),r=Math.floor((e/2**n-1)*0x10000000000000),i=t<<31|n+1023<<20|r/0x100000000&1048575;this._bufferBuilder.append(203),this.pack_int32(i),this.pack_int32(r%0x100000000)}pack_object(e){let t=Object.keys(e),n=t.length;if(n<=15)this.pack_uint8(128+n);else if(n<=65535)this._bufferBuilder.append(222),this.pack_uint16(n);else if(n<=0xffffffff)this._bufferBuilder.append(223),this.pack_uint32(n);else throw Error("Invalid length");let r=n=>{if(n<t.length){let i=t[n];if(e.hasOwnProperty(i)){this.pack(i);let t=this.pack(e[i]);if(t instanceof Promise)return t.then(()=>r(n+1))}return r(n+1)}};return r(0)}pack_uint8(e){this._bufferBuilder.append(e)}pack_uint16(e){this._bufferBuilder.append(e>>8),this._bufferBuilder.append(255&e)}pack_uint32(e){let t=0|e;this._bufferBuilder.append((0xff000000&t)>>>24),this._bufferBuilder.append((0xff0000&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t)}pack_uint64(e){let t=e/0x100000000,n=e%0x100000000;this._bufferBuilder.append((0xff000000&t)>>>24),this._bufferBuilder.append((0xff0000&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t),this._bufferBuilder.append((0xff000000&n)>>>24),this._bufferBuilder.append((0xff0000&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n)}pack_int8(e){this._bufferBuilder.append(255&e)}pack_int16(e){this._bufferBuilder.append((65280&e)>>8),this._bufferBuilder.append(255&e)}pack_int32(e){this._bufferBuilder.append(e>>>24&255),this._bufferBuilder.append((0xff0000&e)>>>16),this._bufferBuilder.append((65280&e)>>>8),this._bufferBuilder.append(255&e)}pack_int64(e){let t=Math.floor(e/0x100000000),n=e%0x100000000;this._bufferBuilder.append((0xff000000&t)>>>24),this._bufferBuilder.append((0xff0000&t)>>>16),this._bufferBuilder.append((65280&t)>>>8),this._bufferBuilder.append(255&t),this._bufferBuilder.append((0xff000000&n)>>>24),this._bufferBuilder.append((0xff0000&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n)}constructor(){this._bufferBuilder=new r,this._textEncoder=new TextEncoder}}"use strict";let c=!0,p=!0;function d(e,t,n){let r=e.match(t);return r&&r.length>=n&&parseInt(r[n],10)}function l(e,t,n){if(!e.RTCPeerConnection)return;let r=e.RTCPeerConnection.prototype,i=r.addEventListener;r.addEventListener=function(e,r){if(e!==t)return i.apply(this,arguments);let s=e=>{let t=n(e);t&&(r.handleEvent?r.handleEvent(t):r(t))};return this._eventMap=this._eventMap||{},this._eventMap[t]||(this._eventMap[t]=new Map),this._eventMap[t].set(r,s),i.apply(this,[e,s])};let s=r.removeEventListener;r.removeEventListener=function(e,n){if(e!==t||!this._eventMap||!this._eventMap[t]||!this._eventMap[t].has(n))return s.apply(this,arguments);let r=this._eventMap[t].get(n);return this._eventMap[t].delete(n),0===this._eventMap[t].size&&delete this._eventMap[t],0===Object.keys(this._eventMap).length&&delete this._eventMap,s.apply(this,[e,r])},Object.defineProperty(r,"on"+t,{get(){return this["_on"+t]},set(e){this["_on"+t]&&(this.removeEventListener(t,this["_on"+t]),delete this["_on"+t]),e&&this.addEventListener(t,this["_on"+t]=e)},enumerable:!0,configurable:!0})}function h(e){return"boolean"!=typeof e?Error("Argument type: "+typeof e+". Please use a boolean."):(c=e,e?"adapter.js logging disabled":"adapter.js logging enabled")}function u(e){return"boolean"!=typeof e?Error("Argument type: "+typeof e+". Please use a boolean."):(p=!e,"adapter.js deprecation warnings "+(e?"disabled":"enabled"))}function f(){"object"==typeof window&&(c||"undefined"!=typeof console&&"function"==typeof console.log&&console.log.apply(console,arguments))}function m(e,t){p&&console.warn(e+" is deprecated, please use "+t+" instead.")}function _(e){return"[object Object]"===Object.prototype.toString.call(e)}function g(e,t,n){let r=n?"outbound-rtp":"inbound-rtp",i=new Map;if(null===t)return i;let s=[];return e.forEach(e=>{"track"===e.type&&e.trackIdentifier===t.id&&s.push(e)}),s.forEach(t=>{e.forEach(n=>{n.type===r&&n.trackId===t.id&&function e(t,n,r){!n||r.has(n.id)||(r.set(n.id,n),Object.keys(n).forEach(i=>{i.endsWith("Id")?e(t,t.get(n[i]),r):i.endsWith("Ids")&&n[i].forEach(n=>{e(t,t.get(n),r)})}))}(e,n,i)})}),i}"use strict";var y={};function C(e,t){let n=e&&e.navigator;if(!n.mediaDevices)return;let r=function(e){if("object"!=typeof e||e.mandatory||e.optional)return e;let t={};return Object.keys(e).forEach(n=>{if("require"===n||"advanced"===n||"mediaSource"===n)return;let r="object"==typeof e[n]?e[n]:{ideal:e[n]};void 0!==r.exact&&"number"==typeof r.exact&&(r.min=r.max=r.exact);let i=function(e,t){return e?e+t.charAt(0).toUpperCase()+t.slice(1):"deviceId"===t?"sourceId":t};if(void 0!==r.ideal){t.optional=t.optional||[];let e={};"number"==typeof r.ideal?(e[i("min",n)]=r.ideal,t.optional.push(e),(e={})[i("max",n)]=r.ideal):e[i("",n)]=r.ideal,t.optional.push(e)}void 0!==r.exact&&"number"!=typeof r.exact?(t.mandatory=t.mandatory||{},t.mandatory[i("",n)]=r.exact):["min","max"].forEach(e=>{void 0!==r[e]&&(t.mandatory=t.mandatory||{},t.mandatory[i(e,n)]=r[e])})}),e.advanced&&(t.optional=(t.optional||[]).concat(e.advanced)),t},i=function(e,i){if(t.version>=61)return i(e);if((e=JSON.parse(JSON.stringify(e)))&&"object"==typeof e.audio){let t=function(e,t,n){t in e&&!(n in e)&&(e[n]=e[t],delete e[t])};t((e=JSON.parse(JSON.stringify(e))).audio,"autoGainControl","googAutoGainControl"),t(e.audio,"noiseSuppression","googNoiseSuppression"),e.audio=r(e.audio)}if(e&&"object"==typeof e.video){let s=e.video.facingMode;s=s&&("object"==typeof s?s:{ideal:s});let o=t.version<66;if(s&&("user"===s.exact||"environment"===s.exact||"user"===s.ideal||"environment"===s.ideal)&&!(n.mediaDevices.getSupportedConstraints&&n.mediaDevices.getSupportedConstraints().facingMode&&!o)){let t;if(delete e.video.facingMode,"environment"===s.exact||"environment"===s.ideal?t=["back","rear"]:("user"===s.exact||"user"===s.ideal)&&(t=["front"]),t)return n.mediaDevices.enumerateDevices().then(n=>{let o=(n=n.filter(e=>"videoinput"===e.kind)).find(e=>t.some(t=>e.label.toLowerCase().includes(t)));return!o&&n.length&&t.includes("back")&&(o=n[n.length-1]),o&&(e.video.deviceId=s.exact?{exact:o.deviceId}:{ideal:o.deviceId}),e.video=r(e.video),f("chrome: "+JSON.stringify(e)),i(e)})}e.video=r(e.video)}return f("chrome: "+JSON.stringify(e)),i(e)},s=function(e){return t.version>=64?e:{name:({PermissionDeniedError:"NotAllowedError",PermissionDismissedError:"NotAllowedError",InvalidStateError:"NotAllowedError",DevicesNotFoundError:"NotFoundError",ConstraintNotSatisfiedError:"OverconstrainedError",TrackStartError:"NotReadableError",MediaDeviceFailedDueToShutdown:"NotAllowedError",MediaDeviceKillSwitchOn:"NotAllowedError",TabCaptureError:"AbortError",ScreenCaptureError:"AbortError",DeviceCaptureError:"AbortError"})[e.name]||e.name,message:e.message,constraint:e.constraint||e.constraintName,toString(){return this.name+(this.message&&": ")+this.message}}};if(n.getUserMedia=(function(e,t,r){i(e,e=>{n.webkitGetUserMedia(e,t,e=>{r&&r(s(e))})})}).bind(n),n.mediaDevices.getUserMedia){let e=n.mediaDevices.getUserMedia.bind(n.mediaDevices);n.mediaDevices.getUserMedia=function(t){return i(t,t=>e(t).then(e=>{if(t.audio&&!e.getAudioTracks().length||t.video&&!e.getVideoTracks().length)throw e.getTracks().forEach(e=>{e.stop()}),new DOMException("","NotFoundError");return e},e=>Promise.reject(s(e))))}}}"use strict";function v(e){e.MediaStream=e.MediaStream||e.webkitMediaStream}function b(e){if("object"!=typeof e||!e.RTCPeerConnection||"ontrack"in e.RTCPeerConnection.prototype)l(e,"track",e=>(e.transceiver||Object.defineProperty(e,"transceiver",{value:{receiver:e.receiver}}),e));else{Object.defineProperty(e.RTCPeerConnection.prototype,"ontrack",{get(){return this._ontrack},set(e){this._ontrack&&this.removeEventListener("track",this._ontrack),this.addEventListener("track",this._ontrack=e)},enumerable:!0,configurable:!0});let t=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){return this._ontrackpoly||(this._ontrackpoly=t=>{t.stream.addEventListener("addtrack",n=>{let r;r=e.RTCPeerConnection.prototype.getReceivers?this.getReceivers().find(e=>e.track&&e.track.id===n.track.id):{track:n.track};let i=new Event("track");i.track=n.track,i.receiver=r,i.transceiver={receiver:r},i.streams=[t.stream],this.dispatchEvent(i)}),t.stream.getTracks().forEach(n=>{let r;r=e.RTCPeerConnection.prototype.getReceivers?this.getReceivers().find(e=>e.track&&e.track.id===n.id):{track:n};let i=new Event("track");i.track=n,i.receiver=r,i.transceiver={receiver:r},i.streams=[t.stream],this.dispatchEvent(i)})},this.addEventListener("addstream",this._ontrackpoly)),t.apply(this,arguments)}}}function T(e){if("object"==typeof e&&e.RTCPeerConnection&&!("getSenders"in e.RTCPeerConnection.prototype)&&"createDTMFSender"in e.RTCPeerConnection.prototype){let t=function(e,t){return{track:t,get dtmf(){return void 0===this._dtmf&&("audio"===t.kind?this._dtmf=e.createDTMFSender(t):this._dtmf=null),this._dtmf},_pc:e}};if(!e.RTCPeerConnection.prototype.getSenders){e.RTCPeerConnection.prototype.getSenders=function(){return this._senders=this._senders||[],this._senders.slice()};let n=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addTrack=function(e,r){let i=n.apply(this,arguments);return i||(i=t(this,e),this._senders.push(i)),i};let r=e.RTCPeerConnection.prototype.removeTrack;e.RTCPeerConnection.prototype.removeTrack=function(e){r.apply(this,arguments);let t=this._senders.indexOf(e);-1!==t&&this._senders.splice(t,1)}}let n=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(e){this._senders=this._senders||[],n.apply(this,[e]),e.getTracks().forEach(e=>{this._senders.push(t(this,e))})};let r=e.RTCPeerConnection.prototype.removeStream;e.RTCPeerConnection.prototype.removeStream=function(e){this._senders=this._senders||[],r.apply(this,[e]),e.getTracks().forEach(e=>{let t=this._senders.find(t=>t.track===e);t&&this._senders.splice(this._senders.indexOf(t),1)})}}else if("object"==typeof e&&e.RTCPeerConnection&&"getSenders"in e.RTCPeerConnection.prototype&&"createDTMFSender"in e.RTCPeerConnection.prototype&&e.RTCRtpSender&&!("dtmf"in e.RTCRtpSender.prototype)){let t=e.RTCPeerConnection.prototype.getSenders;e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e},Object.defineProperty(e.RTCRtpSender.prototype,"dtmf",{get(){return void 0===this._dtmf&&("audio"===this.track.kind?this._dtmf=this._pc.createDTMFSender(this.track):this._dtmf=null),this._dtmf}})}}function S(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender&&e.RTCRtpReceiver))return;if(!("getStats"in e.RTCRtpSender.prototype)){let t=e.RTCPeerConnection.prototype.getSenders;t&&(e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e});let n=e.RTCPeerConnection.prototype.addTrack;n&&(e.RTCPeerConnection.prototype.addTrack=function(){let e=n.apply(this,arguments);return e._pc=this,e}),e.RTCRtpSender.prototype.getStats=function(){let e=this;return this._pc.getStats().then(t=>g(t,e.track,!0))}}if(!("getStats"in e.RTCRtpReceiver.prototype)){let t=e.RTCPeerConnection.prototype.getReceivers;t&&(e.RTCPeerConnection.prototype.getReceivers=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e}),l(e,"track",e=>(e.receiver._pc=e.srcElement,e)),e.RTCRtpReceiver.prototype.getStats=function(){let e=this;return this._pc.getStats().then(t=>g(t,e.track,!1))}}if(!("getStats"in e.RTCRtpSender.prototype&&"getStats"in e.RTCRtpReceiver.prototype))return;let t=e.RTCPeerConnection.prototype.getStats;e.RTCPeerConnection.prototype.getStats=function(){if(arguments.length>0&&arguments[0]instanceof e.MediaStreamTrack){let e,t,n,r=arguments[0];return(this.getSenders().forEach(t=>{t.track===r&&(e?n=!0:e=t)}),this.getReceivers().forEach(e=>(e.track===r&&(t?n=!0:t=e),e.track===r)),n||e&&t)?Promise.reject(new DOMException("There are more than one sender or receiver for the track.","InvalidAccessError")):e?e.getStats():t?t.getStats():Promise.reject(new DOMException("There is no sender or receiver for the track.","InvalidAccessError"))}return t.apply(this,arguments)}}function k(e){e.RTCPeerConnection.prototype.getLocalStreams=function(){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},Object.keys(this._shimmedLocalStreams).map(e=>this._shimmedLocalStreams[e][0])};let t=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addTrack=function(e,n){if(!n)return t.apply(this,arguments);this._shimmedLocalStreams=this._shimmedLocalStreams||{};let r=t.apply(this,arguments);return this._shimmedLocalStreams[n.id]?-1===this._shimmedLocalStreams[n.id].indexOf(r)&&this._shimmedLocalStreams[n.id].push(r):this._shimmedLocalStreams[n.id]=[n,r],r};let n=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(e){this._shimmedLocalStreams=this._shimmedLocalStreams||{},e.getTracks().forEach(e=>{if(this.getSenders().find(t=>t.track===e))throw new DOMException("Track already exists.","InvalidAccessError")});let t=this.getSenders();n.apply(this,arguments);let r=this.getSenders().filter(e=>-1===t.indexOf(e));this._shimmedLocalStreams[e.id]=[e].concat(r)};let r=e.RTCPeerConnection.prototype.removeStream;e.RTCPeerConnection.prototype.removeStream=function(e){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},delete this._shimmedLocalStreams[e.id],r.apply(this,arguments)};let i=e.RTCPeerConnection.prototype.removeTrack;e.RTCPeerConnection.prototype.removeTrack=function(e){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},e&&Object.keys(this._shimmedLocalStreams).forEach(t=>{let n=this._shimmedLocalStreams[t].indexOf(e);-1!==n&&this._shimmedLocalStreams[t].splice(n,1),1===this._shimmedLocalStreams[t].length&&delete this._shimmedLocalStreams[t]}),i.apply(this,arguments)}}function R(e,t){if(!e.RTCPeerConnection)return;if(e.RTCPeerConnection.prototype.addTrack&&t.version>=65)return k(e);let n=e.RTCPeerConnection.prototype.getLocalStreams;e.RTCPeerConnection.prototype.getLocalStreams=function(){let e=n.apply(this);return this._reverseStreams=this._reverseStreams||{},e.map(e=>this._reverseStreams[e.id])};let r=e.RTCPeerConnection.prototype.addStream;e.RTCPeerConnection.prototype.addStream=function(t){if(this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{},t.getTracks().forEach(e=>{if(this.getSenders().find(t=>t.track===e))throw new DOMException("Track already exists.","InvalidAccessError")}),!this._reverseStreams[t.id]){let n=new e.MediaStream(t.getTracks());this._streams[t.id]=n,this._reverseStreams[n.id]=t,t=n}r.apply(this,[t])};let i=e.RTCPeerConnection.prototype.removeStream;function s(e,t){let n=t.sdp;return Object.keys(e._reverseStreams||[]).forEach(t=>{let r=e._reverseStreams[t],i=e._streams[r.id];n=n.replace(RegExp(i.id,"g"),r.id)}),new RTCSessionDescription({type:t.type,sdp:n})}e.RTCPeerConnection.prototype.removeStream=function(e){this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{},i.apply(this,[this._streams[e.id]||e]),delete this._reverseStreams[this._streams[e.id]?this._streams[e.id].id:e.id],delete this._streams[e.id]},e.RTCPeerConnection.prototype.addTrack=function(t,n){if("closed"===this.signalingState)throw new DOMException("The RTCPeerConnection's signalingState is 'closed'.","InvalidStateError");let r=[].slice.call(arguments,1);if(1!==r.length||!r[0].getTracks().find(e=>e===t))throw new DOMException("The adapter.js addTrack polyfill only supports a single  stream which is associated with the specified track.","NotSupportedError");if(this.getSenders().find(e=>e.track===t))throw new DOMException("Track already exists.","InvalidAccessError");this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{};let i=this._streams[n.id];if(i)i.addTrack(t),Promise.resolve().then(()=>{this.dispatchEvent(new Event("negotiationneeded"))});else{let r=new e.MediaStream([t]);this._streams[n.id]=r,this._reverseStreams[r.id]=n,this.addStream(r)}return this.getSenders().find(e=>e.track===t)},["createOffer","createAnswer"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){let e=arguments,t=arguments.length&&"function"==typeof arguments[0];return t?n.apply(this,[t=>{let n=s(this,t);e[0].apply(null,[n])},t=>{e[1]&&e[1].apply(null,t)},arguments[2]]):n.apply(this,arguments).then(e=>s(this,e))}})[t]});let o=e.RTCPeerConnection.prototype.setLocalDescription;e.RTCPeerConnection.prototype.setLocalDescription=function(){var e,t;let n;return arguments.length&&arguments[0].type?(arguments[0]=(e=this,t=arguments[0],n=t.sdp,Object.keys(e._reverseStreams||[]).forEach(t=>{let r=e._reverseStreams[t],i=e._streams[r.id];n=n.replace(RegExp(r.id,"g"),i.id)}),new RTCSessionDescription({type:t.type,sdp:n})),o.apply(this,arguments)):o.apply(this,arguments)};let a=Object.getOwnPropertyDescriptor(e.RTCPeerConnection.prototype,"localDescription");Object.defineProperty(e.RTCPeerConnection.prototype,"localDescription",{get(){let e=a.get.apply(this);return""===e.type?e:s(this,e)}}),e.RTCPeerConnection.prototype.removeTrack=function(e){let t;if("closed"===this.signalingState)throw new DOMException("The RTCPeerConnection's signalingState is 'closed'.","InvalidStateError");if(!e._pc)throw new DOMException("Argument 1 of RTCPeerConnection.removeTrack does not implement interface RTCRtpSender.","TypeError");if(e._pc!==this)throw new DOMException("Sender was not created by this connection.","InvalidAccessError");this._streams=this._streams||{},Object.keys(this._streams).forEach(n=>{this._streams[n].getTracks().find(t=>e.track===t)&&(t=this._streams[n])}),t&&(1===t.getTracks().length?this.removeStream(this._reverseStreams[t.id]):t.removeTrack(e.track),this.dispatchEvent(new Event("negotiationneeded")))}}function P(e,t){!e.RTCPeerConnection&&e.webkitRTCPeerConnection&&(e.RTCPeerConnection=e.webkitRTCPeerConnection),e.RTCPeerConnection&&t.version<53&&["setLocalDescription","setRemoteDescription","addIceCandidate"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){return arguments[0]=new("addIceCandidate"===t?e.RTCIceCandidate:e.RTCSessionDescription)(arguments[0]),n.apply(this,arguments)}})[t]})}function w(e,t){l(e,"negotiationneeded",e=>{let n=e.target;if(!(t.version<72)&&(!n.getConfiguration||"plan-b"!==n.getConfiguration().sdpSemantics)||"stable"===n.signalingState)return e})}"use strict";e(y,"shimMediaStream",()=>v),e(y,"shimOnTrack",()=>b),e(y,"shimGetSendersWithDtmf",()=>T),e(y,"shimSenderReceiverGetStats",()=>S),e(y,"shimAddTrackRemoveTrackWithNative",()=>k),e(y,"shimAddTrackRemoveTrack",()=>R),e(y,"shimPeerConnection",()=>P),e(y,"fixNegotiationNeeded",()=>w),e(y,"shimGetUserMedia",()=>C);var E={};function x(e,t){let n=e&&e.navigator,r=e&&e.MediaStreamTrack;if(n.getUserMedia=function(e,t,r){m("navigator.getUserMedia","navigator.mediaDevices.getUserMedia"),n.mediaDevices.getUserMedia(e).then(t,r)},!(t.version>55&&"autoGainControl"in n.mediaDevices.getSupportedConstraints())){let e=function(e,t,n){t in e&&!(n in e)&&(e[n]=e[t],delete e[t])},t=n.mediaDevices.getUserMedia.bind(n.mediaDevices);if(n.mediaDevices.getUserMedia=function(n){return"object"==typeof n&&"object"==typeof n.audio&&(e((n=JSON.parse(JSON.stringify(n))).audio,"autoGainControl","mozAutoGainControl"),e(n.audio,"noiseSuppression","mozNoiseSuppression")),t(n)},r&&r.prototype.getSettings){let t=r.prototype.getSettings;r.prototype.getSettings=function(){let n=t.apply(this,arguments);return e(n,"mozAutoGainControl","autoGainControl"),e(n,"mozNoiseSuppression","noiseSuppression"),n}}if(r&&r.prototype.applyConstraints){let t=r.prototype.applyConstraints;r.prototype.applyConstraints=function(n){return"audio"===this.kind&&"object"==typeof n&&(e(n=JSON.parse(JSON.stringify(n)),"autoGainControl","mozAutoGainControl"),e(n,"noiseSuppression","mozNoiseSuppression")),t.apply(this,[n])}}}}"use strict";function D(e,t){e.navigator.mediaDevices&&"getDisplayMedia"in e.navigator.mediaDevices||e.navigator.mediaDevices&&(e.navigator.mediaDevices.getDisplayMedia=function(n){if(!(n&&n.video)){let e=new DOMException("getDisplayMedia without video constraints is undefined");return e.name="NotFoundError",e.code=8,Promise.reject(e)}return!0===n.video?n.video={mediaSource:t}:n.video.mediaSource=t,e.navigator.mediaDevices.getUserMedia(n)})}"use strict";function I(e){"object"==typeof e&&e.RTCTrackEvent&&"receiver"in e.RTCTrackEvent.prototype&&!("transceiver"in e.RTCTrackEvent.prototype)&&Object.defineProperty(e.RTCTrackEvent.prototype,"transceiver",{get(){return{receiver:this.receiver}}})}function M(e,t){if("object"!=typeof e||!(e.RTCPeerConnection||e.mozRTCPeerConnection))return;!e.RTCPeerConnection&&e.mozRTCPeerConnection&&(e.RTCPeerConnection=e.mozRTCPeerConnection),t.version<53&&["setLocalDescription","setRemoteDescription","addIceCandidate"].forEach(function(t){let n=e.RTCPeerConnection.prototype[t];e.RTCPeerConnection.prototype[t]=({[t](){return arguments[0]=new("addIceCandidate"===t?e.RTCIceCandidate:e.RTCSessionDescription)(arguments[0]),n.apply(this,arguments)}})[t]});let n={inboundrtp:"inbound-rtp",outboundrtp:"outbound-rtp",candidatepair:"candidate-pair",localcandidate:"local-candidate",remotecandidate:"remote-candidate"},r=e.RTCPeerConnection.prototype.getStats;e.RTCPeerConnection.prototype.getStats=function(){let[e,i,s]=arguments;return r.apply(this,[e||null]).then(e=>{if(t.version<53&&!i)try{e.forEach(e=>{e.type=n[e.type]||e.type})}catch(t){if("TypeError"!==t.name)throw t;e.forEach((t,r)=>{e.set(r,Object.assign({},t,{type:n[t.type]||t.type}))})}return e}).then(i,s)}}function O(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender)||e.RTCRtpSender&&"getStats"in e.RTCRtpSender.prototype)return;let t=e.RTCPeerConnection.prototype.getSenders;t&&(e.RTCPeerConnection.prototype.getSenders=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e});let n=e.RTCPeerConnection.prototype.addTrack;n&&(e.RTCPeerConnection.prototype.addTrack=function(){let e=n.apply(this,arguments);return e._pc=this,e}),e.RTCRtpSender.prototype.getStats=function(){return this.track?this._pc.getStats(this.track):Promise.resolve(new Map)}}function L(e){if(!("object"==typeof e&&e.RTCPeerConnection&&e.RTCRtpSender)||e.RTCRtpSender&&"getStats"in e.RTCRtpReceiver.prototype)return;let t=e.RTCPeerConnection.prototype.getReceivers;t&&(e.RTCPeerConnection.prototype.getReceivers=function(){let e=t.apply(this,[]);return e.forEach(e=>e._pc=this),e}),l(e,"track",e=>(e.receiver._pc=e.srcElement,e)),e.RTCRtpReceiver.prototype.getStats=function(){return this._pc.getStats(this.track)}}function A(e){!e.RTCPeerConnection||"removeStream"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.removeStream=function(e){m("removeStream","removeTrack"),this.getSenders().forEach(t=>{t.track&&e.getTracks().includes(t.track)&&this.removeTrack(t)})})}function j(e){e.DataChannel&&!e.RTCDataChannel&&(e.RTCDataChannel=e.DataChannel)}function B(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.addTransceiver;t&&(e.RTCPeerConnection.prototype.addTransceiver=function(){this.setParametersPromises=[];let e=arguments[1]&&arguments[1].sendEncodings;void 0===e&&(e=[]);let n=(e=[...e]).length>0;n&&e.forEach(e=>{if("rid"in e&&!/^[a-z0-9]{0,16}$/i.test(e.rid))throw TypeError("Invalid RID value provided.");if("scaleResolutionDownBy"in e&&!(parseFloat(e.scaleResolutionDownBy)>=1))throw RangeError("scale_resolution_down_by must be >= 1.0");if("maxFramerate"in e&&!(parseFloat(e.maxFramerate)>=0))throw RangeError("max_framerate must be >= 0.0")});let r=t.apply(this,arguments);if(n){let{sender:t}=r,n=t.getParameters();"encodings"in n&&(1!==n.encodings.length||0!==Object.keys(n.encodings[0]).length)||(n.encodings=e,t.sendEncodings=e,this.setParametersPromises.push(t.setParameters(n).then(()=>{delete t.sendEncodings}).catch(()=>{delete t.sendEncodings})))}return r})}function U(e){if(!("object"==typeof e&&e.RTCRtpSender))return;let t=e.RTCRtpSender.prototype.getParameters;t&&(e.RTCRtpSender.prototype.getParameters=function(){let e=t.apply(this,arguments);return"encodings"in e||(e.encodings=[].concat(this.sendEncodings||[{}])),e})}function F(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.createOffer;e.RTCPeerConnection.prototype.createOffer=function(){return this.setParametersPromises&&this.setParametersPromises.length?Promise.all(this.setParametersPromises).then(()=>t.apply(this,arguments)).finally(()=>{this.setParametersPromises=[]}):t.apply(this,arguments)}}function N(e){if(!("object"==typeof e&&e.RTCPeerConnection))return;let t=e.RTCPeerConnection.prototype.createAnswer;e.RTCPeerConnection.prototype.createAnswer=function(){return this.setParametersPromises&&this.setParametersPromises.length?Promise.all(this.setParametersPromises).then(()=>t.apply(this,arguments)).finally(()=>{this.setParametersPromises=[]}):t.apply(this,arguments)}}"use strict";e(E,"shimOnTrack",()=>I),e(E,"shimPeerConnection",()=>M),e(E,"shimSenderGetStats",()=>O),e(E,"shimReceiverGetStats",()=>L),e(E,"shimRemoveStream",()=>A),e(E,"shimRTCDataChannel",()=>j),e(E,"shimAddTransceiver",()=>B),e(E,"shimGetParameters",()=>U),e(E,"shimCreateOffer",()=>F),e(E,"shimCreateAnswer",()=>N),e(E,"shimGetUserMedia",()=>x),e(E,"shimGetDisplayMedia",()=>D);var z={};function $(e){if("object"==typeof e&&e.RTCPeerConnection){if("getLocalStreams"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.getLocalStreams=function(){return this._localStreams||(this._localStreams=[]),this._localStreams}),!("addStream"in e.RTCPeerConnection.prototype)){let t=e.RTCPeerConnection.prototype.addTrack;e.RTCPeerConnection.prototype.addStream=function(e){this._localStreams||(this._localStreams=[]),this._localStreams.includes(e)||this._localStreams.push(e),e.getAudioTracks().forEach(n=>t.call(this,n,e)),e.getVideoTracks().forEach(n=>t.call(this,n,e))},e.RTCPeerConnection.prototype.addTrack=function(e,...n){return n&&n.forEach(e=>{this._localStreams?this._localStreams.includes(e)||this._localStreams.push(e):this._localStreams=[e]}),t.apply(this,arguments)}}"removeStream"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.removeStream=function(e){this._localStreams||(this._localStreams=[]);let t=this._localStreams.indexOf(e);if(-1===t)return;this._localStreams.splice(t,1);let n=e.getTracks();this.getSenders().forEach(e=>{n.includes(e.track)&&this.removeTrack(e)})})}}function V(e){if("object"==typeof e&&e.RTCPeerConnection&&("getRemoteStreams"in e.RTCPeerConnection.prototype||(e.RTCPeerConnection.prototype.getRemoteStreams=function(){return this._remoteStreams?this._remoteStreams:[]}),!("onaddstream"in e.RTCPeerConnection.prototype))){Object.defineProperty(e.RTCPeerConnection.prototype,"onaddstream",{get(){return this._onaddstream},set(e){this._onaddstream&&(this.removeEventListener("addstream",this._onaddstream),this.removeEventListener("track",this._onaddstreampoly)),this.addEventListener("addstream",this._onaddstream=e),this.addEventListener("track",this._onaddstreampoly=e=>{e.streams.forEach(e=>{if(this._remoteStreams||(this._remoteStreams=[]),this._remoteStreams.includes(e))return;this._remoteStreams.push(e);let t=new Event("addstream");t.stream=e,this.dispatchEvent(t)})})}});let t=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){let e=this;return this._onaddstreampoly||this.addEventListener("track",this._onaddstreampoly=function(t){t.streams.forEach(t=>{if(e._remoteStreams||(e._remoteStreams=[]),e._remoteStreams.indexOf(t)>=0)return;e._remoteStreams.push(t);let n=new Event("addstream");n.stream=t,e.dispatchEvent(n)})}),t.apply(e,arguments)}}}function G(e){if("object"!=typeof e||!e.RTCPeerConnection)return;let t=e.RTCPeerConnection.prototype,n=t.createOffer,r=t.createAnswer,i=t.setLocalDescription,s=t.setRemoteDescription,o=t.addIceCandidate;t.createOffer=function(e,t){let r=arguments.length>=2?arguments[2]:arguments[0],i=n.apply(this,[r]);return t?(i.then(e,t),Promise.resolve()):i},t.createAnswer=function(e,t){let n=arguments.length>=2?arguments[2]:arguments[0],i=r.apply(this,[n]);return t?(i.then(e,t),Promise.resolve()):i};let a=function(e,t,n){let r=i.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r};t.setLocalDescription=a,t.setRemoteDescription=a=function(e,t,n){let r=s.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r},t.addIceCandidate=function(e,t,n){let r=o.apply(this,[e]);return n?(r.then(t,n),Promise.resolve()):r}}function J(e){let t=e&&e.navigator;if(t.mediaDevices&&t.mediaDevices.getUserMedia){let e=t.mediaDevices,n=e.getUserMedia.bind(e);t.mediaDevices.getUserMedia=e=>n(W(e))}!t.getUserMedia&&t.mediaDevices&&t.mediaDevices.getUserMedia&&(t.getUserMedia=(function(e,n,r){t.mediaDevices.getUserMedia(e).then(n,r)}).bind(t))}function W(e){return e&&void 0!==e.video?Object.assign({},e,{video:function e(t){return _(t)?Object.keys(t).reduce(function(n,r){let i=_(t[r]),s=i?e(t[r]):t[r],o=i&&!Object.keys(s).length;return void 0===s||o?n:Object.assign(n,{[r]:s})},{}):t}(e.video)}):e}function Y(e){if(!e.RTCPeerConnection)return;let t=e.RTCPeerConnection;e.RTCPeerConnection=function(e,n){if(e&&e.iceServers){let t=[];for(let n=0;n<e.iceServers.length;n++){let r=e.iceServers[n];void 0===r.urls&&r.url?(m("RTCIceServer.url","RTCIceServer.urls"),(r=JSON.parse(JSON.stringify(r))).urls=r.url,delete r.url,t.push(r)):t.push(e.iceServers[n])}e.iceServers=t}return new t(e,n)},e.RTCPeerConnection.prototype=t.prototype,"generateCertificate"in t&&Object.defineProperty(e.RTCPeerConnection,"generateCertificate",{get:()=>t.generateCertificate})}function H(e){"object"==typeof e&&e.RTCTrackEvent&&"receiver"in e.RTCTrackEvent.prototype&&!("transceiver"in e.RTCTrackEvent.prototype)&&Object.defineProperty(e.RTCTrackEvent.prototype,"transceiver",{get(){return{receiver:this.receiver}}})}function K(e){let t=e.RTCPeerConnection.prototype.createOffer;e.RTCPeerConnection.prototype.createOffer=function(e){if(e){void 0!==e.offerToReceiveAudio&&(e.offerToReceiveAudio=!!e.offerToReceiveAudio);let t=this.getTransceivers().find(e=>"audio"===e.receiver.track.kind);!1===e.offerToReceiveAudio&&t?"sendrecv"===t.direction?t.setDirection?t.setDirection("sendonly"):t.direction="sendonly":"recvonly"===t.direction&&(t.setDirection?t.setDirection("inactive"):t.direction="inactive"):!0!==e.offerToReceiveAudio||t||this.addTransceiver("audio",{direction:"recvonly"}),void 0!==e.offerToReceiveVideo&&(e.offerToReceiveVideo=!!e.offerToReceiveVideo);let n=this.getTransceivers().find(e=>"video"===e.receiver.track.kind);!1===e.offerToReceiveVideo&&n?"sendrecv"===n.direction?n.setDirection?n.setDirection("sendonly"):n.direction="sendonly":"recvonly"===n.direction&&(n.setDirection?n.setDirection("inactive"):n.direction="inactive"):!0!==e.offerToReceiveVideo||n||this.addTransceiver("video",{direction:"recvonly"})}return t.apply(this,arguments)}}function X(e){"object"!=typeof e||e.AudioContext||(e.AudioContext=e.webkitAudioContext)}e(z,"shimLocalStreamsAPI",()=>$),e(z,"shimRemoteStreamsAPI",()=>V),e(z,"shimCallbacksAPI",()=>G),e(z,"shimGetUserMedia",()=>J),e(z,"shimConstraints",()=>W),e(z,"shimRTCIceServerUrls",()=>Y),e(z,"shimTrackEventTransceiver",()=>H),e(z,"shimCreateOfferLegacy",()=>K),e(z,"shimAudioContext",()=>X);var Q={};"use strict";e(Q,"shimRTCIceCandidate",()=>ee),e(Q,"shimRTCIceCandidateRelayProtocol",()=>et),e(Q,"shimMaxMessageSize",()=>en),e(Q,"shimSendThrowTypeError",()=>er),e(Q,"shimConnectionState",()=>ei),e(Q,"removeExtmapAllowMixed",()=>es),e(Q,"shimAddIceCandidateNullOrEmpty",()=>eo),e(Q,"shimParameterlessSetLocalDescription",()=>ea);var q={};"use strict";let Z={};function ee(e){if(!e.RTCIceCandidate||e.RTCIceCandidate&&"foundation"in e.RTCIceCandidate.prototype)return;let n=e.RTCIceCandidate;e.RTCIceCandidate=function(e){if("object"==typeof e&&e.candidate&&0===e.candidate.indexOf("a=")&&((e=JSON.parse(JSON.stringify(e))).candidate=e.candidate.substring(2)),e.candidate&&e.candidate.length){let r=new n(e),i=t(q).parseCandidate(e.candidate);for(let e in i)e in r||Object.defineProperty(r,e,{value:i[e]});return r.toJSON=function(){return{candidate:r.candidate,sdpMid:r.sdpMid,sdpMLineIndex:r.sdpMLineIndex,usernameFragment:r.usernameFragment}},r}return new n(e)},e.RTCIceCandidate.prototype=n.prototype,l(e,"icecandidate",t=>(t.candidate&&Object.defineProperty(t,"candidate",{value:new e.RTCIceCandidate(t.candidate),writable:"false"}),t))}function et(e){!e.RTCIceCandidate||e.RTCIceCandidate&&"relayProtocol"in e.RTCIceCandidate.prototype||l(e,"icecandidate",e=>{if(e.candidate){let n=t(q).parseCandidate(e.candidate.candidate);"relay"===n.type&&(e.candidate.relayProtocol=({0:"tls",1:"tcp",2:"udp"})[n.priority>>24])}return e})}function en(e,n){if(!e.RTCPeerConnection)return;"sctp"in e.RTCPeerConnection.prototype||Object.defineProperty(e.RTCPeerConnection.prototype,"sctp",{get(){return void 0===this._sctp?null:this._sctp}});let r=function(e){if(!e||!e.sdp)return!1;let n=t(q).splitSections(e.sdp);return n.shift(),n.some(e=>{let n=t(q).parseMLine(e);return n&&"application"===n.kind&&-1!==n.protocol.indexOf("SCTP")})},i=function(e){let t=e.sdp.match(/mozilla...THIS_IS_SDPARTA-(\d+)/);if(null===t||t.length<2)return -1;let n=parseInt(t[1],10);return n!=n?-1:n},s=function(e){let t=65536;return"firefox"===n.browser&&(t=n.version<57?-1===e?16384:0x7ffffff5:n.version<60?57===n.version?65535:65536:0x7ffffff5),t},o=function(e,r){let i=65536;"firefox"===n.browser&&57===n.version&&(i=65535);let s=t(q).matchPrefix(e.sdp,"a=max-message-size:");return s.length>0?i=parseInt(s[0].substring(19),10):"firefox"===n.browser&&-1!==r&&(i=0x7ffffff5),i},a=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(){if(this._sctp=null,"chrome"===n.browser&&n.version>=76){let{sdpSemantics:e}=this.getConfiguration();"plan-b"===e&&Object.defineProperty(this,"sctp",{get(){return void 0===this._sctp?null:this._sctp},enumerable:!0,configurable:!0})}if(r(arguments[0])){let e,t=i(arguments[0]),n=s(t),r=o(arguments[0],t);e=0===n&&0===r?Number.POSITIVE_INFINITY:0===n||0===r?Math.max(n,r):Math.min(n,r);let a={};Object.defineProperty(a,"maxMessageSize",{get:()=>e}),this._sctp=a}return a.apply(this,arguments)}}function er(e){if(!(e.RTCPeerConnection&&"createDataChannel"in e.RTCPeerConnection.prototype))return;function t(e,t){let n=e.send;e.send=function(){let r=arguments[0],i=r.length||r.size||r.byteLength;if("open"===e.readyState&&t.sctp&&i>t.sctp.maxMessageSize)throw TypeError("Message too large (can send a maximum of "+t.sctp.maxMessageSize+" bytes)");return n.apply(e,arguments)}}let n=e.RTCPeerConnection.prototype.createDataChannel;e.RTCPeerConnection.prototype.createDataChannel=function(){let e=n.apply(this,arguments);return t(e,this),e},l(e,"datachannel",e=>(t(e.channel,e.target),e))}function ei(e){if(!e.RTCPeerConnection||"connectionState"in e.RTCPeerConnection.prototype)return;let t=e.RTCPeerConnection.prototype;Object.defineProperty(t,"connectionState",{get(){return({completed:"connected",checking:"connecting"})[this.iceConnectionState]||this.iceConnectionState},enumerable:!0,configurable:!0}),Object.defineProperty(t,"onconnectionstatechange",{get(){return this._onconnectionstatechange||null},set(e){this._onconnectionstatechange&&(this.removeEventListener("connectionstatechange",this._onconnectionstatechange),delete this._onconnectionstatechange),e&&this.addEventListener("connectionstatechange",this._onconnectionstatechange=e)},enumerable:!0,configurable:!0}),["setLocalDescription","setRemoteDescription"].forEach(e=>{let n=t[e];t[e]=function(){return this._connectionstatechangepoly||(this._connectionstatechangepoly=e=>{let t=e.target;if(t._lastConnectionState!==t.connectionState){t._lastConnectionState=t.connectionState;let n=new Event("connectionstatechange",e);t.dispatchEvent(n)}return e},this.addEventListener("iceconnectionstatechange",this._connectionstatechangepoly)),n.apply(this,arguments)}})}function es(e,t){if(!e.RTCPeerConnection||"chrome"===t.browser&&t.version>=71||"safari"===t.browser&&t.version>=605)return;let n=e.RTCPeerConnection.prototype.setRemoteDescription;e.RTCPeerConnection.prototype.setRemoteDescription=function(t){if(t&&t.sdp&&-1!==t.sdp.indexOf("\na=extmap-allow-mixed")){let n=t.sdp.split("\n").filter(e=>"a=extmap-allow-mixed"!==e.trim()).join("\n");e.RTCSessionDescription&&t instanceof e.RTCSessionDescription?arguments[0]=new e.RTCSessionDescription({type:t.type,sdp:n}):t.sdp=n}return n.apply(this,arguments)}}function eo(e,t){if(!(e.RTCPeerConnection&&e.RTCPeerConnection.prototype))return;let n=e.RTCPeerConnection.prototype.addIceCandidate;n&&0!==n.length&&(e.RTCPeerConnection.prototype.addIceCandidate=function(){return arguments[0]?("chrome"===t.browser&&t.version<78||"firefox"===t.browser&&t.version<68||"safari"===t.browser)&&arguments[0]&&""===arguments[0].candidate?Promise.resolve():n.apply(this,arguments):(arguments[1]&&arguments[1].apply(null),Promise.resolve())})}function ea(e,t){if(!(e.RTCPeerConnection&&e.RTCPeerConnection.prototype))return;let n=e.RTCPeerConnection.prototype.setLocalDescription;n&&0!==n.length&&(e.RTCPeerConnection.prototype.setLocalDescription=function(){let e=arguments[0]||{};if("object"!=typeof e||e.type&&e.sdp)return n.apply(this,arguments);if(!(e={type:e.type,sdp:e.sdp}).type)switch(this.signalingState){case"stable":case"have-local-offer":case"have-remote-pranswer":e.type="offer";break;default:e.type="answer"}return e.sdp||"offer"!==e.type&&"answer"!==e.type?n.apply(this,[e]):("offer"===e.type?this.createOffer:this.createAnswer).apply(this).then(e=>n.apply(this,[e]))})}"use strict";Z.generateIdentifier=function(){return Math.random().toString(36).substring(2,12)},Z.localCName=Z.generateIdentifier(),Z.splitLines=function(e){return e.trim().split("\n").map(e=>e.trim())},Z.splitSections=function(e){return e.split("\nm=").map((e,t)=>(t>0?"m="+e:e).trim()+"\r\n")},Z.getDescription=function(e){let t=Z.splitSections(e);return t&&t[0]},Z.getMediaSections=function(e){let t=Z.splitSections(e);return t.shift(),t},Z.matchPrefix=function(e,t){return Z.splitLines(e).filter(e=>0===e.indexOf(t))},Z.parseCandidate=function(e){let t,n={foundation:(t=0===e.indexOf("a=candidate:")?e.substring(12).split(" "):e.substring(10).split(" "))[0],component:{1:"rtp",2:"rtcp"}[t[1]]||t[1],protocol:t[2].toLowerCase(),priority:parseInt(t[3],10),ip:t[4],address:t[4],port:parseInt(t[5],10),type:t[7]};for(let e=8;e<t.length;e+=2)switch(t[e]){case"raddr":n.relatedAddress=t[e+1];break;case"rport":n.relatedPort=parseInt(t[e+1],10);break;case"tcptype":n.tcpType=t[e+1];break;case"ufrag":n.ufrag=t[e+1],n.usernameFragment=t[e+1];break;default:void 0===n[t[e]]&&(n[t[e]]=t[e+1])}return n},Z.writeCandidate=function(e){let t=[];t.push(e.foundation);let n=e.component;"rtp"===n?t.push(1):"rtcp"===n?t.push(2):t.push(n),t.push(e.protocol.toUpperCase()),t.push(e.priority),t.push(e.address||e.ip),t.push(e.port);let r=e.type;return t.push("typ"),t.push(r),"host"!==r&&e.relatedAddress&&e.relatedPort&&(t.push("raddr"),t.push(e.relatedAddress),t.push("rport"),t.push(e.relatedPort)),e.tcpType&&"tcp"===e.protocol.toLowerCase()&&(t.push("tcptype"),t.push(e.tcpType)),(e.usernameFragment||e.ufrag)&&(t.push("ufrag"),t.push(e.usernameFragment||e.ufrag)),"candidate:"+t.join(" ")},Z.parseIceOptions=function(e){return e.substring(14).split(" ")},Z.parseRtpMap=function(e){let t=e.substring(9).split(" "),n={payloadType:parseInt(t.shift(),10)};return n.name=(t=t[0].split("/"))[0],n.clockRate=parseInt(t[1],10),n.channels=3===t.length?parseInt(t[2],10):1,n.numChannels=n.channels,n},Z.writeRtpMap=function(e){let t=e.payloadType;void 0!==e.preferredPayloadType&&(t=e.preferredPayloadType);let n=e.channels||e.numChannels||1;return"a=rtpmap:"+t+" "+e.name+"/"+e.clockRate+(1!==n?"/"+n:"")+"\r\n"},Z.parseExtmap=function(e){let t=e.substring(9).split(" ");return{id:parseInt(t[0],10),direction:t[0].indexOf("/")>0?t[0].split("/")[1]:"sendrecv",uri:t[1],attributes:t.slice(2).join(" ")}},Z.writeExtmap=function(e){return"a=extmap:"+(e.id||e.preferredId)+(e.direction&&"sendrecv"!==e.direction?"/"+e.direction:"")+" "+e.uri+(e.attributes?" "+e.attributes:"")+"\r\n"},Z.parseFmtp=function(e){let t,n={},r=e.substring(e.indexOf(" ")+1).split(";");for(let e=0;e<r.length;e++)n[(t=r[e].trim().split("="))[0].trim()]=t[1];return n},Z.writeFmtp=function(e){let t="",n=e.payloadType;if(void 0!==e.preferredPayloadType&&(n=e.preferredPayloadType),e.parameters&&Object.keys(e.parameters).length){let r=[];Object.keys(e.parameters).forEach(t=>{void 0!==e.parameters[t]?r.push(t+"="+e.parameters[t]):r.push(t)}),t+="a=fmtp:"+n+" "+r.join(";")+"\r\n"}return t},Z.parseRtcpFb=function(e){let t=e.substring(e.indexOf(" ")+1).split(" ");return{type:t.shift(),parameter:t.join(" ")}},Z.writeRtcpFb=function(e){let t="",n=e.payloadType;return void 0!==e.preferredPayloadType&&(n=e.preferredPayloadType),e.rtcpFeedback&&e.rtcpFeedback.length&&e.rtcpFeedback.forEach(e=>{t+="a=rtcp-fb:"+n+" "+e.type+(e.parameter&&e.parameter.length?" "+e.parameter:"")+"\r\n"}),t},Z.parseSsrcMedia=function(e){let t=e.indexOf(" "),n={ssrc:parseInt(e.substring(7,t),10)},r=e.indexOf(":",t);return r>-1?(n.attribute=e.substring(t+1,r),n.value=e.substring(r+1)):n.attribute=e.substring(t+1),n},Z.parseSsrcGroup=function(e){let t=e.substring(13).split(" ");return{semantics:t.shift(),ssrcs:t.map(e=>parseInt(e,10))}},Z.getMid=function(e){let t=Z.matchPrefix(e,"a=mid:")[0];if(t)return t.substring(6)},Z.parseFingerprint=function(e){let t=e.substring(14).split(" ");return{algorithm:t[0].toLowerCase(),value:t[1].toUpperCase()}},Z.getDtlsParameters=function(e,t){return{role:"auto",fingerprints:Z.matchPrefix(e+t,"a=fingerprint:").map(Z.parseFingerprint)}},Z.writeDtlsParameters=function(e,t){let n="a=setup:"+t+"\r\n";return e.fingerprints.forEach(e=>{n+="a=fingerprint:"+e.algorithm+" "+e.value+"\r\n"}),n},Z.parseCryptoLine=function(e){let t=e.substring(9).split(" ");return{tag:parseInt(t[0],10),cryptoSuite:t[1],keyParams:t[2],sessionParams:t.slice(3)}},Z.writeCryptoLine=function(e){return"a=crypto:"+e.tag+" "+e.cryptoSuite+" "+("object"==typeof e.keyParams?Z.writeCryptoKeyParams(e.keyParams):e.keyParams)+(e.sessionParams?" "+e.sessionParams.join(" "):"")+"\r\n"},Z.parseCryptoKeyParams=function(e){if(0!==e.indexOf("inline:"))return null;let t=e.substring(7).split("|");return{keyMethod:"inline",keySalt:t[0],lifeTime:t[1],mkiValue:t[2]?t[2].split(":")[0]:void 0,mkiLength:t[2]?t[2].split(":")[1]:void 0}},Z.writeCryptoKeyParams=function(e){return e.keyMethod+":"+e.keySalt+(e.lifeTime?"|"+e.lifeTime:"")+(e.mkiValue&&e.mkiLength?"|"+e.mkiValue+":"+e.mkiLength:"")},Z.getCryptoParameters=function(e,t){return Z.matchPrefix(e+t,"a=crypto:").map(Z.parseCryptoLine)},Z.getIceParameters=function(e,t){let n=Z.matchPrefix(e+t,"a=ice-ufrag:")[0],r=Z.matchPrefix(e+t,"a=ice-pwd:")[0];return n&&r?{usernameFragment:n.substring(12),password:r.substring(10)}:null},Z.writeIceParameters=function(e){let t="a=ice-ufrag:"+e.usernameFragment+"\r\na=ice-pwd:"+e.password+"\r\n";return e.iceLite&&(t+="a=ice-lite\r\n"),t},Z.parseRtpParameters=function(e){let t={codecs:[],headerExtensions:[],fecMechanisms:[],rtcp:[]},n=Z.splitLines(e)[0].split(" ");t.profile=n[2];for(let r=3;r<n.length;r++){let i=n[r],s=Z.matchPrefix(e,"a=rtpmap:"+i+" ")[0];if(s){let n=Z.parseRtpMap(s),r=Z.matchPrefix(e,"a=fmtp:"+i+" ");switch(n.parameters=r.length?Z.parseFmtp(r[0]):{},n.rtcpFeedback=Z.matchPrefix(e,"a=rtcp-fb:"+i+" ").map(Z.parseRtcpFb),t.codecs.push(n),n.name.toUpperCase()){case"RED":case"ULPFEC":t.fecMechanisms.push(n.name.toUpperCase())}}}Z.matchPrefix(e,"a=extmap:").forEach(e=>{t.headerExtensions.push(Z.parseExtmap(e))});let r=Z.matchPrefix(e,"a=rtcp-fb:* ").map(Z.parseRtcpFb);return t.codecs.forEach(e=>{r.forEach(t=>{e.rtcpFeedback.find(e=>e.type===t.type&&e.parameter===t.parameter)||e.rtcpFeedback.push(t)})}),t},Z.writeRtpDescription=function(e,t){let n="";n+="m="+e+" ",n+=t.codecs.length>0?"9":"0",n+=" "+(t.profile||"UDP/TLS/RTP/SAVPF")+" ",n+=t.codecs.map(e=>void 0!==e.preferredPayloadType?e.preferredPayloadType:e.payloadType).join(" ")+"\r\n",n+="c=IN IP4 0.0.0.0\r\n",n+="a=rtcp:9 IN IP4 0.0.0.0\r\n",t.codecs.forEach(e=>{n+=Z.writeRtpMap(e),n+=Z.writeFmtp(e),n+=Z.writeRtcpFb(e)});let r=0;return t.codecs.forEach(e=>{e.maxptime>r&&(r=e.maxptime)}),r>0&&(n+="a=maxptime:"+r+"\r\n"),t.headerExtensions&&t.headerExtensions.forEach(e=>{n+=Z.writeExtmap(e)}),n},Z.parseRtpEncodingParameters=function(e){let t,n=[],r=Z.parseRtpParameters(e),i=-1!==r.fecMechanisms.indexOf("RED"),s=-1!==r.fecMechanisms.indexOf("ULPFEC"),o=Z.matchPrefix(e,"a=ssrc:").map(e=>Z.parseSsrcMedia(e)).filter(e=>"cname"===e.attribute),a=o.length>0&&o[0].ssrc,c=Z.matchPrefix(e,"a=ssrc-group:FID").map(e=>e.substring(17).split(" ").map(e=>parseInt(e,10)));c.length>0&&c[0].length>1&&c[0][0]===a&&(t=c[0][1]),r.codecs.forEach(e=>{if("RTX"===e.name.toUpperCase()&&e.parameters.apt){let r={ssrc:a,codecPayloadType:parseInt(e.parameters.apt,10)};a&&t&&(r.rtx={ssrc:t}),n.push(r),i&&((r=JSON.parse(JSON.stringify(r))).fec={ssrc:a,mechanism:s?"red+ulpfec":"red"},n.push(r))}}),0===n.length&&a&&n.push({ssrc:a});let p=Z.matchPrefix(e,"b=");return p.length&&(p=0===p[0].indexOf("b=TIAS:")?parseInt(p[0].substring(7),10):0===p[0].indexOf("b=AS:")?950*parseInt(p[0].substring(5),10)-16e3:void 0,n.forEach(e=>{e.maxBitrate=p})),n},Z.parseRtcpParameters=function(e){let t={},n=Z.matchPrefix(e,"a=ssrc:").map(e=>Z.parseSsrcMedia(e)).filter(e=>"cname"===e.attribute)[0];n&&(t.cname=n.value,t.ssrc=n.ssrc);let r=Z.matchPrefix(e,"a=rtcp-rsize");return t.reducedSize=r.length>0,t.compound=0===r.length,t.mux=Z.matchPrefix(e,"a=rtcp-mux").length>0,t},Z.writeRtcpParameters=function(e){let t="";return e.reducedSize&&(t+="a=rtcp-rsize\r\n"),e.mux&&(t+="a=rtcp-mux\r\n"),void 0!==e.ssrc&&e.cname&&(t+="a=ssrc:"+e.ssrc+" cname:"+e.cname+"\r\n"),t},Z.parseMsid=function(e){let t,n=Z.matchPrefix(e,"a=msid:");if(1===n.length)return{stream:(t=n[0].substring(7).split(" "))[0],track:t[1]};let r=Z.matchPrefix(e,"a=ssrc:").map(e=>Z.parseSsrcMedia(e)).filter(e=>"msid"===e.attribute);if(r.length>0)return{stream:(t=r[0].value.split(" "))[0],track:t[1]}},Z.parseSctpDescription=function(e){let t,n=Z.parseMLine(e),r=Z.matchPrefix(e,"a=max-message-size:");r.length>0&&(t=parseInt(r[0].substring(19),10)),isNaN(t)&&(t=65536);let i=Z.matchPrefix(e,"a=sctp-port:");if(i.length>0)return{port:parseInt(i[0].substring(12),10),protocol:n.fmt,maxMessageSize:t};let s=Z.matchPrefix(e,"a=sctpmap:");if(s.length>0){let e=s[0].substring(10).split(" ");return{port:parseInt(e[0],10),protocol:e[1],maxMessageSize:t}}},Z.writeSctpDescription=function(e,t){let n=[];return n="DTLS/SCTP"!==e.protocol?["m="+e.kind+" 9 "+e.protocol+" "+t.protocol+"\r\n","c=IN IP4 0.0.0.0\r\n","a=sctp-port:"+t.port+"\r\n"]:["m="+e.kind+" 9 "+e.protocol+" "+t.port+"\r\n","c=IN IP4 0.0.0.0\r\n","a=sctpmap:"+t.port+" "+t.protocol+" 65535\r\n"],void 0!==t.maxMessageSize&&n.push("a=max-message-size:"+t.maxMessageSize+"\r\n"),n.join("")},Z.generateSessionId=function(){return Math.random().toString().substr(2,22)},Z.writeSessionBoilerplate=function(e,t,n){return"v=0\r\no="+(n||"thisisadapterortc")+" "+(e||Z.generateSessionId())+" "+(void 0!==t?t:2)+" IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n"},Z.getDirection=function(e,t){let n=Z.splitLines(e);for(let e=0;e<n.length;e++)switch(n[e]){case"a=sendrecv":case"a=sendonly":case"a=recvonly":case"a=inactive":return n[e].substring(2)}return t?Z.getDirection(t):"sendrecv"},Z.getKind=function(e){return Z.splitLines(e)[0].split(" ")[0].substring(2)},Z.isRejected=function(e){return"0"===e.split(" ",2)[1]},Z.parseMLine=function(e){let t=Z.splitLines(e)[0].substring(2).split(" ");return{kind:t[0],port:parseInt(t[1],10),protocol:t[2],fmt:t.slice(3).join(" ")}},Z.parseOLine=function(e){let t=Z.matchPrefix(e,"o=")[0].substring(2).split(" ");return{username:t[0],sessionId:t[1],sessionVersion:parseInt(t[2],10),netType:t[3],addressType:t[4],address:t[5]}},Z.isValidSDP=function(e){if("string"!=typeof e||0===e.length)return!1;let t=Z.splitLines(e);for(let e=0;e<t.length;e++)if(t[e].length<2||"="!==t[e].charAt(1))return!1;return!0},q=Z;let ec=function({window:e}={},t={shimChrome:!0,shimFirefox:!0,shimSafari:!0}){let n=function(e){let t={browser:null,version:null};if(void 0===e||!e.navigator||!e.navigator.userAgent)return t.browser="Not a browser.",t;let{navigator:n}=e;if(n.userAgentData&&n.userAgentData.brands){let e=n.userAgentData.brands.find(e=>"Chromium"===e.brand);if(e)return{browser:"chrome",version:parseInt(e.version,10)}}return n.mozGetUserMedia?(t.browser="firefox",t.version=d(n.userAgent,/Firefox\/(\d+)\./,1)):n.webkitGetUserMedia||!1===e.isSecureContext&&e.webkitRTCPeerConnection?(t.browser="chrome",t.version=d(n.userAgent,/Chrom(e|ium)\/(\d+)\./,2)):e.RTCPeerConnection&&n.userAgent.match(/AppleWebKit\/(\d+)\./)?(t.browser="safari",t.version=d(n.userAgent,/AppleWebKit\/(\d+)\./,1),t.supportsUnifiedPlan=e.RTCRtpTransceiver&&"currentDirection"in e.RTCRtpTransceiver.prototype):t.browser="Not a supported browser.",t}(e),r={browserDetails:n,commonShim:Q,extractVersion:d,disableLog:h,disableWarnings:u,sdp:q};switch(n.browser){case"chrome":if(!y||!y.shimPeerConnection||!t.shimChrome){f("Chrome shim is not included in this adapter release.");break}if(null===n.version){f("Chrome shim can not determine version, not shimming.");break}f("adapter.js shimming chrome."),r.browserShim=y,eo(e,n),ea(e,n),y.shimGetUserMedia(e,n),y.shimMediaStream(e,n),y.shimPeerConnection(e,n),y.shimOnTrack(e,n),y.shimAddTrackRemoveTrack(e,n),y.shimGetSendersWithDtmf(e,n),y.shimSenderReceiverGetStats(e,n),y.fixNegotiationNeeded(e,n),ee(e,n),et(e,n),ei(e,n),en(e,n),er(e,n),es(e,n);break;case"firefox":if(!E||!E.shimPeerConnection||!t.shimFirefox){f("Firefox shim is not included in this adapter release.");break}f("adapter.js shimming firefox."),r.browserShim=E,eo(e,n),ea(e,n),E.shimGetUserMedia(e,n),E.shimPeerConnection(e,n),E.shimOnTrack(e,n),E.shimRemoveStream(e,n),E.shimSenderGetStats(e,n),E.shimReceiverGetStats(e,n),E.shimRTCDataChannel(e,n),E.shimAddTransceiver(e,n),E.shimGetParameters(e,n),E.shimCreateOffer(e,n),E.shimCreateAnswer(e,n),ee(e,n),ei(e,n),en(e,n),er(e,n);break;case"safari":if(!z||!t.shimSafari){f("Safari shim is not included in this adapter release.");break}f("adapter.js shimming safari."),r.browserShim=z,eo(e,n),ea(e,n),z.shimRTCIceServerUrls(e,n),z.shimCreateOfferLegacy(e,n),z.shimCallbacksAPI(e,n),z.shimLocalStreamsAPI(e,n),z.shimRemoteStreamsAPI(e,n),z.shimTrackEventTransceiver(e,n),z.shimGetUserMedia(e,n),z.shimAudioContext(e,n),ee(e,n),et(e,n),en(e,n),er(e,n),es(e,n);break;default:f("Unsupported browser!")}return r}({window:"undefined"==typeof window?void 0:window}),ep=ec.default||ec,ed=new class{isWebRTCSupported(){return"undefined"!=typeof RTCPeerConnection}isBrowserSupported(){let e=this.getBrowser(),t=this.getVersion();return!!this.supportedBrowsers.includes(e)&&("chrome"===e?t>=this.minChromeVersion:"firefox"===e?t>=this.minFirefoxVersion:"safari"===e&&!this.isIOS&&t>=this.minSafariVersion)}getBrowser(){return ep.browserDetails.browser}getVersion(){return ep.browserDetails.version||0}isUnifiedPlanSupported(){let e,t=this.getBrowser(),n=ep.browserDetails.version||0;if("chrome"===t&&n<this.minChromeVersion)return!1;if("firefox"===t&&n>=this.minFirefoxVersion)return!0;if(!window.RTCRtpTransceiver||!("currentDirection"in RTCRtpTransceiver.prototype))return!1;let r=!1;try{(e=new RTCPeerConnection).addTransceiver("audio"),r=!0}catch(e){}finally{e&&e.close()}return r}toString(){return`Supports:
     browser:${this.getBrowser()}
@@ -1678,7 +1865,9 @@ function command(ev          , ctx            )                 {
   // The pass-the-device screen covers the table: only its own buttons.
   if (ctx.curtain) {
     if (k === 'Escape' && ctx.curtain.peek) return { cmd: 'curtain-cancel' };
-    if ((k === 'Enter' || k === ' ') && ctx.curtain.ready) return { cmd: 'curtain-go' };
+    // its button has focus: an Enter or Space too soon, or held, must not
+    // press it either, so those are swallowed rather than let through
+    if (k === 'Enter' || k === ' ') return ctx.curtain.ready && !ev.repeat ? { cmd: 'curtain-go' } : { cmd: 'swallow' };
     return null;
   }
   // A bid box that took focus by itself counts as nothing focused (bidFresh).
@@ -2922,8 +3111,56 @@ const page       = { render: notYet, redraw: notYet, route: notYet, closeGame: n
 
 return { store, hasGame, state, STATIC, IN_ARTIFACT, page };
 })();
+__modules["src/client/ui/announce.ts"] = (function () {
+// What a screen reader says out loud. The table is redrawn on every update,
+// and a live region drawn afresh each time is not read, so the page keeps two
+// that stay put (index.html): #announce for the game going on, #alert for
+// what must interrupt (a refused move). Messages sent within a moment of
+// each other are read as one, so a burst of updates is not cut short by the
+// next.
+
+const regions = {
+  polite: document.getElementById('announce'),
+  assertive: document.getElementById('alert'),
+};
+                                    
+
+const queued                            = { polite: [], assertive: [] };
+const timers                                   = {};
+
+/** Has a screen reader say this (nothing for an empty message). */
+function announce(msg        , urgency          = 'polite') {
+  const text = msg.replace(/\s+/g, ' ').trim();
+  const el = regions[urgency];
+  if (!text || !el) return;
+  const q = queued[urgency];
+  if (q[q.length - 1] !== text) q.push(text);
+  if (timers[urgency] !== undefined) return;
+  // emptied first, so the same words said twice are read twice
+  el.textContent = '';
+  timers[urgency] = setTimeout(() => {
+    timers[urgency] = undefined;
+    el.textContent = q.splice(0).join(' ');
+  }, 120);
+}
+
+/** The words of some HTML as a screen reader would read them (what is hidden from it left out). */
+function spoken(html        ) {
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  d.querySelectorAll('[aria-hidden="true"], .tip, kbd').forEach((e) => e.remove());
+  d.querySelectorAll('[aria-label]').forEach((e) => e.replaceWith(` ${e.getAttribute('aria-label')} `));
+  // words in separate boxes are separate words; a term and its description, a pause
+  d.querySelectorAll('*').forEach((e) => e.after(e.tagName === 'DT' ? ': ' : ' '));
+  return (d.textContent || '').replace(/\s+/g, ' ').replace(/ ([.,:;])/g, '$1').trim();
+}
+
+return { announce, spoken };
+})();
 __modules["src/client/ui/dom.ts"] = (function () {
 // Finding elements, and two small behaviours shared by many controls.
+
+const { announce } = __modules["src/client/ui/announce.ts"];
 
 /** The element with this id, which must exist and be a `type`. */
 function byId                       (id        , type                      )    {
@@ -2938,14 +3175,39 @@ const all =                    (selector        , type                      , ro
 const $$ = (selector        ) => all(selector, HTMLElement);
 
 const $app = $('app');
+/**
+ * Where the table and the replay are laid out for a phone: a phone, or one
+ * held sideways (short and wide). The same query as style.css's block that
+ * starts "The table on phones".
+ */
+const PHONE_LAYOUT = '(max-width: 720px), (max-height: 500px) and (min-aspect-ratio: 3/2) and (max-width: 1000px)';
 const $roomInfo = $('roomInfo');
+// The screen on show (the home page, a setup, a lobby, a table, the replay).
+// Each is drawn in place of the last, so a new one would open as far down as
+// the last was scrolled: on a phone, where you scroll down to a Start button,
+// a game opened halfway down the table. A different screen starts at the top;
+// the same one (a table redrawn on every move) stays where it is.
+let shownScreen = '';
+function enterScreen(name        ) {
+  if (name === shownScreen) return;
+  shownScreen = name;
+  window.scrollTo(0, 0);
+}
 // confirm() is unavailable in some frames: ask for a second click instead.
 function confirmClick(btn             , fn            , label = 'Click again to confirm') {
   if (btn.dataset.armed) return fn();
-  const old = btn.textContent;
+  const old = btn.innerHTML;
+  const name = btn.getAttribute('aria-label'); // a name of its own would hide the new words
   btn.dataset.armed = '1';
   btn.textContent = label;
-  setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = old; } }, 3000);
+  if (name !== null) btn.setAttribute('aria-label', label);
+  announce(label);
+  setTimeout(() => {
+    if (!btn.isConnected) return;
+    delete btn.dataset.armed;
+    btn.innerHTML = old;
+    if (name !== null) btn.setAttribute('aria-label', name);
+  }, 3000);
 }
 
 // A link the page follows itself, unless it is opened elsewhere (a modifier key, or not the main button).
@@ -2957,11 +3219,12 @@ const sameTabClick = (fn            ) => (e            ) => {
 /** Whether an element takes typing (a text box, a select, an editable element). */
 const isField = (a         ) => (a instanceof HTMLElement && a.isContentEditable) || ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName);
 
-return { byId, $, all, $$, $app, $roomInfo, confirmClick, sameTabClick, isField };
+return { byId, $, all, $$, $app, PHONE_LAYOUT, $roomInfo, enterScreen, confirmClick, sameTabClick, isField };
 })();
 __modules["src/client/ui/toast.ts"] = (function () {
 // Short messages at the bottom of the page (errors, "Copied").
 
+const { announce } = __modules["src/client/ui/announce.ts"];
 const { $ } = __modules["src/client/ui/dom.ts"];
 
 const $toast = $('toast');
@@ -2974,6 +3237,8 @@ let toastTimer                    ;
 function toast(msg        , kind = 'err') {
   $toast.textContent = msg;
   $toast.className = `toast ${kind}`;
+  // read out too: an error interrupts, anything else waits its turn
+  announce(msg, kind === 'err' ? 'assertive' : 'polite');
   if (kind === 'err') {
     document.querySelectorAll('#app .sent').forEach((e) => e.classList.remove('sent'));
     onError();
@@ -3988,7 +4253,7 @@ const backCard = (size = '', extra = '', kind = 'gemback') => `<div class="pcard
 const deck = (count        , kind        , label        , key        ) => `
   <div class="deck-wrap"><div class="deck ${kind}" title="${label}: ${count} left" data-k="${key}">
     ${count ? `<div class="pcard back ${kind}"></div><div class="pcard back ${kind}"></div><div class="pcard back ${kind}"></div>` : '<div class="pcard slot-empty"></div>'}
-    <span class="count">${count}</span>
+    <span class="count" aria-hidden="true">${count}</span><span class="sr-only">${label}: ${count} left</span>
   </div></div>`;
 
 // extra: attributes for the card; help: add the "?" button that explains loans/investments.
@@ -4008,18 +4273,18 @@ function lotHelp(lot                ) {
   if (!lot || lot.kind === 'treasure') return '';
   if (lot.kind === 'loan') {
     const L = lot.amount, b = Math.max(1, Math.round(L * 0.3));
-    return `<h4>Loan of ${L}</h4>
+    return `<h3>Loan of ${L}</h3>
       <p>Win it and the bank lends you ${L} coins. Your bid is paid out of the loan, so you get ${L} minus your bid right away. At the end of the game you pay the full ${L} back.</p>
       <p>You can bid more than you have: up to your coins + ${L}.</p>
       <p class="ex"><b>Example:</b> you win it with a bid of ${b}. You get ${L} − ${b} = <b>${L - b}</b> coins now, and pay back ${L} at the end. Overall it costs you ${b}, but you have ${L - b} extra coins to bid with until then.</p>`;
   }
   const A = lot.amount, b = A + 3;
-  return `<h4>Investment +${A}</h4>
+  return `<h3>Investment +${A}</h3>
     <p>Win it and the coins you bid are locked on this card: you can’t spend them for the rest of the game. At the end you get them back, plus ${A}.</p>
     <p class="ex"><b>Example:</b> you win it with a bid of ${b}. Those ${b} coins sit on the card until the end, then you get ${b} + ${A} = <b>${b + A}</b>. A sure gain of ${A}, but ${b} fewer coins to bid with until then.</p>`;
 }
 
-const coins = (n        , cls = '', key = '') => `<div class="coins ${cls}" title="${n} coins" ${key ? `data-k="${key}"` : ''}><span class="coin" aria-hidden="true"></span><b>${n}</b></div>`;
+const coins = (n        , cls = '', key = '') => `<div class="coins ${cls}" title="${n} coins" ${key ? `data-k="${key}"` : ''}><span class="coin" aria-hidden="true"></span><b>${n}</b><span class="sr-only"> coins</span></div>`;
 
 // A mission shows its gems, or for any colours (the printed cards' ? slots)
 // a ? per gem, the gems of one colour grouped on a tint: [2, 2] is two groups
@@ -4038,19 +4303,21 @@ function missionCard(m         , me                   ) {
   const name = Config.missionName(m);
   const note = Config.isAnyMission(m) ? anyNote(m.groups) : '';
   const any = Config.isAnyMission(m) ? ` (${m.groups.length === 1 ? 'any colour' : 'any colours'})` : '';
-  return `<div class="pcard mission ${any ? 'any' : ''}" data-k="m:${m.id}" title="${name[0].toUpperCase()}${name.slice(1)}: ${missionText(m)}${any}. The first to hold ${any ? 'them' : 'these'} in their collection scores ${m.reward} at the end.">
-    <div class="req">${missionGems(m)}</div>${note ? `<div class="req-note">${note}</div>` : ''}<div class="reward">${m.reward}</div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems">${have}/${size}</div>` : ''}</div>`;
+  const said = `${name[0].toUpperCase()}${name.slice(1)}: ${missionText(m)}${any}. The first to hold ${any ? 'them' : 'these'} in their collection scores ${m.reward} at the end.`;
+  return `<div class="pcard mission ${any ? 'any' : ''}" data-k="m:${m.id}" title="${said}">
+    <span class="sr-only">${said}${have ? ` You have ${have} of the ${size} gems.` : ''}</span>
+    <div class="req" aria-hidden="true">${missionGems(m)}</div>${note ? `<div class="req-note" aria-hidden="true">${note}</div>` : ''}<div class="reward" aria-hidden="true">${m.reward}</div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems" aria-hidden="true">${have}/${size}</div>` : ''}</div>`;
 }
 
 // Won gems as a chip per colour (a tile + count), then loans, investments, missions.
 // (The replay draws players of a game state, which have the same collections.)
 function collection(g      , p                                                                    ) {
   const chips = g.gemTypes.filter((t) => p.gems[t]).map((t) => `
-    <div class="gchip" data-k="cg:${p.id}:${t}" title="${p.gems[t]} ${t}">${gemCard(t, 'tile')}${p.gems[t] > 1 ? `<span class="badge-n">${p.gems[t]}</span>` : ''}</div>`).join('');
+    <div class="gchip" data-k="cg:${p.id}:${t}" title="${p.gems[t]} ${t}"><span class="sr-only">${p.gems[t]} ${t}</span>${gemCard(t, 'tile', 'aria-hidden="true"')}${p.gems[t] > 1 ? `<span class="badge-n" aria-hidden="true">${p.gems[t]}</span>` : ''}</div>`).join('');
   const others = [
-    ...p.loans.map((l) => `<div class="pcard lchip loan" data-k="lc:${p.id}:${l.id}" title="Loan: repay ${l.amount} at the end"><span class="k">Loan</span><b>−${l.amount}</b></div>`),
-    ...p.invests.map((i) => `<div class="pcard lchip invest" data-k="lc:${p.id}:${i.id}" title="Investment: ${i.locked} coins locked, returned with +${i.amount} at the end"><span class="k">Invest</span><b>+${i.amount}</b><span class="lk">${i.locked} locked</span></div>`),
-    ...p.missions.map((m) => `<div class="pcard mchip" data-k="m:${m.id}" title="Mission done (${missionText(m)}): +${m.reward} at the end">${ICON.star}<b>+${m.reward}</b></div>`),
+    ...p.loans.map((l) => `<div class="pcard lchip loan" data-k="lc:${p.id}:${l.id}" title="Loan: repay ${l.amount} at the end"><span class="k">Loan</span><b>−${l.amount}</b><span class="sr-only">, repay ${l.amount} at the end</span></div>`),
+    ...p.invests.map((i) => `<div class="pcard lchip invest" data-k="lc:${p.id}:${i.id}" title="Investment: ${i.locked} coins locked, returned with +${i.amount} at the end"><span class="k">Invest</span><b>+${i.amount}</b><span class="lk">${i.locked} locked</span><span class="sr-only">, returned with ${i.amount} more at the end</span></div>`),
+    ...p.missions.map((m) => `<div class="pcard mchip" data-k="m:${m.id}" title="Mission done (${missionText(m)}): +${m.reward} at the end"><span class="sr-only">Mission done (${missionText(m)}): </span>${ICON.star}<b>+${m.reward}</b><span class="sr-only"> at the end</span></div>`),
   ].join('');
   return chips + others;
 }
@@ -4099,7 +4366,7 @@ __modules["src/client/pacing.ts"] = (function () {
 const { hasGame, page, store } = __modules["src/client/state.ts"];
 const { create: createAnim } = __modules["src/client/ui/anim.ts"];
 const { lotCard } = __modules["src/client/ui/cards.ts"];
-const { $app } = __modules["src/client/ui/dom.ts"];
+const { $app, PHONE_LAYOUT } = __modules["src/client/ui/dom.ts"];
 const { esc } = __modules["src/client/ui/html.ts"];
                                              
                                           
@@ -4151,11 +4418,17 @@ function draw(v                          , animate         ) {
   const table = $app.querySelector('.table');
   if (table && spot) spotTimer = setTimeout(() => {
     table.classList.add('spot-on');
-    // phones: bring the value board (where the gem lands) into view above the dock
+    // phones: bring the value board (where the gem lands) into view, above
+    // the dock, or beside it on a phone held sideways (style.css, "phones held
+    // sideways"); too tall for the room left, its top (the tracks) stays in view
     const vb = table.querySelector('.values');
     const dk = table.querySelector('.dock');
-    if (spot === 'reveal' && vb && dk && window.matchMedia('(max-width: 720px)').matches) {
-      const gap = vb.getBoundingClientRect().bottom - dk.getBoundingClientRect().top + 8;
+    if (spot === 'reveal' && vb && dk && window.matchMedia(PHONE_LAYOUT).matches) {
+      const b = vb.getBoundingClientRect(), k = dk.getBoundingClientRect();
+      const floor = k.left >= b.right - 1 ? window.innerHeight : k.top;
+      const bar = document.querySelector('.topbar');
+      const ceiling = bar ? bar.getBoundingClientRect().bottom : 0;
+      const gap = Math.min(b.bottom - floor + 8, b.top - ceiling - 8);
       if (gap > 0) window.scrollBy({ top: gap, behavior: speedName === 'off' ? 'auto' : 'smooth' });
     }
   }, d ? d + 150 : 30);
@@ -4233,12 +4506,12 @@ function curtainHtml(g      , c         , pname                        ) {
       <div>${who(la.winner)} won ${lotPhrase(la.lot)} for <b class="num">${la.bid}</b>${la.taken.length ? ` ${la.taken.map((x) => gem(x)).join('')}` : ''}${la.revealed ? ` · revealed ${gem(la.revealed)}` : ''}</div>
       <div class="muted small">Bids: ${Object.entries(la.bids).map(([id, b]) => `${who(id)} ${b}`).join(' · ')}</div></div>`;
   }
-  return `<div class="curtain" role="dialog" aria-modal="true" aria-label="Pass the device"><div class="curtain-card">
+  return `<div class="curtain" role="dialog" aria-modal="true" aria-labelledby="curtainTo curtainName" aria-describedby="curtainTask"><div class="curtain-card">
     <div class="curtain-lock" aria-hidden="true">${ICON.lock}</div>
-    <div class="eyebrow">Pass the device to</div>
-    <div class="curtain-name">${name}</div>
+    <div class="eyebrow" id="curtainTo">Pass the device to</div>
+    <div class="curtain-name" id="curtainName">${name}</div>
     ${recap}
-    <p class="curtain-task">${task}</p>
+    <p class="curtain-task" id="curtainTask">${task}</p>
     <button class="primary big" id="curtainGo" aria-keyshortcuts="Enter Space">I'm ${name}, show my cards${keycap('↵')}</button>
     ${c.peek ? '<button class="ghost" id="curtainCancel">Cancel</button>' : ''}
   </div></div>`;
@@ -4598,6 +4871,8 @@ function renderLocal(animate = true) {
     $app.insertAdjacentHTML('beforeend', curtainHtml(g, c, pname));
     curtainAt = performance.now();
     const go = document.getElementById('curtainGo');
+    // focus on its button, so a screen reader reads who takes the device (keys.ts guards it)
+    if (go) go.focus({ preventScroll: true });
     if (go) go.onclick = () => {
       const L = playing();
       L.viewer = L.anchor = c.id;
@@ -4720,10 +4995,12 @@ function boardHtml(chart               , gemTypes                , display      
     // (with all six revealed, the sixth gem and its "none held" label stand here instead)
     const val = now === null ? ''
       : `<b data-k="vv:${t}">${now}</b>${f !== n ? `<small class="vfin" title="At the end">→ ${fin === null ? '–' : fin}</small>` : ''}`;
+    // read out as the sentence in its title; what draws it is not
     return `<div class="vrow ${now === null ? 'all-out' : ''}" title="${title}">
-        <div class="vgem">${gem(t)}<span class="vname">${t}</span></div>
-        <div class="vtrack"><div class="vzero ${n === 0 ? 'cur' : ''}" data-v="${vals[0]}"></div><div class="vcells" data-k="vd:${t}">${cells.join('')}</div></div>
-        <div class="vval">${val}</div>
+        <span class="sr-only">${title}.</span>
+        <div class="vgem" aria-hidden="true">${gem(t)}<span class="vname">${t}</span></div>
+        <div class="vtrack" aria-hidden="true"><div class="vzero ${n === 0 ? 'cur' : ''}" data-v="${vals[0]}"></div><div class="vcells" data-k="vd:${t}">${cells.join('')}</div></div>
+        <div class="vval" aria-hidden="true">${val}</div>
       </div>`;
   }).join('');
 
@@ -4873,13 +5150,16 @@ const seatTag = (p                                  , kind                      
 // animated dots while they decide, the amount once bids are revealed.
 const bidSlot = (g      , p            ) => `<span class="bidslot" data-k="bid:${p.id}">${bidToken(g, p)}</span>`;
 function bidToken(g      , p            ) {
-  if (g.phase === 'bidding') return p.hasBid ? '<div class="token down" title="Has bid (amount secret)">✓</div>' : '<div class="token wait" title="Still deciding"><i></i><i></i><i></i></div>';
+  if (g.phase === 'bidding') {
+    return p.hasBid ? '<div class="token down" title="Has bid (amount secret)"><span aria-hidden="true">✓</span><span class="sr-only">has bid</span></div>'
+      : '<div class="token wait" title="Still deciding"><i></i><i></i><i></i><span class="sr-only">still deciding</span></div>';
+  }
   if (g.phase === 'rps' && g.revealedBids) {
     const tied = !!g.rps && g.rps.tied.includes(p.id);
-    return `<div class="token up ${tied ? 'tied' : ''}" title="Bid">${g.revealedBids[p.id]}</div>`;
+    return `<div class="token up ${tied ? 'tied' : ''}" title="Bid"><span class="sr-only">bid </span>${g.revealedBids[p.id]}${tied ? '<span class="sr-only">, tied</span>' : ''}</div>`;
   }
   const la = g.lastAuction;
-  if (la && g.phase === 'reveal') return `<div class="token up ${la.winner === p.id ? 'won' : ''}" title="Bid">${la.bids[p.id]}</div>`;
+  if (la && g.phase === 'reveal') return `<div class="token up ${la.winner === p.id ? 'won' : ''}" title="Bid"><span class="sr-only">bid </span>${la.bids[p.id]}${la.winner === p.id ? '<span class="sr-only">, won</span>' : ''}</div>`;
   return '';
 }
 // Short status beside the token, only when the token alone doesn't say it.
@@ -4889,29 +5169,33 @@ function bidLabel(g      , p            ) {
   return '';
 }
 
+/** The crown of the last auction's winner. */
+const crown = (id        ) => `<span class="crown" data-k="crown:${id}" title="Won the last auction">${ICON.crown}<span class="sr-only">won the last auction</span></span>`;
+
 // follow: watching bots, a button that turns the table to this seat.
 function seat(g      , p            , kind                           , follow = false) {
   const acting = g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(p.id);
   // at the end every hand goes face up into the value display (endReveal: what it held)
-  const handCards = p.endReveal ? `<span class="revealed" title="Revealed at the end">${p.endReveal.map((h) => gem(h)).join('')}</span>`
+  const handCards = p.endReveal ? `<span class="revealed" title="Revealed at the end"><span class="sr-only">revealed at the end: </span>${p.endReveal.map((h) => gem(h)).join('')}</span>`
     : p.hand ? p.hand.map((h, i) => gemCard(h, 'xs', `data-k="hc:${p.id}:${i}"`)).join('')
       : Array.from({ length: p.handCount }, (_, i) => backCard('xs', `data-k="hc:${p.id}:${i}"`)).join('');
+  const handSaid = p.endReveal ? '' : `<span class="sr-only">${p.handCount} gem${p.handCount === 1 ? '' : 's'} in hand${p.hand ? ':' : ''}</span>`;
   const status = bidLabel(g, p);
-  return `<div class="seat-zone ${acting ? 'acting' : ''} ${g.phase === 'bidding' && p.hasBid ? 'has-bid' : ''}" data-k="seat:${p.id}">
+  return `<div class="seat-zone ${acting ? 'acting' : ''} ${g.phase === 'bidding' && p.hasBid ? 'has-bid' : ''}" data-k="seat:${p.id}" role="group" aria-label="${esc(displayName(p.name))}">
     <div class="seat-head">
-      <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
-      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${g.prevWinner === p.id ? `<span class="crown" data-k="crown:${p.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</span>
+      <span class="avatar ${p.isBot ? 'bot' : ''}" aria-hidden="true">${esc(initial(p.name))}</span>
+      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${g.prevWinner === p.id ? crown(p.id) : ''}</span>
       ${follow ? `<button class="small ghost icon follow" data-follow="${esc(p.id)}" title="Follow ${esc(displayName(p.name))}: the table turns to its seat" aria-label="Follow ${esc(displayName(p.name))}">${ICON.eye}</button>` : ''}
       ${coins(p.coins, '', `coins:${p.id}`)}
     </div>
     <div class="seat-status">${bidSlot(g, p)}<span class="bidlabel">${status}</span>
-      <span class="seat-hand" data-k="hand:${p.id}" title="Hand: ${p.handCount} secret gem${p.handCount === 1 ? '' : 's'}">${handCards}${p.endReveal ? '' : `<span class="hand-n">${p.handCount}</span>`}</span>
+      <span class="seat-hand" data-k="hand:${p.id}" title="Hand: ${p.handCount} secret gem${p.handCount === 1 ? '' : 's'}">${handSaid}${handCards}${p.endReveal ? '' : `<span class="hand-n" aria-hidden="true">${p.handCount}</span>`}</span>
     </div>
     <div class="seat-coll">${collection(g, p)}</div>
   </div>`;
 }
 
-return { EMO, RPS_CHOICES, pl, isOwn, seatTag, bidSlot, seat };
+return { EMO, RPS_CHOICES, pl, isOwn, seatTag, bidSlot, crown, seat };
 })();
 __modules["src/client/views/table/tips.ts"] = (function () {
 // Tips: explanations laid over the table, off by default. Players who never
@@ -5007,7 +5291,7 @@ const { isField } = __modules["src/client/ui/dom.ts"];
 const { cap, displayName, esc, initial, keycap, list } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { reviewOf } = __modules["src/client/views/table/review.ts"];
-const { bidSlot, EMO, isOwn, pl, RPS_CHOICES } = __modules["src/client/views/table/seat.ts"];
+const { bidSlot, crown, EMO, isOwn, pl, RPS_CHOICES } = __modules["src/client/views/table/seat.ts"];
 const { tip, tipBtn, zoneTip } = __modules["src/client/views/table/tips.ts"];
                                                                               
                                                         
@@ -5108,7 +5392,7 @@ function handFan(g      , me               , canReveal         ) {
     const now = g.currentValues[h];
     const next = valueAt(vals, g.valueDisplay[h] + 1);
     const what = next === null ? `all ${PER_TYPE} ${h} would be revealed, so nobody can hold ${h}` : `${h} goes from ${now} to ${next} each`;
-    return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
+    return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect" aria-hidden="true"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
   }).join('');
   return `<div class="fan ${canReveal ? 'pick' : ''}" data-k="hand:${me.id}">${cards}</div>`;
 }
@@ -5155,20 +5439,20 @@ function dock(g          , me            , view         , canReveal         ) {
   // (no data-k on the catch-up bar: the animations would re-enter it every
   // round; watching, only the status waits for the table, not the controls)
   return `<section class="dock ${mine ? 'acting' : ''}" data-k="seat:${me.id}" aria-label="${watch ? 'The bot you follow' : 'Your area'}">
-    <div class="dock-prompt" ${view.catchup || (watch && g.phase !== 'over') ? '' : 'data-k="prompt"'} aria-live="polite">${view.catchup ? catchUpBar(view.catchup) : g.phase === 'over' ? overBar(g) : watch ? watchBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
+    <div class="dock-prompt" ${view.catchup || (watch && g.phase !== 'over') ? '' : 'data-k="prompt"'}>${view.catchup ? catchUpBar(view.catchup) : g.phase === 'over' ? overBar(g) : watch ? watchBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
     <div class="dock-me">
       <div class="purse">
-        <div class="purse-name"><span class="avatar me">${esc(initial(me.name))}</span><b>${who}</b>${g.prevWinner === me.id ? `<span class="crown" data-k="crown:${me.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</div>
+        <div class="purse-name"><span class="avatar me" aria-hidden="true">${esc(initial(me.name))}</span><b>${who}</b>${g.prevWinner === me.id ? crown(me.id) : ''}</div>
         ${coins(me.coins, 'big', `coins:${me.id}`)}
-        ${me.locked ? `<div class="muted small">+ ${me.locked} locked</div>` : ''}
+        ${me.locked ? `<div class="muted small">+ ${me.locked} locked<span class="sr-only"> in investments</span></div>` : ''}
         <div class="purse-bid">${bidSlot(g, me)}</div>
       </div>
       <div class="hand-zone ${canReveal ? 'pick' : ''}">
-        <div class="zone-head">${watch ? `<h3 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h3>` : `<h3><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h3>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
+        <div class="zone-head">${watch ? `<h2 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h2>` : `<h2><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : '<span class="sr-only">Your </span>Hand'}<span class="sr-only"> (secret)</span></span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h2>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
         ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : !isOwn(me) ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
       </div>
       <div class="coll-zone">
-        <div class="zone-head"><h3>Collection</h3></div>
+        <div class="zone-head"><h2><span class="sr-only">${watch || multi ? `${who}’s` : 'Your'} </span>Collection</h2></div>
         <div class="seat-coll">${collection(g, me)}</div>
       </div>
     </div>
@@ -5258,11 +5542,22 @@ function rulesModal() {
 let rulesOpen = false;
 /** The rules sheet, if it is open (screens put this at the end of their page). */
 const rulesIfOpen = () => (rulesOpen ? rulesModal() : '');
-// Closing a dialog gives your bid box the focus it may have waited for.
-function closeRules() { rulesOpen = false; const m = document.getElementById('rulesModal'); if (m) m.remove(); takeBidFocus(); }
+let rulesReturn                = null; // the id of what had focus when the sheet opened
+// Closing gives focus back to what had it (the button that opened the sheet),
+// then to your bid box if it has waited for it.
+function closeRules() {
+  rulesOpen = false;
+  const m = document.getElementById('rulesModal');
+  if (m) m.remove();
+  const back = rulesReturn && document.getElementById(rulesReturn);
+  if (back) back.focus({ preventScroll: true });
+  rulesReturn = null;
+  takeBidFocus();
+}
 function wireRules() {
   const open = () => {
     rulesOpen = true;
+    rulesReturn = document.activeElement && document.activeElement.id ? document.activeElement.id : null;
     if (!document.getElementById('rulesModal')) $app.insertAdjacentHTML('beforeend', rulesModal());
     wireRules();
     const c = document.getElementById('closeRules');
@@ -5326,11 +5621,15 @@ return { keysShown, keysModal, wireKeys, setKeys };
 __modules["src/client/ui/status.ts"] = (function () {
 // The connection status bar ("Reconnecting…"), shown while it has something to say.
 
+const { announce } = __modules["src/client/ui/announce.ts"];
+
 let netStatus = '';
 const $netbar = document.createElement('div');
 $netbar.className = 'netbar hidden';
 document.body.appendChild($netbar);
 function setStatus(s        ) {
+  // (back from a lost connection: say so, as the bar just goes away)
+  if (s !== netStatus) announce(s || (/^Reconnect/.test(netStatus) ? 'Connected again.' : ''));
   netStatus = s;
   $netbar.textContent = s;
   $netbar.classList.toggle('hidden', !s);
@@ -5775,7 +6074,7 @@ function railHtml(view         , g      ) {
   const host = state.session?.mode === 'host';
   const leave = view.local
     ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
-    : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${host ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="Leave">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`;
+    : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${host ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="${leaveArmed() ? 'Click again to leave' : 'Leave'}">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`;
   return `${where}<div class="rail">${dial(g)}</div>
     <div class="tools tray">
       <button class="small ghost icon" id="openDrawer" title="History (H)" aria-label="History" aria-keyshortcuts="H">${ICON.history}</button>
@@ -5799,7 +6098,8 @@ const { localGame } = __modules["src/client/play/local.ts"];
 const { page } = __modules["src/client/state.ts"];
 const { boardHtml, NONE_HELD, PER_TYPE, valueAt } = __modules["src/client/ui/board.ts"];
 const { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } = __modules["src/client/ui/cards.ts"];
-const { $$, $app, $roomInfo } = __modules["src/client/ui/dom.ts"];
+const { announce, spoken } = __modules["src/client/ui/announce.ts"];
+const { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } = __modules["src/client/ui/dom.ts"];
 const { replayRail } = __modules["src/client/views/table/rail.ts"];
 const { displayName, esc, initial, list } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
@@ -5813,14 +6113,14 @@ const { EMO, seatTag } = __modules["src/client/views/table/seat.ts"];
 // happened; the last step is the end of the game. Faint gems on the value
 // board are those still in hands: they all reach the board by the end.
 let replay                                             = null; // while open; idx = round index, rounds.length = the end
+let rpSaid                = null; // the step last read out (each is read once, as it comes up)
 
 function openReplay(idx        ) {
   if (!reviewCache.rev) return;
   replay = { key: reviewCache.key, idx };
-  window.scrollTo(0, 0);
   page.redraw();
 }
-function closeReplay() { replay = null; page.redraw(); }
+function closeReplay() { replay = rpSaid = null; page.redraw(); }
 function setFrame(i        ) { if (replay) { replay.idx = i; page.redraw(); } }
 const stepReplay = (d        ) => replay && reviewCache.rev && setFrame(Math.max(0, Math.min(reviewCache.rev.rounds.length, replay.idx + d)));
 
@@ -5945,10 +6245,10 @@ function rpFrame(view         , g      , rev        , i        ) {
   return {
     fr, end, st, a, nameOf, order,
     seats: order.map((p) => rpSeat(st, p, fr, g, end, view.seats.find((s) => s.id === p.id)?.bot)).join(''),
-    story: `<h4 class="rp-head">${story.head}</h4>
+    story: `<h3 class="rp-head">${story.head}</h3>
       <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
     missions: st.missions.map((m) => { const by = claimed.get(m.id); return `<div class="rp-mission ${by !== undefined ? 'claimed' : ''}">${missionCard(m, null)}${by !== undefined ? `<span class="rp-claim">→ ${esc(nameOf(by))}</span>` : ''}</div>`; }).join('') || '<span class="empty-zone">All claimed</span>',
-    values: `<div class="zone-head"><h3>Values</h3><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    values: `<div class="zone-head"><h2>Values</h2><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
       ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
       <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>`,
   };
@@ -5960,7 +6260,8 @@ function rpFrame(view         , g      , rev        , i        ) {
 // value board) each keep the height of their tallest round, so the auction
 // cards between them hold still. Measured once per replay and width: every
 // round's version is laid out out of sight at that part's width. Not on
-// phones: there the auction comes first with nothing above it that changes,
+// phones, held upright or sideways (PHONE_LAYOUT): there the auction comes
+// first (in its column) with nothing above it that changes,
 // and a story kept as tall as the longest would leave a gap under most.
 const RP_PINS = [['seats', '.rp-seats'], ['story', '.rp-story'], ['missions', '.missions-zone .mission-grid'], ['values', '.zone.values']]         ;
                                           
@@ -5971,7 +6272,7 @@ function pinReplay(view         , g      , rev        , key               ) {
   const root = document.querySelector             ('.replay');
   if (!root) return;
   const parts = RP_PINS.map(([k, sel]) => [k, root.querySelector             (sel)]         );
-  if (matchMedia('(max-width: 720px)').matches) {
+  if (matchMedia(PHONE_LAYOUT).matches) {
     for (const [, el] of parts) if (el) el.style.minHeight = '';
     return;
   }
@@ -6020,29 +6321,29 @@ function renderReplay(view         , g      , rev        , rp                   
     const what = !x ? '' : x.lot.kind === 'treasure' ? x.taken.map((t) => gem(t)).join('') : x.lot.kind === 'loan' ? `L${x.lot.amount}` : `+${x.lot.amount}`;
     const label = !x ? `Round ${r.round}` : `Round ${r.round}: ${nameOf(x.winner)} won ${x.lot.kind === 'treasure' ? x.taken.join(' and ') : x.lot.kind === 'loan' ? `the loan of ${x.lot.amount}` : `the investment +${x.lot.amount}`} for ${x.bid}`;
     return `<button class="rp-chip k-${x ? x.lot.kind : 'none'} ${i === idx ? 'on' : ''}" id="rpf-${i}" data-frame="${i}" title="${esc(label)}" aria-label="${esc(label)}" ${i === idx ? 'aria-current="step"' : ''}>
-      <span class="rp-cr">${r.round}</span><span class="rp-cw">${what}</span><span class="rp-ci">${x ? esc(nameOf(x.winner).slice(0, 3)) : ''}</span></button>`;
+      <span class="rp-cr">${r.round}</span><span class="rp-cw" aria-hidden="true">${what}</span><span class="rp-ci" aria-hidden="true">${x ? esc(nameOf(x.winner).slice(0, 3)) : ''}</span></button>`;
   };
   const timeline = `<nav class="rp-time" aria-label="Rounds"><div class="rp-strip">${rev.rounds.map(chip).join('')}
-    <button class="rp-chip k-end ${end ? 'on' : ''}" id="rpf-${R}" data-frame="${R}" aria-label="End of the game" ${end ? 'aria-current="step"' : ''}><span class="rp-cr">End</span><span class="rp-cw">${ICON.crown}</span><span class="rp-ci"></span></button></div></nav>`;
+    <button class="rp-chip k-end ${end ? 'on' : ''}" id="rpf-${R}" data-frame="${R}" aria-label="End of the game" ${end ? 'aria-current="step"' : ''}><span class="rp-cr">End</span><span class="rp-cw" aria-hidden="true">${ICON.crown}</span><span class="rp-ci"></span></button></div></nav>`;
 
   const lot = fr ? st.lot : null;
   const stake = stakeSlots(st, lot);
   const stage = `<section class="zone stage rp-stage" aria-label="Auction">
-    <div class="zone-head"><h3>${fr ? `Round ${fr.round} <span class="muted">of ${R}</span>` : 'End of the game'}</h3></div>
+    <div class="zone-head"><h2>${fr ? `Round ${fr.round} <span class="muted">of ${R}</span>` : 'End of the game'}</h2></div>
     <div class="stage-row">
       ${deck(st.auctionDeck.length, 'aucback', 'Auction deck', 'aucdeck')}
       <div class="lot-slot"><div class="lot-wrap">${lotCard(lot, 'lg')}</div></div>
       <div class="stage-arrow ${lot && lot.kind === 'treasure' ? '' : 'off'}" aria-hidden="true">${ICON.arrow}</div>
-      <div class="offer ${lot && lot.kind === 'treasure' ? '' : 'idle'}" aria-label="Gem offer">
+      <div class="offer ${lot && lot.kind === 'treasure' ? '' : 'idle'}" role="group" aria-label="Gem offer">
         ${[0, 1].map((i) => `<div class="offer-slot ${stake.includes(i) ? 'stake' : ''}">${gemCard(st.gemOffer[i], 'lg')}<span class="slot-label">${i === 0 ? '1st' : '2nd'}</span></div>`).join('')}
       </div>
       ${deck(st.gemDeck.length, 'gemback', 'Gem deck', 'gemdeck')}
     </div>
-    <div class="rp-story" aria-live="polite">${parts.story}</div>
+    <div class="rp-story">${parts.story}</div>
   </section>`;
 
   const missions = `<section class="zone missions-zone" aria-label="Missions">
-    <div class="zone-head"><h3>Missions</h3></div>
+    <div class="zone-head"><h2>Missions</h2></div>
     <div class="mission-grid">${parts.missions}</div>
   </section>`;
   const values = `<section class="zone values" aria-label="Value board">${parts.values}</section>`;
@@ -6054,7 +6355,9 @@ function renderReplay(view         , g      , rev        , rp                   
   </div>`;
 
   $roomInfo.innerHTML = replayRail();
+  enterScreen('replay');
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
+    <h1 class="sr-only">Replay</h1>
     ${timeline}
     <section class="rp-seats" aria-label="Players, clockwise">${parts.seats}</section>
     ${missions}
@@ -6077,11 +6380,15 @@ function renderReplay(view         , g      , rev        , rp                   
   if (strip && cur) strip.scrollLeft = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2;
   const f = focusId && document.getElementById(focusId);
   if (f && !('disabled' in f && f.disabled)) f.focus({ preventScroll: true });
+  else if (!f || document.activeElement === document.body) document.getElementById(end ? 'rpPrev' : 'rpNext')?.focus({ preventScroll: true });
+  // what happened in this round, read out
+  const step = `${rp.key}:${idx}`;
+  if (step !== rpSaid) { rpSaid = step; announce(`${fr ? `Round ${fr.round} of ${R}.` : 'End of the game.'} ${spoken(parts.story)}`); }
 }
 
 const replayOpen = () => !!replay;
 /** Closes the replay without drawing (the screen is being reset). */
-const forgetReplay = () => { replay = null; };
+const forgetReplay = () => { replay = rpSaid = null; };
 /** Draws the replay if it is open for this game (true); a replay of another game is closed. */
 function showReplay(view         , g      ) {
   if (!replay) return false;
@@ -6177,6 +6484,8 @@ function runKey(c         ) {
 function listenToKeys() {
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
+    // a held Enter must not press a move it lands on (a gem to reveal, a throw)
+    if (e.repeat && e.key === 'Enter' && e.target instanceof Element && e.target.closest('[data-reveal], [data-rps]')) { e.preventDefault(); return; }
     const c = Keys.resolve({ key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat }, keyContext());
     if (!c) return;
     e.preventDefault();
@@ -6611,6 +6920,64 @@ function joinRoom(code        , name        ) {
 
 return { hostWaiting, openHosted, takeOverHosting, cancelHostWait, joinRoom };
 })();
+__modules["src/client/ui/focus.ts"] = (function () {
+// Keyboard focus across redraws, and inside dialogs.
+
+// The table is redrawn on every update, replacing the focused control with a
+// copy: these attributes find the copy (the first one the control has).
+const KEYS = ['id', 'data-k', 'data-rps', 'data-reveal', 'data-step', 'data-replay', 'data-frame', 'data-follow', 'data-peek', 'data-zone-tip'];
+
+/** Where focus is, as a selector that finds the same control after a redraw (null: nowhere to keep). */
+function focusSpot()                {
+  const a = document.activeElement;
+  if (!(a instanceof HTMLElement) || a === document.body) return null;
+  for (const k of KEYS) {
+    const v = a.getAttribute(k);
+    if (v) return k === 'id' ? `#${CSS.escape(v)}` : `[${k}="${CSS.escape(v)}"]`;
+  }
+  // a "?" of a zone heading: its zone has the key
+  const zone = a.closest('[data-zone-tip]');
+  if (zone instanceof HTMLElement) return `[data-zone-tip="${CSS.escape(zone.dataset.zoneTip || '')}"] button`;
+  return null;
+}
+/** Focuses what focusSpot() found, if it is still there and can take focus; returns it. */
+function restoreFocus(spot               ) {
+  const el = spot ? document.querySelector(spot) : null;
+  if (!(el instanceof HTMLElement) || ('disabled' in el && el.disabled)) return null;
+  el.focus({ preventScroll: true });
+  return document.activeElement === el ? el : null;
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** The dialog on top, if any: the pass-the-device screen, else the last modal. */
+function topDialog()                     {
+  const curtain = document.querySelector('.curtain');
+  if (curtain instanceof HTMLElement) return curtain;
+  const modals = [...document.querySelectorAll('[aria-modal="true"]')].filter((e)                   => e instanceof HTMLElement);
+  return modals.pop() || null;
+}
+const focusables = (root             ) => [...root.querySelectorAll(FOCUSABLE)].filter((e)                   => e instanceof HTMLElement && e.getClientRects().length > 0);
+
+/** Tab and Shift+Tab stay inside the dialog on top. */
+function keepFocusInDialogs() {
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    const d = topDialog();
+    if (!d) return;
+    const els = focusables(d);
+    if (!els.length) { e.preventDefault(); return; }
+    const first = els[0], last = els[els.length - 1];
+    const a = document.activeElement;
+    const inside = a instanceof Node && d.contains(a);
+    if (!inside || (e.shiftKey && a === first) || (!e.shiftKey && a === last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  });
+}
+
+return { focusSpot, restoreFocus, topDialog, keepFocusInDialogs };
+})();
 __modules["src/client/views/device-setup.ts"] = (function () {
 // Pass-and-play setup, on its own screen: who is at the device, bots, chart.
 
@@ -6619,7 +6986,7 @@ const Config = __modules["src/game/config.ts"];
 const { goHome } = __modules["src/client/nav.ts"];
 const { LOCAL_KEY, startLocal } = __modules["src/client/play/local.ts"];
 const { store } = __modules["src/client/state.ts"];
-const { $, $app, all, byId } = __modules["src/client/ui/dom.ts"];
+const { $, $app, all, byId, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { esc } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { botOptions, chartPicker } = __modules["src/client/ui/pickers.ts"];
@@ -6634,7 +7001,7 @@ function renderLocalSetup() {
   const saved             = JSON.parse(store.getItem('gemauction.localsetup') || 'null') || { names: [store.getItem('gemauction.name') || '', ''], bots: 2, chart: 'A' };
   const hasSaved = !!store.getItem(LOCAL_KEY);
   return `<section class="card play-card" id="localCard">
-    <div class="play-head"><span class="play-icon">${ICON.device}</span><div><h2>Play on this device</h2>
+    <div class="play-head"><span class="play-icon">${ICON.device}</span><div><h1>Play on this device</h1>
       <p class="muted">Pass one device around for secret moves. Bots fill empty seats.</p></div></div>
     <div class="field-label">Players</div>
     <div class="stack-sm" id="humans">${saved.names.map(humanRow).join('')}</div>
@@ -6677,6 +7044,7 @@ function wireLocalSetup() {
 // Pass-and-play setup, on its own screen: who is at the device, bots, chart.
 function renderDeviceSetup() {
   document.title = 'Play on this device · Gem Auction';
+  enterScreen('device');
   $app.innerHTML = `
     <div class="setup-page">
       <button class="ghost small back-link" id="backHome">${ICON.left}<span>Back</span></button>
@@ -6698,7 +7066,7 @@ const { joinRoom } = __modules["src/client/play/p2p/rooms.ts"];
 const { busy, post, takeServerSeat } = __modules["src/client/play/server.ts"];
 const { STATIC, store } = __modules["src/client/state.ts"];
 const { heroGems } = __modules["src/client/ui/cards.ts"];
-const { $, $app, $roomInfo, byId } = __modules["src/client/ui/dom.ts"];
+const { $, $app, $roomInfo, byId, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { displayName, esc } = __modules["src/client/ui/html.ts"];
 const { rulesIfOpen, rulesTool, wireRules } = __modules["src/client/views/rules.ts"];
                                                     
@@ -6708,6 +7076,7 @@ const { rulesIfOpen, rulesTool, wireRules } = __modules["src/client/views/rules.
 function renderInvite(code        ) {
   document.title = `Join room ${code} · Gem Auction`;
   $roomInfo.innerHTML = rulesTool();
+  enterScreen(`invite:${code}`);
   $app.innerHTML = `
     <div class="invite-page">
       <section class="card invite-card">
@@ -6760,7 +7129,7 @@ const Config = __modules["src/game/config.ts"];
 const { goHome, setPlace } = __modules["src/client/nav.ts"];
 const { savedLocalGame, startLocal, WATCH_KEY, watchSetup } = __modules["src/client/play/local.ts"];
 const { page } = __modules["src/client/state.ts"];
-const { $, $app, all, byId } = __modules["src/client/ui/dom.ts"];
+const { $, $app, all, byId, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { displayName, esc, list } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { botOptions, chartPicker } = __modules["src/client/ui/pickers.ts"];
@@ -6773,13 +7142,14 @@ function renderWatchSetup() {
   document.title = 'Watch bots play · Gem Auction';
   const { levels, chart } = watchSetup();
   const resume = savedLocalGame(WATCH_KEY);
+  enterScreen('watch');
   $app.innerHTML = `
     <div class="setup-page">
       <button class="ghost small back-link" id="backHome">${ICON.left}<span>Back</span></button>
       ${resume ? `<section class="card game-row watch-resume"><div><b>Bots playing</b><div class="muted small">${list(resume.players.map((p) => esc(displayName(p.name))))} · round ${resume.round}</div></div>
         <button class="small primary" id="resumeWatch">Go back to them</button></section>` : ''}
       <section class="card play-card" id="watchCard">
-        <div class="play-head"><span class="play-icon">${ICON.bot}</span><div><h2>Watch bots play</h2>
+        <div class="play-head"><span class="play-icon">${ICON.bot}</span><div><h1>Watch bots play</h1>
           <p class="muted">Bots only, every hand face up. When it ends, the replay steps through it round by round.</p></div></div>
         <div class="field-row"><span class="field-label">Bots</span><span class="muted small">Each is named after its level; seats are shuffled.</span></div>
         <div class="stack-sm" id="watchBots">${levels.map(watchRow).join('')}</div>
@@ -6832,7 +7202,7 @@ const { joinRoom } = __modules["src/client/play/p2p/rooms.ts"];
 const { busy, noticeBuild, post, takeServerSeat } = __modules["src/client/play/server.ts"];
 const { IN_ARTIFACT, page, STATIC, store } = __modules["src/client/state.ts"];
 const { heroGems } = __modules["src/client/ui/cards.ts"];
-const { $, $app, $roomInfo, all, byId, confirmClick, sameTabClick } = __modules["src/client/ui/dom.ts"];
+const { $, $app, $roomInfo, all, byId, confirmClick, enterScreen, sameTabClick } = __modules["src/client/ui/dom.ts"];
 const { esc, list, whoPlays } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { toast } = __modules["src/client/ui/toast.ts"];
@@ -6872,7 +7242,7 @@ function gameRow(e           ) {
   const forget = (sum && sum.state === 'over') || e.seat.mode === 'guest';
   const tags = `${turn ? '<span class="tag gold">Your move</span>' : ''}${e.seat.mode === 'host' ? '<span class="tag" title="This browser runs the room: the others can play while one of your tabs has it open">you host</span>' : ''}`;
   return `<li class="game-row ${turn ? 'turn' : ''}">
-    <span class="chip game-code" aria-label="Room ${[...e.code].join(' ')}">${e.code}</span>
+    <span class="chip game-code"><span aria-hidden="true">${e.code}</span><span class="sr-only">Room ${[...e.code].join(' ')}</span></span>
     <div class="game-text">
       <div class="game-state">${state ? `<b>${state}</b>` : ''}${tags}</div>
       ${sum ? `<div class="game-who">${whoPlays(sum.players)}</div>` : ''}
@@ -6968,6 +7338,7 @@ function renderHome() {
   const savedName = store.getItem('gemauction.name') || '';
   const next = IN_ARTIFACT ? 'Next, share the room code with friends or add bots.' : 'Next, invite friends with a link or add bots.';
   const artifactNote = IN_ARTIFACT ? '<p class="muted small start-note">Everyone must be signed in to Claude, and the owner shares this page with the others as Contributor (Share button).</p>' : '';
+  enterScreen('home');
   $app.innerHTML = `
     <div class="home">
       <div class="home-top">
@@ -6989,12 +7360,12 @@ function renderHome() {
           <div class="join-row"><input id="code" class="code-input" placeholder="CODE" maxlength="4" aria-label="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="join">Join</button></div>
           ${artifactNote}
         </section>
-        <button class="device-link" id="toDevice" aria-labelledby="deviceTitle" aria-describedby="deviceSub">
+        <button class="device-link" id="toDevice">
           <span class="play-icon">${ICON.device}</span>
           <span class="device-text"><b id="deviceTitle">Play on this device</b><span class="muted" id="deviceSub">Pass it around for the secret moves</span></span>
           <span class="device-arrow">${ICON.arrow}</span>
         </button>
-        <button class="device-link" id="toWatch" aria-labelledby="watchTitle" aria-describedby="watchSub">
+        <button class="device-link" id="toWatch">
           <span class="play-icon">${ICON.bot}</span>
           <span class="device-text"><b id="watchTitle">Watch bots play</b><span class="muted" id="watchSub">Every hand face up, then the replay</span></span>
           <span class="device-arrow">${ICON.arrow}</span>
@@ -7045,7 +7416,7 @@ const { inviteLink } = __modules["src/client/nav.ts"];
 const { leaveGame, lobby } = __modules["src/client/play/actions.ts"];
 const { post } = __modules["src/client/play/server.ts"];
 const { IN_ARTIFACT, page, state, store } = __modules["src/client/state.ts"];
-const { $, $$, $app, all, byId, confirmClick } = __modules["src/client/ui/dom.ts"];
+const { $, $$, $app, all, byId, confirmClick, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { displayName, esc, initial } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { botOptions, botTag, chartPicker } = __modules["src/client/ui/pickers.ts"];
@@ -7095,15 +7466,17 @@ function renderLobby() {
     : `<p class="muted small seat-note">Sitting around one table? ${isHost ? `Drag the players into the order you sit in. You have ${sides}.` : `You should have ${sides}. The host can change the order.`}</p>`;
   const active = document.activeElement;
   const focused = active instanceof HTMLElement ? active.dataset.grip : null;
+  enterScreen(`lobby:${view.code}`);
   $app.innerHTML = `
     <div class="lobby">
       <section class="card lobby-card">
+        <h1 class="sr-only">Room ${esc(view.code)}</h1>
         <div class="room-head">
-          <div><div class="eyebrow">Room code</div><div class="code" aria-label="Room code ${[...view.code].join(' ')}">${esc(view.code)}</div></div>
+          <div><div class="eyebrow">Room code</div><div class="code"><span aria-hidden="true">${esc(view.code)}</span><span class="sr-only">${[...view.code].join(' ')}</span></div></div>
           <button id="copy" class="${isHost ? 'primary' : ''}">${ICON.copy}<span>${IN_ARTIFACT ? 'Copy code' : 'Copy invite link'}</span></button>
         </div>
         ${isHost ? '<p class="muted">Share the link or add bots. 3 to 5 players.</p>' : ''}
-        <div class="section-head"><h3>Players <span class="muted">${n}/5</span></h3><span class="muted small">clockwise</span></div>
+        <div class="section-head"><h2>Players <span class="muted">${n}/5</span></h2><span class="muted small">clockwise</span></div>
         <ol class="seat-list">${ring.map((s, i) => `
           <li class="seat-row" data-seat="${esc(s.id)}">
             <span class="seat-no">${i + 1}</span>
@@ -7117,7 +7490,7 @@ function renderLobby() {
         </ol>
         ${seatNote}
         ${isHost ? `<div class="row"><button id="addBot" ${n >= 5 ? 'disabled' : ''}>${ICON.bot}<span>Add a bot</span></button><select id="botKind" aria-label="Bot level" ${n >= 5 ? 'disabled' : ''}>${botOptions(Bots.known(store.getItem('gemauction.botKind')))}</select><button class="ghost" id="shuffle">Shuffle seats</button></div>` : ''}
-        <div class="section-head"><h3>Value chart</h3></div>
+        <div class="section-head"><h2>Value chart</h2></div>
         ${chartPicker(view.charts, view.chart, 'chart', isHost)}
         <p class="muted small">Coins per gem with 0 to ${Object.values(view.charts)[0].values.length - 1} of a colour revealed. A is best for a first game.</p>
         <div class="lobby-foot">
@@ -7259,7 +7632,7 @@ function lotMini(lot     ) {
   const title = lot.kind === 'treasure' ? `Treasure: ${lot.effectiveGems} gem${lot.effectiveGems > 1 ? 's' : ''}` : lot.kind === 'loan' ? `Loan of ${lot.amount}` : `Investment +${lot.amount}`;
   const face = lot.kind === 'treasure' ? `<span class="pips">${'<i></i>'.repeat(lot.effectiveGems)}</span>`
     : `<b>${lot.kind === 'invest' ? '+' : ''}${lot.amount}</b>`;
-  return `<span class="pcard lot ${lot.kind} hx-lot" title="${title}" aria-label="${title}">${face}</span>`;
+  return `<span class="pcard lot ${lot.kind} hx-lot" title="${title}" role="img" aria-label="${title}">${face}</span>`;
 }
 
 // What the winner got, after "won".
@@ -7306,7 +7679,7 @@ function bidsLine(c     , a             , prevWinner               ) {
 
 const roundNum = (c     , round        , live = false) => (c.replayable && !live
   ? `<button class="hx-r" data-replay="${round - 1}" title="See round ${round} in the replay" aria-label="Round ${round}: see it in the replay">${round}</button>`
-  : `<span class="hx-r" aria-label="Round ${round}">${round}</span>`);
+  : `<span class="hx-r"><span class="sr-only">Round </span>${round}</span>`);
 
 function roundEntry(c     , r                                                                     , prevWinner               , live         ) {
   const a = r.auction;
@@ -7337,7 +7710,7 @@ function nowEntry(c     ) {
     ? `<span class="hx-chip" title="Tie at ${g.revealedBids[g.rps.tied[0]]}: rock-paper-scissors${g.rps.round > 1 ? `, throw ${g.rps.round}` : ''}">✊ tie at <b class="num">${g.revealedBids[g.rps.tied[0]]}</b></span>`
     : `<span class="hx-chip" title="${inBids} of ${n} sealed bids in"><span class="pips" aria-hidden="true">${g.players.map((p) => `<i class="${p.hasBid ? 'on' : ''}"></i>`).join('')}</span>${inBids}/${n}</span>`;
   return `<li class="hx-round now k-${lot.kind}">
-    <span class="hx-r" aria-label="Round ${g.round}, now">${g.round}</span>
+    <span class="hx-r"><span class="sr-only">Round </span>${g.round}<span class="sr-only">, now</span></span>
     <div class="hx-body"><p class="hx-main">${lotMini(lot)}<span class="hx-what">Up for auction: ${what}</span><span class="hx-chips">${status}</span></p></div>
   </li>`;
 }
@@ -7391,7 +7764,7 @@ function historyList(g      ) {
 /** The drawer around it. */
 function historyDrawer(g      , open         ) {
   const done = g.pastRounds ? g.pastRounds.length : 0;
-  return `<aside class="drawer ${open ? 'open' : ''}" aria-label="History" ${open ? '' : 'aria-hidden="true"'}>
+  return `<aside class="drawer ${open ? 'open' : ''}" aria-label="History" ${open ? '' : 'inert'}>
     <div class="drawer-head"><div><h2>History</h2>${g.pastRounds ? `<p class="muted small">${done} auction${done === 1 ? '' : 's'}${g.phase === 'over' && reviewOf(g) ? ' · click a round to replay it' : ' so far'}</p>` : ''}</div>
       <button class="icon ghost" id="closeDrawer" aria-label="Close history" title="Close (Esc)">${ICON.close}</button></div>
     <div class="log">${historyList(g)}</div>
@@ -7426,10 +7799,10 @@ function resultsModal(g      , view         ) {
   const part = (label        , v        , sign = false) => (v ? `<span><span class="muted">${label}</span> ${sign && v > 0 ? '+' : ''}${v}</span>` : '');
   const gemsOf = (id        ) => { const p = pl(g, id); return g.gemTypes.filter((t) => p.gems[t]).map((t) => `<span class="rg">${gem(t)}${p.gems[t]}×${r.values[t]}</span>`).join(''); };
   let rank = 0, prev                = null;
-  return `<div class="modal" data-k="results" role="dialog" aria-modal="true" aria-labelledby="resTitle"><div class="modal-card wide results">
+  return `<div class="modal" data-k="results" role="dialog" aria-modal="true" aria-labelledby="resTitle" tabindex="-1"><div class="modal-card wide results">
     <div class="results-top"><div class="eyebrow">Game over</div>${rev ? `<button class="small" data-replay="0" title="Step through the game round by round, every card face up">${ICON.play}<span>Replay the game</span></button>` : ''}</div>
     <h2 id="resTitle">${winners.length > 1 ? `Shared victory: ${list(winners)}` : `${winners[0]} wins`} <span class="muted">with ${sorted[0].total} coins</span></h2>
-    <div class="final-values" aria-label="Final gem values">${g.gemTypes.map((t) => (valueAt(g.chart.values, g.valueDisplay[t]) === null
+    <div class="final-values" role="group" aria-label="Final gem values">${g.gemTypes.map((t) => (valueAt(g.chart.values, g.valueDisplay[t]) === null
       ? `<div class="fv out" title="All ${PER_TYPE} ${t} gems were revealed: nobody could hold ${t}">${gem(t)}<b class="num">–</b><span class="muted small">all ${PER_TYPE} shown<br>${NONE_HELD}</span></div>`
       : `<div class="fv">${gem(t)}<b class="num">${r.values[t]}</b><span class="muted small">${g.valueDisplay[t]} shown</span></div>`)).join('')}</div>
     <ol class="ranking">${sorted.map((s, i) => {
@@ -7519,7 +7892,7 @@ function insightsHtml(g      , rev        , order          ) {
     <div class="ins-block">
       <h3>Where the points came from</h3>
       <div class="ins-table"><table class="ins-points">
-        <thead><tr><th></th><th title="Paid for treasures → their gems at the final values">Gems</th><th>Missions</th>
+        <thead><tr><th><span class="sr-only">Player</span></th><th title="Paid for treasures → their gems at the final values">Gems</th><th>Missions</th>
           <th title="What was bid for loans: a loan is repaid in full, so its bid is what it cost">Loans</th>
           <th title="Investment bonuses: the coins locked on them come back">Invest</th><th>Total</th></tr></thead>
         <tbody>${pointRows}</tbody></table></div>
@@ -7530,12 +7903,81 @@ function insightsHtml(g      , rev        , order          ) {
 
 return { resultsModal };
 })();
+__modules["src/client/views/table/speech.ts"] = (function () {
+// What the table says out loud as the game goes on (ui/announce.ts): each new
+// line of the history (who bid what, who won, what was revealed), then your
+// move when it comes to you. The table only draws; this is how a player who
+// can't see it follows the game.
+
+const { stakeSlots } = __modules["src/client/ui/cards.ts"];
+const { announce } = __modules["src/client/ui/announce.ts"];
+const { displayName, list } = __modules["src/client/ui/html.ts"];
+const { pl } = __modules["src/client/views/table/seat.ts"];
+                                                             
+
+// The history lines already said, as the last one (the log drops its oldest
+// lines past 300, so its length alone can't say what is new), and the move
+// already announced.
+let heard                                                                  = null;
+const MAX_LINES = 6; // a skip to the end says only the last few
+
+const same = (a          , b          ) => a.round === b.round && a.text === b.text;
+
+// The lines of the log not said yet. A log that went back (pass and play
+// catching up from an earlier table) says nothing until it passes the point
+// it had reached; one with nothing in common (a new game) says its last lines.
+function newLines(log            , last                 , before            )             {
+  if (!last) return log;
+  for (let i = log.length - 1; i >= 0; i--) if (same(log[i], last)) return log.slice(i + 1);
+  const now = log[log.length - 1];
+  if (now && before.some((l) => same(l, now))) return [];
+  return log.slice(-MAX_LINES);
+}
+
+/** Your move, in a sentence, or '' when the table waits for someone else. */
+function moveLine(g      , kind                                 )         {
+  const me = g.players.find((p) => p.id === g.me);
+  if (!me || !kind) return '';
+  const name = (id        ) => displayName(pl(g, id).name);
+  if (kind === 'bid' && g.lot) {
+    const lot = g.lot;
+    const what = lot.kind === 'treasure' ? list(stakeSlots(g, lot).map((i) => g.gemOffer[i] || '').filter(Boolean))
+      : lot.kind === 'loan' ? `the loan of ${lot.amount}` : `the investment +${lot.amount}`;
+    return `Your bid on ${what}, 0 to ${me.bidCap}.`;
+  }
+  if (kind === 'rps' && g.rps) {
+    const others = g.rps.tied.filter((id) => id !== me.id).map(name);
+    const at = g.revealedBids ? ` at ${g.revealedBids[me.id]}` : '';
+    return `Tie with ${list(others)}${at}: choose rock, paper or scissors.`;
+  }
+  if (kind === 'reveal') return 'You won. Reveal a gem from your hand.';
+  return '';
+}
+
+/** Says what changed since the table was last drawn. kind: the move the table waits for from you. */
+function speakTable(g      , kind                                 ) {
+  const log = g.log;
+  const first = heard === null;
+  const lines = first ? [] : newLines(log, heard?.line ?? null, heard?.log ?? []).slice(-MAX_LINES);
+  const move = kind ? `${g.round}:${g.phase}:${g.rps ? g.rps.round : 0}:${kind}` : '';
+  const said = lines.map((l) => l.text.replace(/ \(bot\)/g, ''));
+  if (move && move !== heard?.move) said.push(moveLine(g, kind));
+  heard = { line: log[log.length - 1] ?? null, log, move };
+  announce(said.join(' '));
+}
+
+/** A new game on screen: its history so far is not read out. */
+function resetSpeech() { heard = null; }
+
+return { speakTable, resetSpeech };
+})();
 __modules["src/client/views/table/table.ts"] = (function () {
 // The game table: opponents along the top (clockwise from your left, left to
 // right), the auction in the middle with missions on its left and the value
 // board on its right, and your own area (what to do now, coins, secret hand,
 // collection) in the dock along the bottom. On phones everything stacks and
-// the dock sticks to the bottom of the screen.
+// the dock sticks to the bottom of the screen; on a phone held sideways the
+// dock stands beside the table (style.css, "phones held sideways").
 
 const Config = __modules["src/game/config.ts"];
 const Engine = __modules["src/game/engine.ts"];
@@ -7546,7 +7988,9 @@ const { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPause
 const { IN_ARTIFACT, page } = __modules["src/client/state.ts"];
 const { boardHtml } = __modules["src/client/ui/board.ts"];
 const { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } = __modules["src/client/ui/cards.ts"];
-const { $, $$, $app, $roomInfo } = __modules["src/client/ui/dom.ts"];
+const { announce } = __modules["src/client/ui/announce.ts"];
+const { $, $$, $app, $roomInfo, enterScreen } = __modules["src/client/ui/dom.ts"];
+const { focusSpot, restoreFocus } = __modules["src/client/ui/focus.ts"];
 const { displayName, esc } = __modules["src/client/ui/html.ts"];
 const { toast } = __modules["src/client/ui/toast.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
@@ -7559,6 +8003,7 @@ const { openReplay, showReplay } = __modules["src/client/views/table/replay.ts"]
 const { resultsModal } = __modules["src/client/views/table/results.ts"];
 const { reviewOf } = __modules["src/client/views/table/review.ts"];
 const { pl, seat } = __modules["src/client/views/table/seat.ts"];
+const { resetSpeech, speakTable } = __modules["src/client/views/table/speech.ts"];
 const { firstBar, resetTips, setTips, tipsShown, wireZoneTips, zoneTip } = __modules["src/client/views/table/tips.ts"];
                                                                               
                                                               
@@ -7575,7 +8020,7 @@ function stage(g      , onAuction            , helpable         ) {
     ? `<span class="bid-count" title="${inBids} of ${n} sealed bids in"><span class="pips">${g.players.map((p) => `<i class="${p.hasBid ? 'on' : ''}"></i>`).join('')}</span>${inBids}/${n} bids</span>`
     : g.phase === 'rps' ? '<span class="bid-count hot">Tie</span>' : '';
   return `<section class="zone stage" data-k="market" aria-label="Auction">
-    <div class="zone-head"><h3>${g.phase === 'over' ? 'Game over' : 'Auction'}</h3>${status}</div>
+    <div class="zone-head"><h2>${g.phase === 'over' ? 'Game over' : 'Auction'}</h2>${status}</div>
     <div class="stage-row" data-k="mid">
       ${deck(g.auctionDeckCount, 'aucback', 'Auction deck', 'aucdeck')}
       <div class="lot-slot ${g.phase === 'bidding' ? 'live' : ''}">
@@ -7584,7 +8029,7 @@ function stage(g      , onAuction            , helpable         ) {
         </div>
       </div>
       <div class="stage-arrow ${treasure ? '' : 'off'}" aria-hidden="true">${ICON.arrow}</div>
-      <div class="offer ${treasure ? '' : 'idle'}" aria-label="Gem offer">
+      <div class="offer ${treasure ? '' : 'idle'}" role="group" aria-label="Gem offer">
         ${[0, 1].map((i) => `<div class="offer-slot ${stake.includes(i) ? 'stake' : ''}">${gemCard(g.gemOffer[i], 'lg', `data-k="offer:${i}"`)}<span class="slot-label">${label(i)}</span></div>`).join('')}
       </div>
       ${deck(g.gemDeckCount, 'gemback', 'Gem deck', 'gemdeck')}
@@ -7604,7 +8049,7 @@ function lastLine(g      ) {
 function valueBoard(g      , me            , canReveal         ) {
   const aim = canReveal && me.hand ? new Set(me.hand) : null;
   return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
-    <div class="zone-head"><h3>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h3><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    <div class="zone-head"><h2>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h2><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
     ${boardHtml(g.chart, g.gemTypes, g.valueDisplay, { aim })}
   </section>`;
 }
@@ -7640,7 +8085,8 @@ function renderGame(view                          )       {
   const me = g.players[myIdx];
   const opps = g.players.slice(myIdx + 1).concat(g.players.slice(0, myIdx));
   // The table is redrawn on every update: keep keyboard focus on the same control.
-  const focusId = document.activeElement && document.activeElement.id;
+  const focusAt = focusSpot();
+  const hadResults = !!document.querySelector('[data-k="results"]');
   if (g.phase !== 'over') resultsHidden = false;
   const privateView = (!view.local || view.private) && !view.catchup;
   const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
@@ -7658,17 +8104,19 @@ function renderGame(view                          )       {
   const logEl = document.querySelector('.drawer .log');
   const logScroll = logEl ? logEl.scrollTop : 0;
   $roomInfo.innerHTML = railHtml(view, g) + (watch ? '' : firstBar());
+  enterScreen(`table:${view.code ?? (watch ? 'watching' : 'local')}`);
   $app.innerHTML = `
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
+      <h1 class="sr-only">${watch ? 'Watching bots' : 'Gem Auction'}, round ${g.round}</h1>
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>
       <section class="zone missions-zone" aria-label="Missions">
-        <div class="zone-head"><h3>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h3></div>
+        <div class="zone-head"><h2>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h2></div>
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
       </section>
       ${stage(g, onAuction, helpable)}
       ${valueBoard(g, me, canReveal)}
       ${dock(g, me, view, canReveal)}
-      <div class="fx-layer"></div>
+      <div class="fx-layer" aria-hidden="true" inert></div>
     </div>
     ${historyDrawer(g, drawerOpen)}
     ${rulesIfOpen()}
@@ -7676,14 +8124,23 @@ function renderGame(view                          )       {
     ${g.phase === 'over' && !resultsHidden ? resultsModal(g, view) : ''}`;
   const newLog = document.querySelector('.drawer .log');
   if (newLog) newLog.scrollTop = logScroll;
-  const refocus = focusId && document.getElementById(focusId);
+  const refocus = restoreFocus(focusAt);
   if (refocus) {
     refocus.focus({ preventScroll: true });
     // focus() puts the caret at the start (number boxes can't set it):
     // setting the value again moves it to the end, so typing carries on there
     if (refocus instanceof HTMLInputElement && refocus.id === 'bid') { const v = refocus.value; refocus.value = ''; refocus.value = v; }
   }
+  // the results, when they come up: focus goes to them, so they are read
+  const results = document.querySelector('[data-k="results"]');
+  if (results instanceof HTMLElement && !hadResults && !results.contains(document.activeElement)) results.focus({ preventScroll: true });
   takeBidFocus();
+  // your reveal or your tie: focus goes to its first choice if nothing has
+  // it, so the keyboard and a screen reader start there
+  const choice = spot && document.querySelector(spot === 'reveal' ? '.fan.pick [data-reveal]' : '.dock [data-rps]');
+  const idle = !document.activeElement || document.activeElement === document.body;
+  if (choice instanceof HTMLElement && idle && !document.querySelector('.modal, .curtain')) choice.focus({ preventScroll: true });
+  speakTable(g, myBid ? 'bid' : myRps ? 'rps' : canReveal ? 'reveal' : null);
 
   // Grey out your controls once you act: the table may still be animating
   // the previous move, so the next view can take a moment. They stay off
@@ -7722,11 +8179,17 @@ function renderGame(view                          )       {
   const setDrawer = (open         ) => {
     drawerOpen = open;
     const d = document.querySelector('.drawer');
-    if (d) { d.classList.toggle('open', open); d.toggleAttribute('aria-hidden', !open); }
+    if (!(d instanceof HTMLElement)) return;
+    // focus goes into the history, and back to its button when it closes
+    const wasIn = d.contains(document.activeElement);
+    d.classList.toggle('open', open);
+    d.inert = !open;
+    if (open) document.getElementById('closeDrawer')?.focus({ preventScroll: true });
+    else if (wasIn) document.getElementById('openDrawer')?.focus({ preventScroll: true });
   };
   on('openDrawer', () => setDrawer(!drawerOpen));
   on('closeDrawer', () => setDrawer(false));
-  on('hideResults', () => { resultsHidden = true; page.redraw(); });
+  on('hideResults', () => { resultsHidden = true; page.redraw(); document.getElementById('showResults')?.focus({ preventScroll: true }); });
   $$('[data-replay]').forEach((b) => (b.onclick = () => openReplay(Number(b.dataset.replay))));
   on('showResults', () => { resultsHidden = false; page.redraw(); });
   on('speedBtn', () => {
@@ -7748,7 +8211,11 @@ function renderGame(view                          )       {
   const toggleHelp = (open         ) => {
     lotHelpRound = open ? g.round : null;
     const el = document.getElementById('lotExplain');
-    if (el) el.classList.toggle('hidden', !open);
+    if (!el) return;
+    const wasIn = el.contains(document.activeElement);
+    el.classList.toggle('hidden', !open);
+    if (open) document.getElementById('lotExplainClose')?.focus({ preventScroll: true });
+    else if (wasIn) document.getElementById('lotHelp')?.focus({ preventScroll: true });
   };
   on('lotHelp', (e) => { e.stopPropagation(); toggleHelp(lotHelpRound !== g.round); });
   on('lotExplainClose', () => toggleHelp(false));
@@ -7767,11 +8234,18 @@ function renderGame(view                          )       {
       if (b.classList.contains('armed')) return quitLocal();
       b.classList.add('armed');
       if (l) l.textContent = 'Click again to quit';
-      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); if (l) l.textContent = 'Quit'; } }, 3000);
+      b.setAttribute('aria-label', 'Click again to quit');
+      announce('Click again to quit');
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); if (l) l.textContent = 'Quit'; b.setAttribute('aria-label', 'Quit'); } }, 3000);
     });
   } else {
     // the label of the Leave button
-    const leaveLabel = (text        ) => { const l = document.querySelector('#leaveGame .lbl'); if (l) l.textContent = text; };
+    const leaveLabel = (text        ) => {
+      const b = document.getElementById('leaveGame');
+      const l = b && b.querySelector('.lbl');
+      if (l) l.textContent = text;
+      if (b) b.setAttribute('aria-label', text);
+    };
     on('rematch', () => request({ t: 'rematch' }));
     on('exit', leaveGame);
     on('leaveGame', () => {
@@ -7779,6 +8253,7 @@ function renderGame(view                          )       {
       armLeave();
       $('leaveGame').classList.add('armed');
       leaveLabel('Click again to leave');
+      announce('Click again to leave');
       setTimeout(() => { const x = document.getElementById('leaveGame'); if (x && !leaveArmed()) { x.classList.remove('armed'); leaveLabel('Leave'); } }, 3100);
     });
   }
@@ -7793,6 +8268,7 @@ function resetTable() {
   lotHelpRound = null;
   resetTips();
   resetBid();
+  resetSpeech();
 }
 /** A refused move (every refusal shows an error): the table stops showing it as made. */
 function forgetPendingMove() {
@@ -7807,7 +8283,7 @@ __modules["src/client/views/waiting.ts"] = (function () {
 const { go } = __modules["src/client/nav.ts"];
 const { resetPacing } = __modules["src/client/pacing.ts"];
 const { takeOverHosting } = __modules["src/client/play/p2p/rooms.ts"];
-const { $, $app, $roomInfo } = __modules["src/client/ui/dom.ts"];
+const { $, $app, $roomInfo, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { esc } = __modules["src/client/ui/html.ts"];
 const { rulesIfOpen, rulesTool, wireRules } = __modules["src/client/views/rules.ts"];
 
@@ -7816,6 +8292,7 @@ function renderConnecting(code        ) {
   resetPacing();
   document.title = `Room ${code} · Gem Auction`;
   $roomInfo.innerHTML = '';
+  enterScreen(`connecting:${code}`);
   $app.innerHTML = `<div class="connecting"><span class="token wait"><i></i><i></i><i></i></span><span>Connecting to room ${esc(code)}…</span><button class="small ghost" id="cancelConn">Cancel</button></div>`;
   $('cancelConn').onclick = () => go(null);
 }
@@ -7825,6 +8302,7 @@ function renderHostedElsewhere(code        , asked         ) {
   resetPacing();
   document.title = `Room ${code} · Gem Auction`;
   $roomInfo.innerHTML = rulesTool();
+  enterScreen(`elsewhere:${code}`);
   $app.innerHTML = `
     <div class="invite-page">
       <section class="card invite-card">
@@ -7863,6 +8341,7 @@ const { closeStream, connect } = __modules["src/client/play/server.ts"];
 const { IN_ARTIFACT, page, state, store } = __modules["src/client/state.ts"];
 const { gemSymbols } = __modules["src/client/ui/cards.ts"];
 const { $roomInfo, sameTabClick } = __modules["src/client/ui/dom.ts"];
+const { keepFocusInDialogs } = __modules["src/client/ui/focus.ts"];
 const { followChartPick } = __modules["src/client/ui/pickers.ts"];
 const { setStatus } = __modules["src/client/ui/status.ts"];
 const { toast, whenToastError } = __modules["src/client/ui/toast.ts"];
@@ -8000,6 +8479,7 @@ window.addEventListener('storage', (e) => {
 });
 
 listenToKeys();
+keepFocusInDialogs();
 window.addEventListener('resize', repinReplaySoon);
 
 document.addEventListener('visibilitychange', () => pump());

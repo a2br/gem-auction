@@ -5,7 +5,7 @@ import * as Config from '../../game/config.ts';
 import { goHome } from '../nav.ts';
 import { LOCAL_KEY, startLocal } from '../play/local.ts';
 import { store } from '../state.ts';
-import { $, $app, all, byId } from '../ui/dom.ts';
+import { $, $app, all, byId, enterScreen } from '../ui/dom.ts';
 import { esc } from '../ui/html.ts';
 import { ICON } from '../ui/icons.ts';
 import { botOptions, chartPicker } from '../ui/pickers.ts';
@@ -20,7 +20,7 @@ function renderLocalSetup() {
   const saved: LocalSetup = JSON.parse(store.getItem('gemauction.localsetup') || 'null') || { names: [store.getItem('gemauction.name') || '', ''], bots: 2, chart: 'A' };
   const hasSaved = !!store.getItem(LOCAL_KEY);
   return `<section class="card play-card" id="localCard">
-    <div class="play-head"><span class="play-icon">${ICON.device}</span><div><h2>Play on this device</h2>
+    <div class="play-head"><span class="play-icon">${ICON.device}</span><div><h1>Play on this device</h1>
       <p class="muted">Pass one device around for secret moves. Bots fill empty seats.</p></div></div>
     <div class="field-label">Players</div>
     <div class="stack-sm" id="humans">${saved.names.map(humanRow).join('')}</div>
@@ -63,6 +63,7 @@ function wireLocalSetup() {
 // Pass-and-play setup, on its own screen: who is at the device, bots, chart.
 export function renderDeviceSetup() {
   document.title = 'Play on this device · Gem Auction';
+  enterScreen('device');
   $app.innerHTML = `
     <div class="setup-page">
       <button class="ghost small back-link" id="backHome">${ICON.left}<span>Back</span></button>
