@@ -155,7 +155,7 @@ export function dock(g: GameView, me: PlayerView, view: AnyView, canReveal: bool
   const who = esc(displayName(me.name));
   // (no data-k on the catch-up bar: the animations would re-enter it every
   // round; watching, only the status waits for the table, not the controls)
-  return `<section class="dock ${mine ? 'acting' : ''}" data-k="seat:${me.id}" aria-label="${watch ? 'The bot you follow' : 'Your area'}">
+  return `<section class="dock ${mine ? 'acting' : ''}" data-k="seat:${me.id}" data-wait="Watch the table…" aria-label="${watch ? 'The bot you follow' : 'Your area'}">
     <div class="dock-prompt" ${view.catchup || (watch && g.phase !== 'over') ? '' : 'data-k="prompt"'}>${view.catchup ? catchUpBar(view.catchup) : g.phase === 'over' ? overBar(g) : watch ? watchBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
     <div class="dock-me">
       <div class="purse">

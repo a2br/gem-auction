@@ -62,8 +62,8 @@ export function seat(g: View, p: PlayerView, kind: string | null | undefined, fo
       ${coins(p.coins, '', `coins:${p.id}`)}
     </div>
     <div class="seat-status">${bidSlot(g, p)}<span class="bidlabel">${status}</span>
+      <div class="seat-coll">${collection(g, p)}</div>
       <span class="seat-hand" data-k="hand:${p.id}" title="Hand: ${p.handCount} secret gem${p.handCount === 1 ? '' : 's'}">${handSaid}${handCards}${p.endReveal ? '' : `<span class="hand-n" aria-hidden="true">${p.handCount}</span>`}</span>
     </div>
-    <div class="seat-coll">${collection(g, p)}</div>
   </div>`;
 }

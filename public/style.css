@@ -325,7 +325,7 @@ main { min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(
 .game-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; margin-left: auto; }
 /* the way to the one-device setup: a quiet row under the main card */
 button.device-link { width: 100%; justify-content: flex-start; gap: 14px; padding: 12px 14px; text-align: left; font-weight: 400;
-  background: transparent; border: 1px dashed var(--line-2); border-radius: var(--r-lg); }
+  background: transparent; border: 1px solid var(--line); border-radius: var(--r-lg); }
 button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); border-color: #4a5f7d; }
 .device-link .play-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--ink-3); color: var(--text-2); }
 .device-link .play-icon .ic { width: 19px; height: 19px; }
@@ -490,6 +490,12 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .fan .revealed .gem { width: 22px; height: 22px; }
 .hand-n { margin-left: 6px; font-size: 12px; font-weight: 700; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .seat-coll { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 32px; }
+/* in a seat the collection shares the bid's row, between the bid and the
+   hand, so a seat is two rows; on phones it takes its own row (below) */
+.seat-status > .seat-coll { flex: 1; min-width: 0; min-height: 0; }
+.bidlabel:empty { display: none; }
+/* a hidden hand is one card back and its count (a face-up hand shows every gem) */
+.seat-hand .pcard.back ~ .pcard.back { display: none; }
 
 /* collection chips */
 .gchip { position: relative; display: inline-flex; }
@@ -574,9 +580,12 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .pcard.vslot { --w: 26px; height: 32px; border: 1px solid rgba(60,40,10,.35); border-radius: 6px; box-shadow: inset 0 0 0 2px var(--ivory), inset 0 0 0 2.8px rgba(150,115,50,.25), 0 1px 3px rgba(0,0,0,.35); }
 .pcard.vslot .gem { width: 17px; height: 17px; }
 .vslot::after, .vzero::after { content: attr(data-v); position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); font-size: 10.5px; font-weight: 600; color: #67768d; font-variant-numeric: tabular-nums; }
-.vslot.cur::after, .vzero.cur::after { color: var(--gold-2); font-weight: 800; }
-.pcard.vslot.cur { box-shadow: inset 0 0 0 2px var(--ivory), 0 0 0 2px var(--gold), 0 1px 3px rgba(0,0,0,.35); }
-.vslot.next { border-color: rgba(242,184,75,.45); }
+/* the chart below has every value, in line with the steps: a track labels
+   only where its colour stands and the step a reveal would take it to */
+.vrow:not(.vplot) .vslot:not(.cur):not(.next):not(.fin)::after, .vrow:not(.vplot) .vzero:not(.cur)::after { visibility: hidden; }
+.vslot.cur::after, .vzero.cur::after { color: var(--text); font-weight: 800; }
+.pcard.vslot.cur { box-shadow: inset 0 0 0 2px var(--ivory), 0 0 0 2px var(--text-2), 0 1px 3px rgba(0,0,0,.35); }
+.vslot.next { border-color: rgba(255,255,255,.3); }
 .vslot.next::after { color: var(--text-3); }
 .vval { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
 .vval b { font: 700 24px/1 var(--serif); font-variant-numeric: tabular-nums; }
@@ -588,6 +597,15 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   box-shadow: 0 -6px 24px rgba(0,0,0,.25); transition: border-color .25s, box-shadow .25s;
 }
 .dock.acting { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 34px rgba(242,184,75,.18); }
+/* While the table shows what led to your move, the prompt waits (anim.ts,
+   promptAfter): a quiet line holds its place and the gold frame waits too. */
+.dock > .dock-prompt { grid-row: 1; grid-column: 1; }
+.dock.prompt-due::before {
+  content: attr(data-wait); grid-row: 1; grid-column: 1; display: flex; align-items: center; min-height: 56px;
+  padding: 14px 16px; border-radius: 14px; background: rgba(0,0,0,.18); color: var(--text-3); font-size: 15px;
+}
+.dock.acting.prompt-due { border-color: var(--line-2); box-shadow: 0 -6px 24px rgba(0,0,0,.25); }
+.table.spot-reveal .dock.prompt-due::before { content: none; } /* your hand already glows: no "watch" line against it */
 .dock-me { display: grid; grid-template-columns: auto minmax(180px, 1fr) minmax(200px, 1.1fr); gap: 14px; align-items: stretch; }
 .dock-me > div { background: rgba(0,0,0,.16); border-radius: 12px; padding: 10px 12px; min-width: 0; }
 .dock-me .zone-head { margin-bottom: 8px; }
@@ -678,11 +696,12 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .h3-in { display: inline-flex; align-items: center; gap: 6px; }
 /* the first-game offer floats under the top bar (the game's clock holds the
    bar's middle): the table never moves for it */
-.firstbar {
-  position: fixed; z-index: 26; top: calc(var(--topbar-h) + 8px); left: 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 14px; border-radius: 99px; white-space: nowrap;
-  background: #1f2c3f; border: 1px solid var(--line-2); color: var(--text-2); font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
-}
+/* "First game?" sits in the auction's header, covering no seat; its
+   negative margins keep the header's height, so dismissing it moves nothing */
+.firstbar { display: flex; align-items: center; gap: 4px; margin: -6px 0 -6px auto; white-space: nowrap; color: var(--text-3); font-size: 13px; }
+.firstbar > span { margin-right: 2px; }
+.firstbar button.small { min-height: 28px; padding: 3px 9px; }
+.firstbar + .bid-count { margin-left: 12px; }
 
 /* ---------- "your move" spotlights ----------
    Reveal: the rest of the table dims; your hand lifts and glows, each card
@@ -850,6 +869,8 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 
 /* ---------- phones ---------- */
 @media (max-width: 720px) {
+  .firstbar > span { display: none; } /* "First game?": the button says it */
+  .firstbar + .bid-count .pips { display: none; }
   :root { --topbar-h: 50px; }
   body { font-size: 15px; }
   .topbar { padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); gap: 8px; }
@@ -1029,8 +1050,8 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .seat-zone .bidslot .token { width: 24px; height: 24px; font-size: 12px; }
   .seat-zone .bidlabel { grid-area: label; overflow: hidden; text-overflow: ellipsis; }
   .seat-hand { grid-area: hand; margin-left: 0; align-self: center; justify-self: end; }
-  .seat-hand .pcard:nth-child(n+2) { display: none; }
-  .rp-hand .pcard:nth-child(n+2) { display: flex; } /* the replay shows every hand */
+  .seat-hand .pcard ~ .pcard { display: none; }
+  .rp-hand .pcard ~ .pcard { display: flex; } /* the replay shows every hand */
   .hand-n { margin-left: 3px; }
   .seat-zone .seat-coll { grid-area: coll; }
   .seat-zone .seat-coll:empty { display: none; }
@@ -1096,8 +1117,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 /* the narrowest (folded) phones: the auction row drops its arrow, and the
    value board its colour names (gems differ by shape too), to fit */
 @media (max-width: 340px) {
-  .firstbar { gap: 4px; padding-inline: 8px; }
-  .firstbar > span { display: none; } /* "First game?": the button says it */
+  .firstbar #rulesBtn3 { display: none; } /* the top bar has Rules too */
   .chart-picker { gap: 4px; }
   .chart-opt { padding: 7px 3px 5px; }
   .chart-name { font-size: 10.5px; letter-spacing: -.01em; }
@@ -1130,8 +1150,8 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .vp-v { font-size: 10.5px; font-weight: 700; line-height: 1.25; color: #7d8ca2; font-variant-numeric: tabular-nums; }
 .vp-bar { display: block; width: 100%; height: calc(var(--h) * var(--bar-max)); min-height: 2px; border-radius: 4px 4px 0 0; background: #2c3b51; }
 .vp-n { width: calc(100% + 3px); text-align: center; font-size: 10px; font-weight: 600; line-height: 1.5; color: var(--text-3); border-top: 1px solid var(--line-2); font-variant-numeric: tabular-nums; }
-.vp-col.occ .vp-bar { background: linear-gradient(180deg, var(--gold-2), var(--gold)); }
-.vp-col.occ .vp-v { color: var(--gold-2); }
+.vp-col.occ .vp-bar { background: linear-gradient(180deg, #dfe6f0, #9aa8bc); }
+.vp-col.occ .vp-v { color: var(--text); }
 .vp-col.aim .vp-bar, .vp-col.rp-next .vp-bar { outline: 2px dashed var(--gold); outline-offset: 1px; }
 .vp-col.aim .vp-v, .vp-col.rp-next .vp-v { margin-bottom: 3px; }
 .vp-col.aim .vp-v, .vp-col.rp-next .vp-v { color: var(--gold-2); }
@@ -1284,7 +1304,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .rp-seat { grid-template-areas: "head head head" "slot label label" "hand hand hand" "coll coll coll"; }
   .rp-seat .bidslot { justify-content: flex-start; }
   .rp-seat .seat-hand { justify-self: start; }
-  .rp-hand .pcard:nth-child(n+2) { display: flex; }
+  .rp-hand .pcard ~ .pcard { display: flex; }
   .rp-seat .seat-name .tag.you { display: inline-block; }
   .rp-line { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 13px; }
   .rp-head { font-size: 15.5px; }

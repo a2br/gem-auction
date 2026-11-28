@@ -64,7 +64,7 @@ export function wireZoneTips() {
 let tipsOn = store.getItem('gemauction.tips') === '1';
 export const tipsShown = () => tipsOn;
 export const firstBar = () => (store.getItem('gemauction.tips') === null
-  ? `<div class="firstbar" role="note"><span>First game?</span><button class="small primary" id="tipsYes">Turn on tips</button><button class="small ghost" id="rulesBtn3">Rules</button><button class="small ghost icon" id="tipsNo" aria-label="Dismiss">${ICON.close}</button></div>` : '');
+  ? `<div class="firstbar" role="note"><span>First game?</span><button class="small" id="tipsYes">Turn on tips</button><button class="small ghost" id="rulesBtn3">Rules</button><button class="small ghost icon" id="tipsNo" aria-label="Dismiss">${ICON.close}</button></div>` : '');
 export function setTips(v: boolean) {
   tipsOn = v;
   if (!v) openZone = null;
