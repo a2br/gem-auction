@@ -70,7 +70,7 @@ function lobbyOp(room, actorId, body) {
       return;
     case 'chart':
       hostOnly();
-      if (!C.VALUE_CHARTS[body.chart]) throw new RoomError('Unknown chart.');
+      if (typeof body.chart !== 'string' || !Object.hasOwn(C.VALUE_CHARTS, body.chart)) throw new RoomError('Unknown chart.');
       room.chart = body.chart;
       return;
     case 'shuffleSeats':

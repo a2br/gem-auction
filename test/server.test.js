@@ -72,3 +72,38 @@ test('the host can move players into the order they sit in; nobody else can', as
   assert.strictEqual((await fetch(`${base}/api/room/${a.code}/check?token=${c.token}`)).status, 200);
   streams.forEach((s) => s.abort());
 });
+
+test('a malformed URL gets 400 and the server keeps running', async () => {
+  for (const p of ['/%E0', '/%', '/api/room/%E0/info']) {
+    const r = await fetch(base + p);
+    assert.ok(r.status === 400 || r.status === 404, `${p}: ${r.status}`);
+  }
+  assert.strictEqual((await fetch(base + '/%E0')).status, 400);
+  assert.strictEqual((await fetch(base + '/')).status, 200);
+});
+
+test('chart names inherited from Object.prototype are refused, so a bot turn cannot crash the server', async () => {
+  const a = await post('/api/create', { name: 'Mia' });
+  await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'addBot' });
+  await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'addBot' });
+  for (const chart of ['toString', '__proto__', 'constructor', 'hasOwnProperty']) {
+    const r = await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'chart', chart });
+    assert.strictEqual(r.status, 400, chart);
+    assert.strictEqual(r.error, 'Unknown chart.');
+  }
+  assert.strictEqual((await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'chart', chart: 'C' })).status, 200);
+  assert.strictEqual((await post(`/api/room/${a.code}/lobby`, { token: a.token, op: 'start' })).status, 200);
+  assert.strictEqual(rooms.get(a.code).game.chart, 'C');
+});
+
+test('saved rooms with an unknown chart are skipped on load instead of crashing every restart', () => {
+  const { loadRooms } = require('../server');
+  const good = { code: 'GOOD', hostId: 'h', chart: 'B', seats: [{ id: 'h', name: 'H', isBot: false, token: 't' }], game: null, touched: Date.now() };
+  const bad = { ...good, code: 'BADC', chart: 'toString' };
+  const badGame = { ...good, code: 'BADG', game: { chart: '__proto__' } };
+  fs.writeFileSync(path.join(process.env.DATA_DIR, 'rooms.json'), JSON.stringify({ rooms: [good, bad, badGame] }));
+  loadRooms();
+  assert.ok(rooms.has('GOOD'));
+  assert.ok(!rooms.has('BADC'));
+  assert.ok(!rooms.has('BADG'));
+});

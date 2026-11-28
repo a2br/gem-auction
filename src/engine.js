@@ -38,7 +38,7 @@ function createGame(players, opts = {}) {
   const n = players.length;
   if (n < 3 || n > 5) throw new RuleError('This game needs 3 to 5 players.');
   const chart = opts.chart || 'A'; // SETUP-3
-  if (!C.VALUE_CHARTS[chart]) throw new RuleError('Unknown value chart.');
+  if (typeof chart !== 'string' || !Object.hasOwn(C.VALUE_CHARTS, chart)) throw new RuleError('Unknown value chart.');
   const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
   const rng = makeRng(seed);
   const setup = C.SETUP_BY_PLAYER_COUNT[n];
