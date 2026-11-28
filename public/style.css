@@ -121,8 +121,8 @@ a.brand:hover { background: rgba(255,255,255,.06); }
 .tools { display: flex; gap: 2px; margin-left: auto; }
 
 /* In a game the bar is a rail of table pieces (rail.ts), not a site header:
-   the logo alone as a token (home), the room's ticket, the round, the gem
-   supply, and a tray of tools. */
+   the logo alone as a token (home), the room's ticket, the game's clock, and
+   a tray of tools. */
 .topbar:has(.rail) { gap: 10px; padding: 0 14px; background: linear-gradient(180deg, rgba(10,15,21,.97), rgba(10,15,21,.82)); border-bottom-color: transparent; }
 .topbar:has(.rail) .brand-name { display: none; }
 .topbar:has(.rail) a.brand { margin: 0; padding: 0; width: 40px; height: 40px; justify-content: center; border-radius: 11px; background: var(--ink-2); border: 1px solid var(--line); }
@@ -142,14 +142,22 @@ button.ticket:hover:not(:disabled) { background: var(--ivory-2); border: 0; }
 .plaque .k { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .plaque b { font: 700 19px/1 var(--serif); color: var(--gold-2); }
 .rail-note { color: var(--text-3); font-size: 13px; white-space: nowrap; }
-/* every gem of the game: won ones in their colours, the rest hollow */
-.supply { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.supply-pips { display: flex; align-items: center; gap: 2px; }
-.gem.pip { width: 12px; height: 12px; vertical-align: middle; }
-.pip.left { width: 12px; height: 12px; display: grid; place-items: center; }
-.pip.left::before { content: ''; width: 7px; height: 7px; border: 1.5px solid #4b5d77; border-radius: 1.5px; transform: rotate(45deg); }
-.supply-n { font-size: 13px; color: var(--text-3); white-space: nowrap; }
-.supply-n b { color: var(--text); font-weight: 650; }
+/* the game's clock: the round, ringed by one segment per gem; won gems fill it clockwise */
+.clock { display: flex; align-items: center; gap: 10px; }
+.dial { position: relative; width: 46px; height: 46px; flex-shrink: 0; }
+.dial > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dial .seg { fill: none; stroke-width: 4.2; stroke-linecap: butt; stroke: #3a4d68; }
+.dial .seg.won.g-blue { stroke: var(--blue); } .dial .seg.won.g-green { stroke: var(--green); } .dial .seg.won.g-pink { stroke: var(--pink); }
+.dial .seg.won.g-purple { stroke: var(--purple); } .dial .seg.won.g-yellow { stroke: var(--yellow); }
+.dial .seg.up { stroke: var(--gold-2); opacity: .55; animation: seg-up 1.6s ease-in-out infinite; }
+@keyframes seg-up { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .dial .seg.up { animation: none; } }
+.dial-in { position: absolute; inset: 7px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
+.dial-in b { font: 700 15px/1 var(--font); color: var(--text); }
+.dial-in .ic { width: 15px; height: 15px; color: var(--gold); }
+.clock-cap { display: grid; gap: 3px; white-space: nowrap; }
+.clock-cap b { font: 700 17px/1 var(--serif); color: var(--gold-2); }
+.clock-cap > span { font-size: 12px; line-height: 1; color: var(--text-3); }
 /* the tray: icon tools; Leave/Quit spell themselves out when armed */
 .tray { align-items: center; padding: 3px; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line); }
 .tray button.icon { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 9px; }
@@ -163,7 +171,7 @@ button.ticket:hover:not(:disabled) { background: var(--ivory-2); border: 0; }
 .spd[data-s="slow"] g:nth-of-type(1), .spd[data-s="normal"] g:nth-of-type(-n+2), .spd[data-s="fast"] g { opacity: 1; stroke: var(--gold-2); }
 .spd .strike { display: none; stroke: var(--text-2); }
 .spd[data-s="off"] .strike { display: inline; }
-/* wide screens: the round and the gem supply sit in the middle of the bar */
+/* wide screens: the game's clock sits in the middle of the bar */
 @media (min-width: 861px) {
   .topbar:has(.rail) .rail { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; }
 }
@@ -779,7 +787,6 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .lot-explain { left: 50%; top: calc(100% + var(--label-gap) + var(--label-h) + 6px); transform: translateX(-50%); }
 }
 @media (max-width: 860px) {
-  .supply-pips { display: none; }
   .home-top { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 28px; }
   .home-top .hero h1 { font-size: 40px; }
   .home-top .hero-gems { gap: 8px; }
@@ -810,10 +817,12 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .tools.tray button.armed { width: auto; padding: 0 10px; }
   /* "Click again to leave" needs the room: the round steps aside meanwhile */
   .topbar:has(.tray .armed) :is(.rail, .ticket) { display: none; }
-  /* no room for the supply: the round's plaque underlines how far the game is */
-  .supply { display: none; }
-  .round-plaque { position: relative; overflow: hidden; }
-  .round-plaque::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: var(--done, 0%); background: var(--gold); }
+  /* the ring says how far the game is; the words wait for a wider screen */
+  .dial { width: 40px; height: 40px; }
+  .dial-in { inset: 6px; }
+  .clock { gap: 7px; }
+  .clock-cap > span { display: none; }
+  .clock-cap b { font-size: 15px; }
   .tray .ic { width: 19px; height: 19px; }
   .home { padding: 22px 14px 40px; gap: 22px; }
   .hero h1, .home-top .hero h1 { font-size: 36px; }
