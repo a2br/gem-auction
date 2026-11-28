@@ -67,6 +67,19 @@ test('mission features: rewards completed, and partial progress by share of gems
   assert.deepStrictEqual(policy.missionGain(missions, gems, []), [0, 0]);
 });
 
+test('mission features count any-colour missions by their best fill', () => {
+  const missions = [{ groups: [2, 2], reward: 15 }, { groups: [1, 1, 1, 1], reward: 10 }];
+  const gems = { blue: 2, green: 1, pink: 1, purple: 0, yellow: 0 };
+  // green makes the second pair (15); it adds nothing to 4 colours (green is held).
+  assert.deepStrictEqual(policy.missionGain(missions, gems, ['green']), [15, 0]);
+  // purple completes 4 colours (10), and is no help to 2 pairs.
+  assert.deepStrictEqual(policy.missionGain(missions, gems, ['purple']), [10, 0]);
+  // pink + yellow: pink makes the second pair, yellow the fourth colour.
+  assert.deepStrictEqual(policy.missionGain(missions, gems, ['pink', 'yellow']), [25, 0]);
+  // From nothing, one gem is a quarter of each.
+  assert.deepStrictEqual(policy.missionGain(missions, { blue: 0, green: 0, pink: 0, purple: 0, yellow: 0 }, ['blue']), [0, 15 / 4 + 10 / 4]);
+});
+
 test('expected values are exact: on the linear chart they follow the expected count', () => {
   const s = E.createGame(players(4), { seed: 11, chart: 'A' });
   const v = E.viewFor(s, 'p0');

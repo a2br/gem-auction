@@ -90,8 +90,7 @@ export function expectedValues(v: View, me: { id: string; hand: readonly Gem[] }
 function missionPoints(missions: View['missions'], gems: GemCounts, partial: number) {
   let total = 0;
   for (const m of missions) {
-    let size = 0, have = 0;
-    for (const [g, c] of C.missionNeeds(m)) { size += c; have += Math.min(c, gems[g]); }
+    const { have, size } = C.missionProgress(m, gems);
     total += have === size ? m.reward : m.reward * (have / size) * partial;
   }
   return total;

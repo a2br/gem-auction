@@ -441,6 +441,11 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .pcard.mission .req .gem { width: 20px; height: 20px; }
 .pcard.mission .reward { font: 700 19px/1 var(--serif); color: #8a5d10; font-variant-numeric: tabular-nums; }
 .pcard.mission .prog { position: absolute; top: -8px; right: -6px; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: var(--good); color: #062014; }
+/* any colours (the printed cards' ? slots): the gems of one colour grouped on a tint */
+.pcard.mission.any .req { gap: 2px; align-items: center; }
+.pcard.mission .anyg { display: inline-flex; gap: 1px; padding: 2px; border-radius: 6px; background: rgba(150,115,50,.18); }
+.pcard.mission .slot { display: grid; place-items: center; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px dashed rgba(120,88,30,.6); border-radius: 5px; font: normal 700 10px/1 system-ui, sans-serif; color: rgba(120,88,30,.85); }
+.pcard.mission .req-note { margin-top: -3px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5d10; }
 
 /* the auction */
 .stage { grid-area: stage; display: flex; flex-direction: column; }
@@ -782,7 +787,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .values .zone-note, .missions-zone .zone-note { display: none; }
   .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .pcard.mission { min-height: 74px; padding: 8px 3px 6px; }
-  .pcard.mission .req .gem { width: 15px; height: 15px; }
+  .pcard.mission .req .gem, .pcard.mission .slot { width: 15px; height: 15px; }
+  .pcard.mission .slot { font-size: 9px; border-radius: 4px; }
+  .pcard.mission .anyg { padding: 1px; border-radius: 4px; }
+  .pcard.mission .req-note { font-size: 8.5px; letter-spacing: .04em; }
   .pcard.mission .reward { font-size: 16px; }
 
   /* the dock sticks to the bottom: what to do + your hand are always in reach */
@@ -1166,11 +1174,10 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 'use strict';
 const __modules = {};
 __modules["src/config.ts"] = (function () {
-// Game data. The rules spec leaves several numbers to the printed cards;
-// values marked HOUSE are choices made for this online version. Edit them
-// here to match a physical copy.
+// Game data, as on the printed copy of the game (edition 2). Choices this
+// online version makes where the cards are silent are marked HOUSE.
 
-                                                                             
+                                                                                                                           
 
 const GEM_TYPES = ['blue', 'green', 'pink', 'purple', 'yellow']         ;
 const PER_TYPE = 6;
@@ -1182,19 +1189,18 @@ const SETUP_BY_PLAYER_COUNT                                                     
 };
 
 // Value charts: index = number of that gem type in the value display (0..5),
-// value = coins per gem. Only A[4] = 16 is given by the source; the rest is HOUSE.
-// There is no entry for 6: with all six of a colour revealed, nobody can hold
-// that colour, so its value could never score.
+// value = coins per gem. The printed cards have letters only; the names are HOUSE.
+// The cards' last row is "5+": with all six of a colour revealed, nobody can
+// hold that colour, so its value could never score anyway.
 const VALUE_CHARTS = {
   A: { name: 'Steady',   values: [0, 4, 8, 12, 16, 20] },
-  B: { name: 'Peak',     values: [0, 6, 12, 18, 12, 6] },
-  C: { name: 'Scarcity', values: [20, 16, 12, 8, 4, 2] },
-  D: { name: 'Boom',     values: [0, 2, 4, 8, 16, 24] },
-  E: { name: 'Valley',   values: [16, 8, 4, 0, 4, 8] },
+  B: { name: 'Scarcity', values: [20, 16, 12, 8, 4, 0] },
+  C: { name: 'Boom',     values: [0, 2, 5, 9, 14, 20] },
+  D: { name: 'Crash',    values: [20, 18, 15, 11, 6, 0] },
+  E: { name: 'Peak',     values: [0, 4, 10, 18, 6, 0] },
 }                                ;
 
-// Auction deck: 17 treasure, 4 loan, 4 invest (counts from the source).
-// The split of treasure values and the loan/invest amounts are HOUSE.
+// Auction deck: 17 treasure, 4 loan, 4 invest, as printed.
 // 12x1 + 5x2 = 22 gems on treasure cards, always >= the gems left after dealing.
 const AUCTION_DECK             = [
   ...new Array          (12).fill({ kind: 'treasure', gems: 1 }),
@@ -1205,18 +1211,65 @@ const AUCTION_DECK             = [
   { kind: 'invest', amount: 10 }, { kind: 'invest', amount: 10 },
 ];
 
-// Mission deck: 30 cards (HOUSE contents; rewards 5 or 10 as in the source).
+const req = (list       ) => { const r                                = {}; for (const g of list) r[g] = (r[g] || 0) + 1; return r; };
+const colourSets = (k        )          => {
+  // every set of k different colours, in colour order
+  const out          = [];
+  const walk = (from        , acc       ) => {
+    if (acc.length === k) { out.push(acc); return; }
+    for (let i = from; i < GEM_TYPES.length; i++) walk(i + 1, [...acc, GEM_TYPES[i]]);
+  };
+  walk(0, []);
+  return out;
+};
+
+// Mission deck: 30 cards, as printed. A fresh copy per game, so no two games
+// share an object.
 function buildMissionDeck()                {
-  const m                = [];
-  const req = (list       ) => { const r                          = {}; for (const g of list) r[g] = (r[g] || 0) + 1; return r; };
-  for (const g of GEM_TYPES) m.push({ required: req([g, g]), reward: 5 });
-  for (const g of GEM_TYPES) m.push({ required: req([g, g, g]), reward: 10 });
-  for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++)
-    m.push({ required: req([GEM_TYPES[i], GEM_TYPES[j]]), reward: 5 });
-  for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) for (let k = j + 1; k < 5; k++)
-    m.push({ required: req([GEM_TYPES[i], GEM_TYPES[j], GEM_TYPES[k]]), reward: 10 });
-  return m; // 5 + 5 + 10 + 10 = 30
+  return [
+    // The pendant: 2 gems.
+    ...GEM_TYPES.map((g) => ({ required: req([g, g]), reward: 5 })),
+    ...colourSets(2).map((gs) => ({ required: req(gs), reward: 5 })),
+    // The crown: 3 gems of three colours.
+    ...colourSets(3).map((gs) => ({ required: req(gs), reward: 10 })),
+    // Any colours (the cards with ? slots). "2 pairs" is HOUSE-read as two
+    // colours with two gems each: four of one colour is not two pairs.
+    { groups: [2], reward: 5 }, // pendant: 2 of the same gem
+    { groups: [3], reward: 10 }, // crown: 3 of the same gem
+    { groups: [1, 1, 1], reward: 5 }, // crown: 3 different gems
+    { groups: [1, 1, 1, 1], reward: 10 }, // shield: 4 different gems
+    { groups: [2, 2], reward: 15 }, // shield: 2 pairs
+  ]; // 5 + 10 + 10 + 5 = 30
 }
+
+// ---------- editions ----------
+// The cards a game is dealt with. Games saved before editions existed were
+// dealt edition 1, this version's own cards from before the printed copy:
+// a game keeps its edition, so it finishes, and replays, as it was dealt.
+const EDITION_1 = {
+  charts: {
+    A: { name: 'Steady',   values: [0, 4, 8, 12, 16, 20] },
+    B: { name: 'Peak',     values: [0, 6, 12, 18, 12, 6] },
+    C: { name: 'Scarcity', values: [20, 16, 12, 8, 4, 2] },
+    D: { name: 'Boom',     values: [0, 2, 4, 8, 16, 24] },
+    E: { name: 'Valley',   values: [16, 8, 4, 0, 4, 8] },
+  },
+  missions: ()                => [
+    ...GEM_TYPES.map((g) => ({ required: req([g, g]), reward: 5 })),
+    ...GEM_TYPES.map((g) => ({ required: req([g, g, g]), reward: 10 })),
+    ...colourSets(2).map((gs) => ({ required: req(gs), reward: 5 })),
+    ...colourSets(3).map((gs) => ({ required: req(gs), reward: 10 })),
+  ],
+};
+
+const EDITIONS = {
+  1: EDITION_1,
+  2: { charts: VALUE_CHARTS, missions: buildMissionDeck },
+}                                                                                            ;
+                                            
+/** The edition new games are dealt. */
+const EDITION          = 2;
+const isEdition = (x         )               => typeof x === 'number' && Object.hasOwn(EDITIONS, x);
 
 const isChartId = (x         )               => typeof x === 'string' && Object.hasOwn(VALUE_CHARTS, x);
 const isGem = (x         )           => GEM_TYPES.some((g) => g === x);
@@ -1225,11 +1278,48 @@ const isGem = (x         )           => GEM_TYPES.some((g) => g === x);
 const gemRecord =    (f               )                 =>
   ({ blue: f('blue'), green: f('green'), pink: f('pink'), purple: f('purple'), yellow: f('yellow') });
 
-/** The gems a mission needs, as [colour, count] pairs in colour order. */
-const missionNeeds = (m             )                  =>
+// ---------- missions ----------
+
+const isAnyMission = (m             )                      => 'groups' in m;
+
+/** The gems a colour mission needs, as [colour, count] pairs in colour order. */
+const missionNeeds = (m                   )                  =>
   GEM_TYPES.flatMap((g)                  => { const c = m.required[g]; return c === undefined ? [] : [[g, c]]; });
 
-return { GEM_TYPES, PER_TYPE, SETUP_BY_PLAYER_COUNT, VALUE_CHARTS, AUCTION_DECK, buildMissionDeck, isChartId, isGem, gemRecord, missionNeeds };
+/**
+ * How many gems a mission needs (size), and how many of them a collection
+ * already holds, filled the best way (have). The mission is complete when
+ * have = size. For any-colour groups the best way gives the biggest group the
+ * colour held most, the next one the next colour, and so on.
+ */
+function missionProgress(m             , gems           )                                 {
+  if (isAnyMission(m)) {
+    const held = GEM_TYPES.map((g) => gems[g]).sort((a, b) => b - a);
+    const need = m.groups.slice().sort((a, b) => b - a);
+    return { size: need.reduce((a, n) => a + n, 0), have: need.reduce((a, n, i) => a + Math.min(n, held[i] ?? 0), 0) };
+  }
+  const needs = missionNeeds(m);
+  return { size: needs.reduce((a, [, c]) => a + c, 0), have: needs.reduce((a, [g, c]) => a + Math.min(c, gems[g]), 0) };
+}
+
+const missionDone = (m             , gems           )          => {
+  const { have, size } = missionProgress(m, gems);
+  return have === size;
+};
+
+/** The printed card's name, from its size: the pendant (2 gems), the crown (3), the shield (4). */
+const missionName = (m             )         =>
+  ({ 2: 'pendant', 3: 'crown', 4: 'shield' }                          )[missionProgress(m, gemRecord(() => 0)).size] || 'mission';
+
+/** What an any-colour mission asks for, in words: "2 of the same colour", "3 different colours", "2 pairs of different colours". */
+function anyMissionText(groups                   )         {
+  if (groups.length === 1) return `${groups[0]} of the same colour`;
+  if (groups.every((n) => n === 1)) return `${groups.length} different colours`;
+  if (groups.every((n) => n === 2)) return `${groups.length} pairs of different colours`;
+  return `${groups.join(' + ')} of different colours`;
+}
+
+return { GEM_TYPES, PER_TYPE, SETUP_BY_PLAYER_COUNT, VALUE_CHARTS, AUCTION_DECK, buildMissionDeck, EDITIONS, EDITION, isEdition, isChartId, isGem, gemRecord, isAnyMission, missionNeeds, missionProgress, missionDone, missionName, anyMissionText };
 })();
 __modules["src/util.ts"] = (function () {
 // Reading data from outside (requests, messages from other browsers, saved
@@ -1282,13 +1372,17 @@ const emptyGemCounts = () => C.gemRecord(() => 0);
 
 /**
  * players: in seating (clockwise) order.
- * opts.chart: 'A'..'E' (default A); opts.seed: for a repeatable game.
+ * opts.chart: 'A'..'E' (default A); opts.seed: for a repeatable game;
+ * opts.edition: the cards to deal (default: the current edition; replays
+ * pass the one the game was dealt).
  */
-function createGame(players                                                 , opts                                    = {})            {
+function createGame(players                                                 , opts                                                      = {})            {
   const n = players.length;
   if (n < 3 || n > 5) throw new RuleError('This game needs 3 to 5 players.');
   const chart = opts.chart || 'A'; // SETUP-3
   if (!C.isChartId(chart)) throw new RuleError('Unknown value chart.');
+  const edition = opts.edition ?? C.EDITION;
+  if (!C.isEdition(edition)) throw new RuleError('Unknown edition of the cards.');
   const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
   const rng = makeRng(seed);
   const setup = C.SETUP_BY_PLAYER_COUNT[n];
@@ -1296,7 +1390,7 @@ function createGame(players                                                 , op
   // SETUP-1
   let gemDeck = shuffle(C.GEM_TYPES.flatMap((g) => new Array     (C.PER_TYPE).fill(g)), rng);
   const auctionDeck = shuffle(C.AUCTION_DECK.map((c, i) => ({ id: i, ...c })), rng);
-  const missionDeck = shuffle(C.buildMissionDeck().map((m, i) => ({ id: i, ...m })), rng);
+  const missionDeck = shuffle(C.EDITIONS[edition].missions().map((m, i) => ({ id: i, ...m })), rng);
 
   // SETUP-2
   const ps = players.map((p)         => {
@@ -1319,6 +1413,7 @@ function createGame(players                                                 , op
     version: 0,
     seed, rngState: 0,
     phase: 'bidding',
+    edition,
     chart,
     players: ps,
     gemDeck,
@@ -1338,7 +1433,7 @@ function createGame(players                                                 , op
     // Everything needed to deal this exact game again, plus every move made
     // (see "game record" below). Secret until the game is over.
     record: {
-      v: 1, seed, chart,
+      v: 1, seed, edition, chart,
       seats: ps.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot })),
       actions: [], // [{ playerId, action }] in the order they were applied
     },
@@ -1357,10 +1452,12 @@ const seatOf = (s           , pid        ) => {
 const gemsLeft = (s           ) => s.gemDeck.length + s.gemOffer.filter(Boolean).length;
 const lockedCoins = (p        ) => p.invests.reduce((a, c) => a + c.locked, 0);
 const log = (s           , text        ) => { s.log.push({ round: s.round, text }); if (s.log.length > 300) s.log.shift(); };
+/** The value chart in play, from the cards the game was dealt. */
+const chartOf = (s           ) => C.EDITIONS[s.edition ?? 1].charts[s.chart];
 const gemValue = (s           , type     ) => {
   // Charts stop at 5 revealed: with all six revealed nobody holds the colour,
   // so the number used then (the last one) never counts.
-  const v = C.VALUE_CHARTS[s.chart].values;
+  const v = chartOf(s).values;
   return v[Math.min(s.valueDisplay[type], v.length - 1)];
 };
 
@@ -1536,8 +1633,7 @@ function claimMissions(s           ) {
   for (let k = 0; k < n; k++) {
     const p = s.players[(start + k) % n];
     for (const m of s.missions.slice()) {
-      const ok = C.missionNeeds(m).every(([g, c]) => p.gems[g] >= c);
-      if (ok) {
+      if (C.missionDone(m, p.gems)) {
         s.missions = s.missions.filter((x) => x !== m);
         p.missions.push(m);
         log(s, `${p.name} completes a mission (${missionText(m)}) worth ${m.reward}.`);
@@ -1546,7 +1642,7 @@ function claimMissions(s           ) {
   }
 }
 
-const missionText = (m         ) => C.missionNeeds(m).map(([g, c]) => `${c}× ${g}`).join(', ');
+const missionText = (m         ) => (C.isAnyMission(m) ? C.anyMissionText(m.groups) : C.missionNeeds(m).map(([g, c]) => `${c}× ${g}`).join(', '));
 
 function finishRound(s           )       {
   s.pendingReveal = null;
@@ -1618,7 +1714,7 @@ function viewFor(s           , playerId               )       {
   return {
     version: s.version,
     phase: s.phase,
-    chart: { id: s.chart, ...C.VALUE_CHARTS[s.chart] },
+    chart: { id: s.chart, ...chartOf(s) },
     gemTypes: C.GEM_TYPES,
     round: s.round,
     lot: s.lot,
@@ -1666,10 +1762,11 @@ function viewFor(s           , playerId               )       {
 }
 
 // ---------- game record and replay ----------
-// createGame() is deterministic given the seats, the seed and the chart, and
-// every change after it goes through applyAction(). So running the same moves
-// again from the recorded seed rebuilds any moment of the game exactly as it
-// was played: a replay can never disagree with what happened.
+// createGame() is deterministic given the seats, the seed, the chart and the
+// edition of the cards, and every change after it goes through applyAction().
+// So running the same moves again from the recorded seed rebuilds any moment
+// of the game exactly as it was played: a replay can never disagree with what
+// happened. A record without an edition is from before editions: edition 1.
 
 const snapshot = (s           )           => {
   const { log: _log, record: _record, ...rest } = s; // the log and record only grow; not needed per round
@@ -1678,7 +1775,7 @@ const snapshot = (s           )           => {
 
 /** The game rebuilt from its record, after its first `steps` moves (all by default). */
 function replay(record            , steps = Infinity)            {
-  const s = createGame(record.seats, { seed: record.seed, chart: record.chart });
+  const s = createGame(record.seats, { seed: record.seed, chart: record.chart, edition: record.edition ?? 1 });
   for (const { playerId, action } of record.actions.slice(0, steps)) applyAction(s, playerId, action);
   return s;
 }
@@ -1696,7 +1793,7 @@ const sum = (xs          ) => xs.reduce((a, b) => a + b, 0);
  * every lot won = total.
  */
 function review(record            )         {
-  const s = createGame(record.seats, { seed: record.seed, chart: record.chart });
+  const s = createGame(record.seats, { seed: record.seed, chart: record.chart, edition: record.edition ?? 1 });
   const rounds                = [];
   const newRound = ()              => ({ round: s.round, start: snapshot(s), auction: null, claimed: [] });
   let cur = newRound();
@@ -1843,12 +1940,8 @@ function expectedValues(v      , me                                      )      
 function missionGain(missions                        , gems           , add                )                   {
   let done = 0, half = 0;
   for (const m of missions) {
-    let size = 0, before = 0, after = 0;
-    for (const [g, need] of C.missionNeeds(m)) {
-      size += need;
-      before += Math.min(need, gems[g]);
-      after += Math.min(need, gems[g] + countOf(add, g));
-    }
+    const { have: before, size } = C.missionProgress(m, gems);
+    const after = C.missionProgress(m, C.gemRecord((g) => gems[g] + countOf(add, g))).have;
     if (before === size || after === before) continue;
     if (after === size) done += m.reward;
     else half += (m.reward * (after - before)) / size;
@@ -4915,7 +5008,7 @@ function rulesModal() {
     <div class="rules-more">
       <section><h3>Hand and collection</h3><p><b>Hand</b> (secret): you reveal one gem each time you win, the rest at the end. Hand gems set values but don’t score. <b>Collection</b>: gems you won; they score.</p></section>
       <section><h3>Values</h3><p>Each colour has a track. A revealed gem moves it one step; the number under the last filled step is the value per gem. The chart picked in the lobby sets the numbers.</p></section>
-      <section><h3>Missions</h3><p>The first player whose collection holds the gems on a mission takes it and scores its reward at the end.</p></section>
+      <section><h3>Missions</h3><p>The first player whose collection holds the gems on a mission takes it and scores its reward at the end. Gems stay in the collection, so they can count for several missions. Cards with <b>?</b> slots take any colours: <b>same</b> means gems of one colour, <b>different</b> means all different colours, and <b>2 pairs</b> means two colours with two gems each.</p></section>
       <section><h3>Loans and investments</h3><p><b>Loan:</b> you get the loan minus your bid now and repay the loan at the end. You may bid up to your coins + the loan. <b>Investment:</b> your bid is locked on the card and returned at the end with the bonus.</p></section>
       <section><h3>Ties</h3><p>Round 1: rock-paper-scissors. Later: the tied player closest clockwise after the previous winner.</p></section>
       <section><h3>Setup</h3><p>3 players: 35 coins, 5 gems in hand. 4 players: 25 and 4. 5 players: 20 and 3.</p></section>
@@ -5528,13 +5621,25 @@ function lotHelp(lot                ) {
 
 const coins = (n        , cls = '', key = '') => `<div class="coins ${cls}" title="${n} coins" ${key ? `data-k="${key}"` : ''}><span class="coin" aria-hidden="true"></span><b>${n}</b></div>`;
 
-const missionText = (m         ) => Config.missionNeeds(m).map(([g, c]) => `${c} ${g}`).join(' + ');
-const missionGems = (m         ) => Config.missionNeeds(m).flatMap(([g, c]) => new Array     (c).fill(g)).map((g) => gem(g)).join('');
+// A mission shows its gems, or for any colours (the printed cards' ? slots)
+// a ? per gem, the gems of one colour grouped on a tint: [2, 2] is two groups
+// of two, two pairs; [1, 1, 1] three lone slots, three colours.
+const missionText = (m         ) => (Config.isAnyMission(m) ? Config.anyMissionText(m.groups) : Config.missionNeeds(m).map(([g, c]) => `${c} ${g}`).join(' + '));
+const SLOT = '<i class="slot">?</i>';
+const missionGems = (m         ) => (Config.isAnyMission(m)
+  ? m.groups.map((n) => (n === 1 ? SLOT : `<span class="anyg">${SLOT.repeat(n)}</span>`)).join('')
+  : Config.missionNeeds(m).flatMap(([g, c]) => new Array     (c).fill(g)).map((g) => gem(g)).join(''));
+/** The word under any-colour slots. */
+const anyNote = (groups                   ) => (groups.length === 1 ? 'same' : groups.every((n) => n === 1) ? 'different' : groups.every((n) => n === 2) ? `${groups.length} pairs` : '');
+/** A mission in a sentence: its gems, or its words for any colours. */
+const missionInline = (m         ) => (Config.isAnyMission(m) ? `the ${Config.missionName(m)} (${missionText(m)})` : missionGems(m));
 function missionCard(m         , me                   ) {
-  const size = Config.missionNeeds(m).reduce((a, [, c]) => a + c, 0);
-  const have = me ? Config.missionNeeds(m).reduce((a, [g, c]) => a + Math.min(c, me.gems[g]), 0) : 0;
-  return `<div class="pcard mission" data-k="m:${m.id}" title="Mission: ${missionText(m)}. The first to hold these in their collection scores ${m.reward} at the end.">
-    <div class="req">${missionGems(m)}</div><div class="reward">${m.reward}</div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems">${have}/${size}</div>` : ''}</div>`;
+  const { have, size } = Config.missionProgress(m, me ? me.gems : Config.gemRecord(() => 0));
+  const name = Config.missionName(m);
+  const note = Config.isAnyMission(m) ? anyNote(m.groups) : '';
+  const any = Config.isAnyMission(m) ? ` (${m.groups.length === 1 ? 'any colour' : 'any colours'})` : '';
+  return `<div class="pcard mission ${any ? 'any' : ''}" data-k="m:${m.id}" title="${name[0].toUpperCase()}${name.slice(1)}: ${missionText(m)}${any}. The first to hold ${any ? 'them' : 'these'} in their collection scores ${m.reward} at the end.">
+    <div class="req">${missionGems(m)}</div>${note ? `<div class="req-note">${note}</div>` : ''}<div class="reward">${m.reward}</div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems">${have}/${size}</div>` : ''}</div>`;
 }
 
 // Won gems as a chip per colour (a tile + count), then loans, investments, missions.
@@ -6012,7 +6117,7 @@ function rpStory(st          , fr             , rev        , g      )           
     const after = valueAt(vals, n0 + 1);
     lines.push(['Reveal', `${nm(a.winner)} reveals ${gem(a.revealed)} from hand: ${a.revealed} goes from ${valueAt(vals, n0)} to ${after === null ? `nothing (all ${PER_TYPE} revealed, nobody can hold it)` : `${after} per gem`}.`]);
   } else lines.push(['Reveal', `${nm(a.winner)}’s hand is empty: nothing to reveal.`]);
-  for (const c of fr.claimed) lines.push(['Mission', `${nm(c.playerId)} completes ${missionGems(c.mission)}: +${c.mission.reward} at the end.`]);
+  for (const c of fr.claimed) lines.push(['Mission', `${nm(c.playerId)} completes ${missionInline(c.mission)}: +${c.mission.reward} at the end.`]);
   const finalResult = rev.final.result;
   if (judged(fr) && finalResult) {
     const h = fr.hindsight;

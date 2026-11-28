@@ -35,13 +35,17 @@ const emptyGemCounts = () => C.gemRecord(() => 0);
 
 /**
  * players: in seating (clockwise) order.
- * opts.chart: 'A'..'E' (default A); opts.seed: for a repeatable game.
+ * opts.chart: 'A'..'E' (default A); opts.seed: for a repeatable game;
+ * opts.edition: the cards to deal (default: the current edition; replays
+ * pass the one the game was dealt).
  */
-export function createGame(players: { id: string; name: string; isBot?: boolean }[], opts: { chart?: string; seed?: number } = {}): GameState {
+export function createGame(players: { id: string; name: string; isBot?: boolean }[], opts: { chart?: string; seed?: number; edition?: number } = {}): GameState {
   const n = players.length;
   if (n < 3 || n > 5) throw new RuleError('This game needs 3 to 5 players.');
   const chart = opts.chart || 'A'; // SETUP-3
   if (!C.isChartId(chart)) throw new RuleError('Unknown value chart.');
+  const edition = opts.edition ?? C.EDITION;
+  if (!C.isEdition(edition)) throw new RuleError('Unknown edition of the cards.');
   const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
   const rng = makeRng(seed);
   const setup = C.SETUP_BY_PLAYER_COUNT[n];
@@ -49,7 +53,7 @@ export function createGame(players: { id: string; name: string; isBot?: boolean 
   // SETUP-1
   let gemDeck = shuffle(C.GEM_TYPES.flatMap((g) => new Array<Gem>(C.PER_TYPE).fill(g)), rng);
   const auctionDeck = shuffle(C.AUCTION_DECK.map((c, i) => ({ id: i, ...c })), rng);
-  const missionDeck = shuffle(C.buildMissionDeck().map((m, i) => ({ id: i, ...m })), rng);
+  const missionDeck = shuffle(C.EDITIONS[edition].missions().map((m, i) => ({ id: i, ...m })), rng);
 
   // SETUP-2
   const ps = players.map((p): Player => {
@@ -72,6 +76,7 @@ export function createGame(players: { id: string; name: string; isBot?: boolean 
     version: 0,
     seed, rngState: 0,
     phase: 'bidding',
+    edition,
     chart,
     players: ps,
     gemDeck,
@@ -91,7 +96,7 @@ export function createGame(players: { id: string; name: string; isBot?: boolean 
     // Everything needed to deal this exact game again, plus every move made
     // (see "game record" below). Secret until the game is over.
     record: {
-      v: 1, seed, chart,
+      v: 1, seed, edition, chart,
       seats: ps.map((p) => ({ id: p.id, name: p.name, isBot: p.isBot })),
       actions: [], // [{ playerId, action }] in the order they were applied
     },
@@ -110,10 +115,12 @@ const seatOf = (s: GameState, pid: string) => {
 export const gemsLeft = (s: GameState) => s.gemDeck.length + s.gemOffer.filter(Boolean).length;
 const lockedCoins = (p: Player) => p.invests.reduce((a, c) => a + c.locked, 0);
 const log = (s: GameState, text: string) => { s.log.push({ round: s.round, text }); if (s.log.length > 300) s.log.shift(); };
+/** The value chart in play, from the cards the game was dealt. */
+const chartOf = (s: GameState) => C.EDITIONS[s.edition ?? 1].charts[s.chart];
 export const gemValue = (s: GameState, type: Gem) => {
   // Charts stop at 5 revealed: with all six revealed nobody holds the colour,
   // so the number used then (the last one) never counts.
-  const v = C.VALUE_CHARTS[s.chart].values;
+  const v = chartOf(s).values;
   return v[Math.min(s.valueDisplay[type], v.length - 1)];
 };
 
@@ -289,8 +296,7 @@ function claimMissions(s: GameState) {
   for (let k = 0; k < n; k++) {
     const p = s.players[(start + k) % n];
     for (const m of s.missions.slice()) {
-      const ok = C.missionNeeds(m).every(([g, c]) => p.gems[g] >= c);
-      if (ok) {
+      if (C.missionDone(m, p.gems)) {
         s.missions = s.missions.filter((x) => x !== m);
         p.missions.push(m);
         log(s, `${p.name} completes a mission (${missionText(m)}) worth ${m.reward}.`);
@@ -299,7 +305,7 @@ function claimMissions(s: GameState) {
   }
 }
 
-const missionText = (m: Mission) => C.missionNeeds(m).map(([g, c]) => `${c}× ${g}`).join(', ');
+const missionText = (m: Mission) => (C.isAnyMission(m) ? C.anyMissionText(m.groups) : C.missionNeeds(m).map(([g, c]) => `${c}× ${g}`).join(', '));
 
 function finishRound(s: GameState): void {
   s.pendingReveal = null;
@@ -371,7 +377,7 @@ export function viewFor(s: GameState, playerId: string | null): View {
   return {
     version: s.version,
     phase: s.phase,
-    chart: { id: s.chart, ...C.VALUE_CHARTS[s.chart] },
+    chart: { id: s.chart, ...chartOf(s) },
     gemTypes: C.GEM_TYPES,
     round: s.round,
     lot: s.lot,
@@ -419,10 +425,11 @@ export function viewFor(s: GameState, playerId: string | null): View {
 }
 
 // ---------- game record and replay ----------
-// createGame() is deterministic given the seats, the seed and the chart, and
-// every change after it goes through applyAction(). So running the same moves
-// again from the recorded seed rebuilds any moment of the game exactly as it
-// was played: a replay can never disagree with what happened.
+// createGame() is deterministic given the seats, the seed, the chart and the
+// edition of the cards, and every change after it goes through applyAction().
+// So running the same moves again from the recorded seed rebuilds any moment
+// of the game exactly as it was played: a replay can never disagree with what
+// happened. A record without an edition is from before editions: edition 1.
 
 const snapshot = (s: GameState): Snapshot => {
   const { log: _log, record: _record, ...rest } = s; // the log and record only grow; not needed per round
@@ -431,7 +438,7 @@ const snapshot = (s: GameState): Snapshot => {
 
 /** The game rebuilt from its record, after its first `steps` moves (all by default). */
 export function replay(record: GameRecord, steps = Infinity): GameState {
-  const s = createGame(record.seats, { seed: record.seed, chart: record.chart });
+  const s = createGame(record.seats, { seed: record.seed, chart: record.chart, edition: record.edition ?? 1 });
   for (const { playerId, action } of record.actions.slice(0, steps)) applyAction(s, playerId, action);
   return s;
 }
@@ -449,7 +456,7 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
  * every lot won = total.
  */
 export function review(record: GameRecord): Review {
-  const s = createGame(record.seats, { seed: record.seed, chart: record.chart });
+  const s = createGame(record.seats, { seed: record.seed, chart: record.chart, edition: record.edition ?? 1 });
   const rounds: ReviewRound[] = [];
   const newRound = (): ReviewRound => ({ round: s.round, start: snapshot(s), auction: null, claimed: [] });
   let cur = newRound();

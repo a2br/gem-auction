@@ -68,9 +68,10 @@ function loadRooms() {
     return;
   }
   for (const r of data.rooms || []) {
-    // A room saved with an unknown chart would crash the server on its next
-    // bot turn, and again on every restart: skip it.
+    // A room saved with an unknown chart (or edition of the cards) would crash
+    // the server on its next bot turn, and again on every restart: skip it.
     if (!C.isChartId(r.chart) || (r.game && !C.isChartId(r.game.chart))) { console.error(`skipped saved room ${r.code}: unknown chart`); continue; }
+    if (r.game && r.game.edition !== undefined && !C.isEdition(r.game.edition)) { console.error(`skipped saved room ${r.code}: unknown edition`); continue; }
     rooms.set(r.code, { ...r, clients: new Set(), botTimer: null });
   }
   console.log(`restored ${rooms.size} room(s)`);
