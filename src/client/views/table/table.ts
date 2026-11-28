@@ -22,7 +22,7 @@ import { openReplay, showReplay } from './replay.ts';
 import { resultsModal } from './results.ts';
 import { reviewOf } from './review.ts';
 import { pl, seat } from './seat.ts';
-import { firstBar, setTips, tipsShown } from './tips.ts';
+import { firstBar, resetTips, setTips, tipsShown, wireZoneTips, zoneTip } from './tips.ts';
 import type { Gem, Lot, PlayerView, Rps, View } from '../../../game/types.ts';
 import type { AnyView, GameView, Spot } from '../../state.ts';
 
@@ -67,9 +67,8 @@ function lastLine(g: View) {
 function valueBoard(g: View, me: PlayerView, canReveal: boolean) {
   const aim = canReveal && me.hand ? new Set(me.hand) : null;
   return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
-    <div class="zone-head"><h3>Values</h3><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    <div class="zone-head"><h3>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h3><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
     ${boardHtml(g.chart, g.gemTypes, g.valueDisplay, { aim })}
-    <p class="zone-note tip">Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.</p>
   </section>`;
 }
 
@@ -139,6 +138,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
       <span class="meter" role="img" aria-label="${g.gemsLeft} gems left to auction"><i style="width:${pct}%"></i></span>
       <span class="meter-label">${g.gemsLeft} gem${g.gemsLeft === 1 ? '' : 's'} left</span>
     </div>
+    ${watch ? '' : firstBar()}
     <div class="tools">
       <button class="small ghost icon" id="rulesBtn" title="How to play" aria-label="How to play">${ICON.help}<span class="lbl">Rules</span></button>
       <button class="small ghost icon" id="openDrawer" title="History (H)" aria-label="History" aria-keyshortcuts="H">${ICON.history}<span class="lbl">History</span></button>
@@ -146,13 +146,12 @@ export function renderGame(view: AnyView & { game: View }): Spot {
       ${view.local ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
         : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${state.session?.mode === 'host' ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="Leave">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`}
     </div>`;
-  $app.innerHTML = `${watch ? '' : firstBar()}
+  $app.innerHTML = `
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>
       <section class="zone missions-zone" aria-label="Missions">
-        <div class="zone-head"><h3>Missions</h3></div>
+        <div class="zone-head"><h3>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h3></div>
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
-        <p class="zone-note tip">The first player to collect the gems shown takes the card; it scores at the end.</p>
       </section>
       ${stage(g, onAuction, helpable)}
       ${valueBoard(g, me, canReveal)}
@@ -220,6 +219,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   on('tipBtn', () => setTips(!tipsShown()));
   on('tipsYes', () => setTips(true));
   on('tipsNo', () => setTips(false));
+  wireZoneTips();
   wireRules();
   wireKeys();
   const toggleHelp = (open: boolean) => {
@@ -261,6 +261,7 @@ export function resetTable() {
   drawerOpen = false;
   resultsHidden = false;
   lotHelpRound = null;
+  resetTips();
   resetBid();
 }
 /** A refused move (every refusal shows an error): the table stops showing it as made. */
