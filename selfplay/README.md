@@ -24,32 +24,45 @@ Every bid is a weighted sum of a few numbers the seat can see, all in coins, rou
 
 ## Levels (`levels.ts`)
 
-1. Champions from 31 generations of every run, the old hand-tuned bot (`classic.ts`) and the four v1 levels meet in a 200,000-game tournament at random tables. A Bradley-Terry model fitted on every pair's finishing order gives ratings, with the old hand-tuned bot fixed at 1500 (100 points ≈ 64% odds of finishing ahead).
-2. Expert is the best-rated checkpoint. Hard, Medium and Easy are earlier checkpoints of the same run, each the one rated closest to 100 points below the level above.
-3. Each level plays against three of the level below and against v1 Experts, at 3, 4 and 5 players; Expert and v1 Expert also play two each at 4-player tables. Each check is 2,400 games per player count.
+1. Champions from 66 generations of every run (each of the first 41, then fewer and fewer, and the last), the old hand-tuned bot (`classic.ts`), the four v1 levels and the four edition-1 levels (`edition1.ts`) meet in a 600,000-game tournament at random tables. A Bradley-Terry model fitted on every pair's finishing order gives ratings, with the old hand-tuned bot fixed at 1500 (100 points ≈ 64% odds of finishing ahead): one rating from all tables, and one each from the tables of 3, of 4 and of 5 players.
+2. Expert is the best-rated checkpoint. Hard, Medium and Easy are earlier checkpoints of the same run, each the one closest to 100 points below the level above at 3, 4 and 5 players: the one whose largest miss of the three is smallest. Early checkpoints can be much stronger at one table size than at another: seed 1's generation 20 rates 1626 at 3 players and 1447 at 5. Picked on the overall rating alone it became Medium, and at a 3-player table of Hard, Medium and Easy it won 57% of games to Hard's 40%.
+3. Each level plays against three of the level below and against v1 Experts, at 3, 4 and 5 players; Expert also plays against v1 Expert and against edition-1 Expert, one among three of the other both ways, and two each at 4-player tables. Each check is 2,400 games per player count.
 
 It writes `src/bots/levels.ts`, which the bot registry (`src/bots/index.ts`) reads, and `results/levels.json`.
 
-## Results (3 runs × 1,000 generations)
+## Results on the printed cards (3 runs × 1,000 generations)
 
-About 2.15 million self-play games per run, two minutes each on a 10-core laptop.
+The printed copy of the game (edition 2 in `src/config.ts`) has other value charts B to E and five any-colour missions. The levels evolved on this version's own cards before it (edition 1, below) kept their order on the printed cards, but Easy collapsed: at a table of all four levels it won 1.3% of games (8.1% on its own cards), and Medium came close to Hard. So the levels were trained again on the printed cards, with the same method; the edition-1 levels are kept in `edition1.ts` as a benchmark.
 
-- The weighted sum learns more slowly than the v1 formula: champions reach the v1 Expert only after a few hundred generations. Seed 1 against v1 Experts, mean of each 100 generations: 0.59× a fair share in 0–99, 0.89× in 200–299, 0.98× in 300–399, 1.09× in 900–999. All three runs top out at ratings of 1649 to 1657, next to the v1 Expert's 1665.
-- Expert, in words: on a treasure it bids 0.41 × the gems' expected worth, + 0.23 × the rewards of missions they complete, + 0.22 × the rewards of missions they advance, about a coin less, and next to nothing for cash. The v1 formula, built quite differently, capped its bids at 46% of the worth: both evolved bots settled on paying well under half. It bids 1.5 × the bonus minus 9 coins on an investment, plus more of its coins late in the game; and on a loan 2.3 + 0.39 × the amount, less 0.46 × its cash per gem: only when short.
-- Its investment weight on the bonus and both reveal weights sit at the edge of the range. For the reveal only their ratio matters; for investments a wider range might help a little.
+About 1.96 million self-play games per run, 2.5 to 3 minutes each on a 10-core laptop.
 
-| Level | Checkpoint | Rating (v1) | One bot vs three of the level below, 3 / 4 / 5 players | One bot vs three v1 Experts, 4 players |
+- On the printed cards the weighted sum passes the v1 Expert much sooner than on edition 1. Seed 1 against v1 Experts, mean of each 100 generations: 0.78× a fair share in 0–99, 1.02× in 100–199, 1.21× in 400–499, 1.16× in 900–999 (v1 was evolved on the edition-1 cards, so it is a weaker yardstick here). The three runs top out at ratings of 1684 to 1703, above the v1 Expert's 1677 and the edition-1 Expert's 1664.
+- Expert, in words: on a treasure it bids 0.40 × the gems' expected worth, + 0.28 × the rewards of missions they complete, + 0.17 × the rewards of missions they advance, + 0.10 × the table's coins per gem left × the gems, about a coin less, and next to nothing else. That is the edition-1 Expert's rule (0.41, 0.23, 0.22) with a little more for completed missions and a rich table. On an investment it bids 1.03 × the bonus minus 3 coins, plus 0.09 × its coins × the share of the game gone (the edition-1 Expert: 1.5 × the bonus minus 9, plus 0.09 × its coins and 0.37 × its coins × the share gone); on a loan 0.60 × the amount minus 1, less 0.15 × its cash per gem and a little less late in the game. Its two reveal weights are equal.
+- None of its weights sits at the edge of the range (the edition-1 Expert had two there: the investment bonus and its own collection in the reveal).
+
+| Level | Checkpoint | Rating, all tables (3 / 4 / 5 players) | One bot vs three of the level below, 3 / 4 / 5 players | One bot vs three v1 Experts, 4 players |
 |---|---|---|---|---|
-| Easy | seed 2, generation 0 | 1360 (1379) | | 0.11× |
-| Medium | seed 2, generation 13 | 1468 (1494) | 2.62× / 2.75× / 2.76× | 0.30× |
-| Hard | seed 2, generation 40 | 1555 (1598) | 1.77× / 1.88× / 2.14× | 0.66× |
-| Expert | seed 2, generation 900 | 1657 (1665) | 1.74× / 1.91× / 2.36× | 1.30× |
+| Easy | seed 1, generation 14 | 1437 (1350 / 1475 / 1438) | | 0.21× |
+| Medium | seed 1, generation 23 | 1537 (1453 / 1553 / 1551) | 2.28× / 2.33× / 3.02× | 0.56× |
+| Hard | seed 1, generation 140 | 1597 (1616 / 1585 / 1600) | 2.02× / 1.63× / 2.14× | 0.96× |
+| Expert | seed 1, generation 500 | 1703 (1722 / 1700 / 1702) | 1.62× / 1.55× / 1.52× | 1.48× |
 
-At a table of all four levels (`node scripts/arena.ts expert,hard,medium,easy 1000`) Expert wins 58% of games, Hard 22%, Medium 12%, Easy 8%.
+Win rates at tables of levels (`node scripts/arena.ts <bots> 1000`), on the printed cards:
 
-Against the v1 Expert it is level, with a slight edge: two of each at 4 players, the new Expert's seats win 1.11× a fair share; one new Expert among v1 Experts wins 1.26× to 1.38×, and one v1 Expert among new Experts 0.99× to 1.04× (3 to 5 players). As a sanity check against an outside bot, we also played Evo4, the strongest of an independently evolved family of bots: one new Expert at a table of three Evo4 wins 1.80× a fair share, as the v1 Expert did.
+| Table | Edition-1 levels | New levels |
+|---|---|---|
+| Expert, Hard, Medium, Easy | 64.5 / 19.2 / 15.0 / 1.3% | 56.9 / 23.6 / 12.3 / 7.3% |
+| Expert, Medium, Easy | 77.0 / 21.5 / 1.6% | 82.4 / 11.3 / 6.3% |
+| Hard, Medium, Easy | 64.9 / 34.3 / 0.9% | 76.7 / 17.4 / 5.9% |
+| Expert, Hard, Medium | 68.9 / 20.9 / 10.2% | 64.1 / 27.7 / 8.2% |
 
-The price of a deterministic linear rule is predictability. No simple strategy reaches a fair share at a table of Experts, but fixed bids come closer than against v1: always bidding 5 gets 0.43× to 0.54× (v1: 0.24× to 0.33×; `results/exploiters-expert.txt`).
+The new Expert is stronger than both earlier Experts. One new Expert among three edition-1 Experts wins 1.11× / 1.26× / 1.42× a fair share (3 / 4 / 5 players), one edition-1 Expert among new Experts 0.96× / 0.95× / 0.84×, and with two of each at 4 players the new Expert's seats win 1.09×. Against the v1 Expert: 1.43× / 1.48× / 1.46× one way, 0.75× / 0.76× / 0.86× the other, 1.17× with two each.
+
+No simple strategy reaches a fair share at a table of Experts, and fixed bids do much worse than against the edition-1 Expert. Over 1,000 games per player count (`GAMES=1000 node scripts/eval-bot.ts expert`), always bidding 5 gets 0.17× to 0.29× (against edition-1 Experts on the printed cards: 0.43× to 0.56×), the old hand-tuned bot 0.26× to 0.39× (0.42× to 0.64×), and the strongest exploiter is the edition-1 Expert, at up to 0.99× (before: the v1 Expert, at up to 1.11×). `results/exploiters-expert.txt` is the 300-game table; at that size a number can be off by 0.2 by chance (the edition-1 Expert as an exploiter of itself scores 0.78× to 1.13×).
+
+## Edition 1
+
+The levels in `edition1.ts` came from the same method on this version's own cards: three runs, champions of 31 generations each rated in a 200,000-game tournament, levels 100 points apart on the overall rating. Easy, Medium, Hard and Expert were seed 2's generations 0, 13, 40 and 900, rated 1360, 1468, 1555 and 1657 (v1 Expert: 1665). On those cards the weighted sum needed a few hundred generations to reach the v1 Expert; Expert ended level with it, with a slight edge (two of each at 4 players: 1.11×), and won 58% of games at a table of all four levels (Hard 22%, Medium 12%, Easy 8%). One Expert at a table of three Evo4, the strongest of an independently evolved family of bots, won 1.80× a fair share, as the v1 Expert did.
 
 ## Reproduce
 

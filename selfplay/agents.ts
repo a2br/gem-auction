@@ -1,12 +1,15 @@
 // Players for simulated games, and a function that plays one game.
 // An agent spec is { kind: 'weights', weights } (the current bot with one set of
-// weights), { kind: 'v1', level } (a previous self-play bot, frozen in v1.ts),
-// { kind: 'classic' } (the old hand-tuned bot) or one of the simple baselines below.
+// weights), { kind: 'edition1', level } (the current bot with the weights it had
+// before the printed cards, frozen in edition1.ts), { kind: 'v1', level } (a
+// previous self-play bot, frozen in v1.ts), { kind: 'classic' } (the old
+// hand-tuned bot) or one of the simple baselines below.
 
 import * as E from '../src/engine.ts';
 import * as policy from '../src/bots/policy.ts';
 import * as classic from './classic.ts';
 import * as v1 from './v1.ts';
+import * as edition1 from './edition1.ts';
 import type { Action, GameState, OwnPlayerView, Rng, View } from '../src/types.ts';
 
 /** Plays a seat: the move for player `id`, or null. */
@@ -43,6 +46,12 @@ const isBaseline = (kind: string): kind is keyof typeof BASELINES => Object.hasO
 export function makeAgent(spec: AgentSpec): Agent {
   if (spec.kind === 'weights') {
     const W = policy.normalize(spec.weights);
+    return (s, id, rng) => policy.decide(E.viewFor(s, id), rng, W);
+  }
+  if (spec.kind === 'edition1') {
+    const level = spec.level && Object.hasOwn(edition1.LEVELS, spec.level) ? edition1.LEVELS[spec.level] : null;
+    if (!level) throw new Error('unknown edition1 level ' + spec.level);
+    const W = policy.normalize(level.weights);
     return (s, id, rng) => policy.decide(E.viewFor(s, id), rng, W);
   }
   if (spec.kind === 'v1') {
