@@ -2,19 +2,22 @@
   "name": "gem-auction",
   "version": "1.0.0",
   "description": "Online multiplayer version of a sealed-bid gem auction card game (3-5 players).",
-  "main": "server.js",
-  "type": "commonjs",
+  "type": "module",
+  "main": "server.ts",
   "scripts": {
-    "start": "node server.js",
-    "test": "node --test",
-    "build": "node scripts/build-static.js"
+    "start": "node --disable-warning=ExperimentalWarning server.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/client",
+    "build": "node --disable-warning=ExperimentalWarning scripts/build-static.ts"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=24.2"
   },
   "license": "MIT",
   "devDependencies": {
+    "@types/node": "^24.19.4",
     "peer": "^1.0.2",
-    "peerjs": "^1.5.5"
+    "peerjs": "^1.5.5",
+    "typescript": "^7.0.2"
   }
 }
