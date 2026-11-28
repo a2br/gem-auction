@@ -5,5 +5,7 @@ test
 *.log
 gem-auction.html
 data
-selfplay
+training
+scripts
+.claude
 .github

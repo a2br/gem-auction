@@ -1,0 +1,62 @@
+// A player at the table, and bits of the table shared with the replay.
+
+import { watching } from '../../play/local.ts';
+import { backCard, coins, collection, gem, gemCard } from '../../ui/cards.ts';
+import { displayName, esc, initial, isBotName } from '../../ui/html.ts';
+import { ICON } from '../../ui/icons.ts';
+import { botTag } from '../../ui/pickers.ts';
+import type { OwnPlayerView, PlayerView, Rps, View } from '../../../game/types.ts';
+
+export const EMO: Record<Rps, string> = { rock: '✊', paper: '✋', scissors: '✌️' };
+export const RPS_CHOICES: Rps[] = ['rock', 'paper', 'scissors'];
+export const pl = (g: View, id: string) => {
+  const p = g.players.find((x) => x.id === id);
+  if (!p) throw new Error(`No player ${id} in this game`);
+  return p;
+};
+export const isOwn = (p: PlayerView): p is OwnPlayerView => p.hand !== null;
+
+// A seat's bot tag; watching bots, each one's name is already its level.
+export const seatTag = (p: { name: string; isBot: boolean }, kind: string | null | undefined) => (!(p.isBot || isBotName(p.name)) || watching() ? '' : botTag(kind));
+
+// Bid token beside a seat: a check mark once they have bid (amount hidden),
+// animated dots while they decide, the amount once bids are revealed.
+export const bidSlot = (g: View, p: PlayerView) => `<span class="bidslot" data-k="bid:${p.id}">${bidToken(g, p)}</span>`;
+function bidToken(g: View, p: PlayerView) {
+  if (g.phase === 'bidding') return p.hasBid ? '<div class="token down" title="Has bid (amount secret)">✓</div>' : '<div class="token wait" title="Still deciding"><i></i><i></i><i></i></div>';
+  if (g.phase === 'rps' && g.revealedBids) {
+    const tied = !!g.rps && g.rps.tied.includes(p.id);
+    return `<div class="token up ${tied ? 'tied' : ''}" title="Bid">${g.revealedBids[p.id]}</div>`;
+  }
+  const la = g.lastAuction;
+  if (la && g.phase === 'reveal') return `<div class="token up ${la.winner === p.id ? 'won' : ''}" title="Bid">${la.bids[p.id]}</div>`;
+  return '';
+}
+// Short status beside the token, only when the token alone doesn't say it.
+function bidLabel(g: View, p: PlayerView) {
+  if (g.phase === 'rps' && g.rps && g.rps.tied.includes(p.id) && !g.rps.chosen.includes(p.id)) return 'Choosing…';
+  if (g.phase === 'reveal' && g.pendingReveal === p.id) return 'Revealing…';
+  return '';
+}
+
+// follow: watching bots, a button that turns the table to this seat.
+export function seat(g: View, p: PlayerView, kind: string | null | undefined, follow = false) {
+  const acting = g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(p.id);
+  // at the end every hand goes face up into the value display (endReveal: what it held)
+  const handCards = p.endReveal ? `<span class="revealed" title="Revealed at the end">${p.endReveal.map((h) => gem(h)).join('')}</span>`
+    : p.hand ? p.hand.map((h, i) => gemCard(h, 'xs', `data-k="hc:${p.id}:${i}"`)).join('')
+      : Array.from({ length: p.handCount }, (_, i) => backCard('xs', `data-k="hc:${p.id}:${i}"`)).join('');
+  const status = bidLabel(g, p);
+  return `<div class="seat-zone ${acting ? 'acting' : ''} ${g.phase === 'bidding' && p.hasBid ? 'has-bid' : ''}" data-k="seat:${p.id}">
+    <div class="seat-head">
+      <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
+      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${g.prevWinner === p.id ? `<span class="crown" data-k="crown:${p.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</span>
+      ${follow ? `<button class="small ghost icon follow" data-follow="${esc(p.id)}" title="Follow ${esc(displayName(p.name))}: the table turns to its seat" aria-label="Follow ${esc(displayName(p.name))}">${ICON.eye}</button>` : ''}
+      ${coins(p.coins, '', `coins:${p.id}`)}
+    </div>
+    <div class="seat-status">${bidSlot(g, p)}<span class="bidlabel">${status}</span>
+      <span class="seat-hand" data-k="hand:${p.id}" title="Hand: ${p.handCount} secret gem${p.handCount === 1 ? '' : 's'}">${handCards}${p.endReveal ? '' : `<span class="hand-n">${p.handCount}</span>`}</span>
+    </div>
+    <div class="seat-coll">${collection(g, p)}</div>
+  </div>`;
+}

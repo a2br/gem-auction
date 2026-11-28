@@ -3,11 +3,11 @@
   "version": "1.0.0",
   "description": "Online multiplayer version of a sealed-bid gem auction card game (3-5 players).",
   "type": "module",
-  "main": "server.ts",
+  "main": "src/server/main.ts",
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning server.ts",
+    "start": "node --disable-warning=ExperimentalWarning src/server/main.ts",
     "test": "node --disable-warning=ExperimentalWarning --test",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/client",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/client && tsc --noEmit -p training",
     "build": "node --disable-warning=ExperimentalWarning scripts/build-static.ts"
   },
   "engines": {

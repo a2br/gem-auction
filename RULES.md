@@ -115,7 +115,7 @@ Five have **?** slots instead and take any colours:
 
 ## Choices this version makes
 
-The cards, value charts and missions are those of the printed copy (`src/config.ts`). The rules leave some points open; this version settles them as follows.
+The cards, value charts and missions are those of the printed copy (`src/game/config.ts`). The rules leave some points open; this version settles them as follows.
 
 - **Chart names:** the printed charts have letters only; the names are this version's.
 - **2 pairs:** read as two colours with two gems each, as in card games: four gems of one colour are not two pairs.
