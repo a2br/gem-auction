@@ -377,7 +377,6 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .zone-head h3 { display: inline-flex; align-items: center; gap: 6px; }
 .zone-head h3 .ic { width: 14px; height: 14px; }
 .zone-head h3 .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
-.zone-note { font-size: 12px; color: var(--text-3); margin-top: 8px; }
 
 /* opponents */
 .opps { grid-area: opps; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 12px; }
@@ -496,8 +495,6 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .vslot.next::after { color: var(--text-3); }
 .vval { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
 .vval b { font: 700 24px/1 var(--serif); font-variant-numeric: tabular-nums; }
-.values .zone-note, .missions-zone .zone-note { margin-top: 12px; line-height: 1.45; }
-.table.spot-reveal .values .zone-note { display: none; }
 
 /* your dock */
 .dock {
@@ -518,13 +515,12 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .fan { display: flex; justify-content: center; align-items: flex-end; padding: 4px 6px 6px; flex: 1; min-height: 90px; }
 .fan .pcard { transform: rotate(calc(var(--i) * 6deg)) translateY(calc(var(--i) * var(--i) * 2px)); transform-origin: 50% 140%; transition: transform .18s var(--ease-out), box-shadow .18s; }
 .fan .pcard + .pcard { margin-left: calc(var(--w) * -.22); }
-.hand-zone .zone-note { text-align: center; margin-top: 2px; }
 .coll-zone .seat-coll { gap: 8px 10px; }
 .peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 
 /* prompt: what to do now */
 .dock-prompt { display: flex; min-width: 0; }
-.prompt { flex: 1; display: grid; gap: 12px; align-content: center; padding: 14px 16px; border-radius: 14px; background: rgba(0,0,0,.18); border: 1px solid transparent; }
+.prompt { position: relative; flex: 1; display: grid; gap: 12px; align-content: center; padding: 14px 16px; border-radius: 14px; background: rgba(0,0,0,.18); border: 1px solid transparent; }
 .prompt-main { display: grid; gap: 4px; }
 .prompt-title { font-size: 19px; font-weight: 650; line-height: 1.35; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .prompt-title .muted { font-weight: 500; }
@@ -569,14 +565,39 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .catchup-end .pips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text-3); transition: background .2s, border-color .2s; }
 .catchup-end .pips i.on { background: var(--gold); border-color: var(--gold); }
 
-/* tips on demand: hidden unless switched on with a "?" */
+/* tips on demand, switched on with a "?". They are laid over the table and
+   take no room, so nothing moves when they come and go: your step's tip
+   floats above your prompt; each board zone gets a "?" in its heading that
+   shows its note on hover, focus or tap. */
 .tip { display: none; }
-.table.tips-on .tip { display: block; }
 .tip-btn { width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 13px; font-weight: 800; background: transparent; border: 1.5px solid var(--line-2); color: var(--text-3); }
 .tip-btn:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: var(--text-3); color: var(--text); }
 .tip-btn.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
-.firstbar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px 0; color: var(--text-2); font-size: 14px; }
-.firstbar + .table { min-height: calc(100vh - var(--topbar-h) - 46px); }
+.step-tip, .zone-note-pop {
+  position: absolute; z-index: 30; padding: 9px 12px; border-radius: 12px; background: #1f2c3f; border: 1px solid rgba(242,184,75,.6);
+  color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.45; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal;
+  box-shadow: 0 12px 30px rgba(0,0,0,.5); pointer-events: none;
+}
+/* the arrow, pointing down at what the tip explains */
+.step-tip::after, .zone-note-pop::after { content: ''; position: absolute; left: 16px; bottom: -6px; width: 10px; height: 10px; background: inherit; border: inherit; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.table.tips-on .step-tip { display: block; }
+.step-tip { left: 0; bottom: calc(100% + 26px); width: max-content; max-width: min(420px, 100%); }
+.table.tips-on .zone-tip { display: inline-flex; position: relative; }
+.zone-q { width: 18px; height: 18px; min-height: 0; padding: 0; border-radius: 50%; font-size: 11px; font-weight: 800; letter-spacing: 0; background: transparent; border: 1.5px solid var(--line-2); color: var(--text-3); }
+.zone-q:hover:not(:disabled), .zone-tip.open .zone-q { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
+.zone-note-pop { display: none; left: -12px; bottom: calc(100% + 10px); width: min(270px, calc(100vw - 16px)); transform: translateX(var(--shift, 0px)); }
+.zone-note-pop::after { left: calc(16px - var(--shift, 0px)); }
+.zone-tip:hover .zone-note-pop, .zone-tip.open .zone-note-pop, .zone-q:focus-visible + .zone-note-pop { display: block; }
+.h3-in { display: inline-flex; align-items: center; gap: 6px; }
+/* the first-game offer sits in the top bar, between the round and the tools,
+   or floats under the bar where it has no room: the table never moves for it */
+.firstbar {
+  display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin: 0 auto; padding: 5px 6px 5px 14px; border-radius: 99px; white-space: nowrap;
+  background: #1f2c3f; border: 1px solid var(--line-2); color: var(--text-2); font-size: 14px;
+}
+@media (max-width: 1240px) {
+  .firstbar { position: fixed; z-index: 26; top: calc(var(--topbar-h) + 8px); left: 50%; transform: translateX(-50%); margin: 0; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+}
 
 /* ---------- "your move" spotlights ----------
    Reveal: the rest of the table dims; your hand lifts and glows, each card
@@ -775,7 +796,6 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .vval b { font-size: 20px; }
 
   .missions-zone { padding-bottom: 14px; }
-  .values .zone-note, .missions-zone .zone-note { display: none; }
   .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .pcard.mission { min-height: 74px; padding: 8px 3px 6px; }
   .pcard.mission .req .gem, .pcard.mission .slot { width: 15px; height: 15px; }
