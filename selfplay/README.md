@@ -26,7 +26,7 @@ Every bid is a weighted sum of a few numbers the seat can see, all in coins, rou
 
 1. Champions from 31 generations of every run, the old hand-tuned bot (`classic.ts`) and the four v1 levels meet in a 200,000-game tournament at random tables. A Bradley-Terry model fitted on every pair's finishing order gives ratings, with the old hand-tuned bot fixed at 1500 (100 points ≈ 64% odds of finishing ahead).
 2. Expert is the best-rated checkpoint. Hard, Medium and Easy are earlier checkpoints of the same run, each the one rated closest to 100 points below the level above.
-3. Each level plays against three of the level below and against v1 Experts, at 3, 4 and 5 players.
+3. Each level plays against three of the level below and against v1 Experts, at 3, 4 and 5 players; Expert and v1 Expert also play two each at 4-player tables. Each check is 2,400 games per player count.
 
 It writes `src/bots/levels.ts`, which the bot registry (`src/bots/index.ts`) reads, and `results/levels.json`.
 
@@ -35,21 +35,21 @@ It writes `src/bots/levels.ts`, which the bot registry (`src/bots/index.ts`) rea
 About 2.15 million self-play games per run, two minutes each on a 10-core laptop.
 
 - The weighted sum learns more slowly than the v1 formula: champions reach the v1 Expert only after a few hundred generations. Seed 1 against v1 Experts, mean of each 100 generations: 0.59× a fair share in 0–99, 0.89× in 200–299, 0.98× in 300–399, 1.09× in 900–999. All three runs top out at ratings of 1649 to 1657, next to the v1 Expert's 1665.
-- Expert, in words: on a treasure it bids 0.41 × the gems' expected worth, + 0.23 × the rewards of missions they complete, + 0.22 × the rewards of missions they advance, about a coin less, and next to nothing for cash. That is the same "pay about 40% of the worth" that the v1 formula (its ceiling at 46%) and forked_megagem's Evo4 (0.40 × expected value) arrived at. It bids 1.5 × the bonus minus 9 coins on an investment, plus more of its coins late in the game; and on a loan 2.3 + 0.39 × the amount, less 0.46 × its cash per gem: only when short.
+- Expert, in words: on a treasure it bids 0.41 × the gems' expected worth, + 0.23 × the rewards of missions they complete, + 0.22 × the rewards of missions they advance, about a coin less, and next to nothing for cash. The v1 formula, built quite differently, capped its bids at 46% of the worth: both evolved bots settled on paying well under half. It bids 1.5 × the bonus minus 9 coins on an investment, plus more of its coins late in the game; and on a loan 2.3 + 0.39 × the amount, less 0.46 × its cash per gem: only when short.
 - Its investment weight on the bonus and both reveal weights sit at the edge of the range. For the reveal only their ratio matters; for investments a wider range might help a little.
 
 | Level | Checkpoint | Rating (v1) | One bot vs three of the level below, 3 / 4 / 5 players | One bot vs three v1 Experts, 4 players |
 |---|---|---|---|---|
-| Easy | seed 2, generation 0 | 1360 (1379) | | 0.14× |
-| Medium | seed 2, generation 13 | 1468 (1494) | 2.62× / 2.78× / 2.83× | 0.26× |
-| Hard | seed 2, generation 40 | 1555 (1598) | 1.74× / 1.94× / 2.07× | 0.61× |
-| Expert | seed 2, generation 900 | 1657 (1665) | 1.76× / 1.94× / 2.40× | 1.42× |
+| Easy | seed 2, generation 0 | 1360 (1379) | | 0.11× |
+| Medium | seed 2, generation 13 | 1468 (1494) | 2.62× / 2.75× / 2.76× | 0.30× |
+| Hard | seed 2, generation 40 | 1555 (1598) | 1.77× / 1.88× / 2.14× | 0.66× |
+| Expert | seed 2, generation 900 | 1657 (1665) | 1.74× / 1.91× / 2.36× | 1.30× |
 
 At a table of all four levels (`node scripts/arena.ts expert,hard,medium,easy 1000`) Expert wins 58% of games, Hard 22%, Medium 12%, Easy 8%.
 
-Against the v1 Expert it is level, with a slight edge at mixed tables: two of each at 4 players, the new Expert's seats win 1.09× a fair share; one new Expert among v1 Experts wins 1.37×, one v1 Expert among new Experts 1.03× (8,000 games each, measured in forked_megagem's engine with our rules). Against forked_megagem's Evo4 it does as well as the v1 Expert: one new Expert among Evo4 bots wins 1.80× on their rules and 1.85× on ours; one Evo4 among new Experts 0.63× and 0.57×.
+Against the v1 Expert it is level, with a slight edge: two of each at 4 players, the new Expert's seats win 1.11× a fair share; one new Expert among v1 Experts wins 1.26× to 1.38×, and one v1 Expert among new Experts 0.99× to 1.04× (3 to 5 players). As a sanity check against an outside bot, we also played Evo4, the strongest of an independently evolved family of bots: one new Expert at a table of three Evo4 wins 1.80× a fair share, as the v1 Expert did.
 
-The price of a deterministic linear rule is predictability. No simple strategy reaches a fair share at a table of Experts, but fixed bids come closer than against v1: always bidding 5 gets 0.43× to 0.54× (v1: 0.24× to 0.33×), and a v1 Expert gets 1.00× to 1.20× (`results/exploiters-expert.txt`).
+The price of a deterministic linear rule is predictability. No simple strategy reaches a fair share at a table of Experts, but fixed bids come closer than against v1: always bidding 5 gets 0.43× to 0.54× (v1: 0.24× to 0.33×; `results/exploiters-expert.txt`).
 
 ## Reproduce
 

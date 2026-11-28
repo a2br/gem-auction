@@ -9,7 +9,8 @@
 //    earlier checkpoints of the same run, each the one rated closest to 100
 //    points below the level above it.
 // 3. Checking: each level against three of the level below, and one bot of
-//    each level against v1 Expert bots, at 3, 4 and 5 players.
+//    each level against v1 Expert bots, at 3, 4 and 5 players; then Expert
+//    and v1 Expert two each at 4-player tables.
 //
 //   node selfplay/levels.ts [--games 200000]
 //     -> src/bots/levels.ts, selfplay/results/levels.json
@@ -27,7 +28,7 @@ import type { Job } from './pool.ts';
 
 const arg = (name: string, def: number) => { const i = process.argv.indexOf('--' + name); return i > 0 ? Number(process.argv[i + 1]) : def; };
 const GAMES = arg('games', 200000);
-const CHECK = arg('check', 600); // games per player count in each check
+const CHECK = arg('check', 2400); // games per player count in each check
 const GAP = 100;
 const SNAPSHOTS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 13, 16, 20, 25, 30, 40, 50, 65, 80, 100, 130, 160, 200, 250, 300, 400, 500, 600, 700, 800, 900];
 const ORDER = ['easy', 'medium', 'hard', 'expert'] as const;
@@ -53,6 +54,20 @@ async function oneVsRest(pool: Pool, a: AgentSpec, b: AgentSpec, seed: number) {
     out[n] = r3(res.reduce((acc, t, j) => acc + winShare(t)[jobs[j].mine] * n, 0) / CHECK);
   }
   return out;
+}
+
+async function twoEach(pool: Pool, a: AgentSpec, b: AgentSpec, seed: number) {
+  // Two bots of spec a and two of spec b at 4-player tables, every seating in
+  // turn; a's wins per seat / fair share.
+  const rng = makeRng(seed);
+  const seatings = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
+  const jobs: (Job & { mine: number[] })[] = [];
+  for (let k = 0; k < CHECK; k++) {
+    const mine = seatings[k % seatings.length];
+    jobs.push({ seats: [0, 1, 2, 3].map((i) => (mine.includes(i) ? 0 : 1)), seed: Math.floor(rng() * 2 ** 31), chart: 'ABCDE'[k % 5], mine });
+  }
+  const res = await pool.run([a, b], jobs);
+  return r3(res.reduce((acc, t, j) => acc + jobs[j].mine.reduce((sum, i) => sum + winShare(t)[i], 0) * 2, 0) / CHECK);
 }
 
 async function main() {
@@ -114,6 +129,7 @@ async function main() {
   }
   for (const l of ORDER) checks[`${l} vs v1 expert`] = await oneVsRest(pool, picked[l].spec, { kind: 'v1', level: 'expert' }, 2000);
   checks['v1 expert vs expert'] = await oneVsRest(pool, { kind: 'v1', level: 'expert' }, picked.expert.spec, 3000);
+  checks['expert and v1 expert, two each'] = { 4: await twoEach(pool, picked.expert.spec, { kind: 'v1', level: 'expert' }, 4000) };
   pool.close();
 
   // Write the levels and the results.
