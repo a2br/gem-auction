@@ -61,7 +61,7 @@ export function railHtml(view: AnyView, g: View) {
   const host = state.session?.mode === 'host';
   const leave = view.local
     ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
-    : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${host ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="Leave">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`;
+    : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${host ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="${leaveArmed() ? 'Click again to leave' : 'Leave'}">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`;
   return `${where}<div class="rail">${dial(g)}</div>
     <div class="tools tray">
       <button class="small ghost icon" id="openDrawer" title="History (H)" aria-label="History" aria-keyshortcuts="H">${ICON.history}</button>

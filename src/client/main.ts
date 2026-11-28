@@ -18,6 +18,7 @@ import { closeStream, connect } from './play/server.ts';
 import { IN_ARTIFACT, page, state, store } from './state.ts';
 import { gemSymbols } from './ui/cards.ts';
 import { $roomInfo, sameTabClick } from './ui/dom.ts';
+import { keepFocusInDialogs } from './ui/focus.ts';
 import { followChartPick } from './ui/pickers.ts';
 import { setStatus } from './ui/status.ts';
 import { toast, whenToastError } from './ui/toast.ts';
@@ -155,6 +156,7 @@ window.addEventListener('storage', (e) => {
 });
 
 listenToKeys();
+keepFocusInDialogs();
 window.addEventListener('resize', repinReplaySoon);
 
 document.addEventListener('visibilitychange', () => pump());

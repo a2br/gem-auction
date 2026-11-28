@@ -47,11 +47,22 @@ export function rulesModal() {
 let rulesOpen = false;
 /** The rules sheet, if it is open (screens put this at the end of their page). */
 export const rulesIfOpen = () => (rulesOpen ? rulesModal() : '');
-// Closing a dialog gives your bid box the focus it may have waited for.
-export function closeRules() { rulesOpen = false; const m = document.getElementById('rulesModal'); if (m) m.remove(); takeBidFocus(); }
+let rulesReturn: string | null = null; // the id of what had focus when the sheet opened
+// Closing gives focus back to what had it (the button that opened the sheet),
+// then to your bid box if it has waited for it.
+export function closeRules() {
+  rulesOpen = false;
+  const m = document.getElementById('rulesModal');
+  if (m) m.remove();
+  const back = rulesReturn && document.getElementById(rulesReturn);
+  if (back) back.focus({ preventScroll: true });
+  rulesReturn = null;
+  takeBidFocus();
+}
 export function wireRules() {
   const open = () => {
     rulesOpen = true;
+    rulesReturn = document.activeElement && document.activeElement.id ? document.activeElement.id : null;
     if (!document.getElementById('rulesModal')) $app.insertAdjacentHTML('beforeend', rulesModal());
     wireRules();
     const c = document.getElementById('closeRules');

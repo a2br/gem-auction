@@ -21,7 +21,7 @@ function lotMini(lot: Lot) {
   const title = lot.kind === 'treasure' ? `Treasure: ${lot.effectiveGems} gem${lot.effectiveGems > 1 ? 's' : ''}` : lot.kind === 'loan' ? `Loan of ${lot.amount}` : `Investment +${lot.amount}`;
   const face = lot.kind === 'treasure' ? `<span class="pips">${'<i></i>'.repeat(lot.effectiveGems)}</span>`
     : `<b>${lot.kind === 'invest' ? '+' : ''}${lot.amount}</b>`;
-  return `<span class="pcard lot ${lot.kind} hx-lot" title="${title}" aria-label="${title}">${face}</span>`;
+  return `<span class="pcard lot ${lot.kind} hx-lot" title="${title}" role="img" aria-label="${title}">${face}</span>`;
 }
 
 // What the winner got, after "won".
@@ -68,7 +68,7 @@ function bidsLine(c: Ctx, a: LastAuction, prevWinner: string | null) {
 
 const roundNum = (c: Ctx, round: number, live = false) => (c.replayable && !live
   ? `<button class="hx-r" data-replay="${round - 1}" title="See round ${round} in the replay" aria-label="Round ${round}: see it in the replay">${round}</button>`
-  : `<span class="hx-r" aria-label="Round ${round}">${round}</span>`);
+  : `<span class="hx-r"><span class="sr-only">Round </span>${round}</span>`);
 
 function roundEntry(c: Ctx, r: PastRound | { auction: LastAuction; claimed: PastRound['claimed'] }, prevWinner: string | null, live: boolean) {
   const a = r.auction;
@@ -99,7 +99,7 @@ function nowEntry(c: Ctx) {
     ? `<span class="hx-chip" title="Tie at ${g.revealedBids[g.rps.tied[0]]}: rock-paper-scissors${g.rps.round > 1 ? `, throw ${g.rps.round}` : ''}">✊ tie at <b class="num">${g.revealedBids[g.rps.tied[0]]}</b></span>`
     : `<span class="hx-chip" title="${inBids} of ${n} sealed bids in"><span class="pips" aria-hidden="true">${g.players.map((p) => `<i class="${p.hasBid ? 'on' : ''}"></i>`).join('')}</span>${inBids}/${n}</span>`;
   return `<li class="hx-round now k-${lot.kind}">
-    <span class="hx-r" aria-label="Round ${g.round}, now">${g.round}</span>
+    <span class="hx-r"><span class="sr-only">Round </span>${g.round}<span class="sr-only">, now</span></span>
     <div class="hx-body"><p class="hx-main">${lotMini(lot)}<span class="hx-what">Up for auction: ${what}</span><span class="hx-chips">${status}</span></p></div>
   </li>`;
 }
@@ -153,7 +153,7 @@ export function historyList(g: View) {
 /** The drawer around it. */
 export function historyDrawer(g: View, open: boolean) {
   const done = g.pastRounds ? g.pastRounds.length : 0;
-  return `<aside class="drawer ${open ? 'open' : ''}" aria-label="History" ${open ? '' : 'aria-hidden="true"'}>
+  return `<aside class="drawer ${open ? 'open' : ''}" aria-label="History" ${open ? '' : 'inert'}>
     <div class="drawer-head"><div><h2>History</h2>${g.pastRounds ? `<p class="muted small">${done} auction${done === 1 ? '' : 's'}${g.phase === 'over' && reviewOf(g) ? ' · click a round to replay it' : ' so far'}</p>` : ''}</div>
       <button class="icon ghost" id="closeDrawer" aria-label="Close history" title="Close (Esc)">${ICON.close}</button></div>
     <div class="log">${historyList(g)}</div>

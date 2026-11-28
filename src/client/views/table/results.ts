@@ -23,10 +23,10 @@ export function resultsModal(g: View, view: AnyView) {
   const part = (label: string, v: number, sign = false) => (v ? `<span><span class="muted">${label}</span> ${sign && v > 0 ? '+' : ''}${v}</span>` : '');
   const gemsOf = (id: string) => { const p = pl(g, id); return g.gemTypes.filter((t) => p.gems[t]).map((t) => `<span class="rg">${gem(t)}${p.gems[t]}×${r.values[t]}</span>`).join(''); };
   let rank = 0, prev: number | null = null;
-  return `<div class="modal" data-k="results" role="dialog" aria-modal="true" aria-labelledby="resTitle"><div class="modal-card wide results">
+  return `<div class="modal" data-k="results" role="dialog" aria-modal="true" aria-labelledby="resTitle" tabindex="-1"><div class="modal-card wide results">
     <div class="results-top"><div class="eyebrow">Game over</div>${rev ? `<button class="small" data-replay="0" title="Step through the game round by round, every card face up">${ICON.play}<span>Replay the game</span></button>` : ''}</div>
     <h2 id="resTitle">${winners.length > 1 ? `Shared victory: ${list(winners)}` : `${winners[0]} wins`} <span class="muted">with ${sorted[0].total} coins</span></h2>
-    <div class="final-values" aria-label="Final gem values">${g.gemTypes.map((t) => (valueAt(g.chart.values, g.valueDisplay[t]) === null
+    <div class="final-values" role="group" aria-label="Final gem values">${g.gemTypes.map((t) => (valueAt(g.chart.values, g.valueDisplay[t]) === null
       ? `<div class="fv out" title="All ${PER_TYPE} ${t} gems were revealed: nobody could hold ${t}">${gem(t)}<b class="num">–</b><span class="muted small">all ${PER_TYPE} shown<br>${NONE_HELD}</span></div>`
       : `<div class="fv">${gem(t)}<b class="num">${r.values[t]}</b><span class="muted small">${g.valueDisplay[t]} shown</span></div>`)).join('')}</div>
     <ol class="ranking">${sorted.map((s, i) => {
@@ -116,7 +116,7 @@ function insightsHtml(g: View, rev: Review, order: string[]) {
     <div class="ins-block">
       <h3>Where the points came from</h3>
       <div class="ins-table"><table class="ins-points">
-        <thead><tr><th></th><th title="Paid for treasures → their gems at the final values">Gems</th><th>Missions</th>
+        <thead><tr><th><span class="sr-only">Player</span></th><th title="Paid for treasures → their gems at the final values">Gems</th><th>Missions</th>
           <th title="What was bid for loans: a loan is repaid in full, so its bid is what it cost">Loans</th>
           <th title="Investment bonuses: the coins locked on them come back">Invest</th><th>Total</th></tr></thead>
         <tbody>${pointRows}</tbody></table></div>

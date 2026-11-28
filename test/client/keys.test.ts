@@ -164,8 +164,10 @@ test('pass-the-device screen: Enter or Space once it has been seen, Esc cancels 
   const up = (ready: boolean, peek = false): Partial<KeyContext> => ({ curtain: { ready, peek } });
   assert.deepStrictEqual(press('Enter', up(true)), { cmd: 'curtain-go' });
   assert.deepStrictEqual(press(' ', up(true)), { cmd: 'curtain-go' });
-  assert.strictEqual(press('Enter', up(false)), null, 'the previous player\'s extra Enter, right as it appears');
-  assert.strictEqual(press('Enter', up(true), { repeat: true }), null, 'a held Enter');
+  // swallowed, not ignored: the focused button would take them otherwise
+  assert.deepStrictEqual(press('Enter', up(false)), { cmd: 'swallow' }, 'the previous player\'s extra Enter, right as it appears');
+  assert.deepStrictEqual(press(' ', up(false)), { cmd: 'swallow' });
+  assert.deepStrictEqual(press('Enter', up(true), { repeat: true }), { cmd: 'swallow' }, 'a held Enter');
   assert.deepStrictEqual(press('Escape', up(false, true)), { cmd: 'curtain-cancel' });
   assert.strictEqual(press('Escape', up(true)), null, 'a turn can\'t be cancelled, only a peek');
   // it covers the table: no table key works under it

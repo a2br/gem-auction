@@ -61,12 +61,13 @@ export function renderLobby() {
   $app.innerHTML = `
     <div class="lobby">
       <section class="card lobby-card">
+        <h1 class="sr-only">Room ${esc(view.code)}</h1>
         <div class="room-head">
-          <div><div class="eyebrow">Room code</div><div class="code" aria-label="Room code ${[...view.code].join(' ')}">${esc(view.code)}</div></div>
+          <div><div class="eyebrow">Room code</div><div class="code"><span aria-hidden="true">${esc(view.code)}</span><span class="sr-only">${[...view.code].join(' ')}</span></div></div>
           <button id="copy" class="${isHost ? 'primary' : ''}">${ICON.copy}<span>${IN_ARTIFACT ? 'Copy code' : 'Copy invite link'}</span></button>
         </div>
         ${isHost ? '<p class="muted">Share the link or add bots. 3 to 5 players.</p>' : ''}
-        <div class="section-head"><h3>Players <span class="muted">${n}/5</span></h3><span class="muted small">clockwise</span></div>
+        <div class="section-head"><h2>Players <span class="muted">${n}/5</span></h2><span class="muted small">clockwise</span></div>
         <ol class="seat-list">${ring.map((s, i) => `
           <li class="seat-row" data-seat="${esc(s.id)}">
             <span class="seat-no">${i + 1}</span>
@@ -80,7 +81,7 @@ export function renderLobby() {
         </ol>
         ${seatNote}
         ${isHost ? `<div class="row"><button id="addBot" ${n >= 5 ? 'disabled' : ''}>${ICON.bot}<span>Add a bot</span></button><select id="botKind" aria-label="Bot level" ${n >= 5 ? 'disabled' : ''}>${botOptions(Bots.known(store.getItem('gemauction.botKind')))}</select><button class="ghost" id="shuffle">Shuffle seats</button></div>` : ''}
-        <div class="section-head"><h3>Value chart</h3></div>
+        <div class="section-head"><h2>Value chart</h2></div>
         ${chartPicker(view.charts, view.chart, 'chart', isHost)}
         <p class="muted small">Coins per gem with 0 to ${Object.values(view.charts)[0].values.length - 1} of a colour revealed. A is best for a first game.</p>
         <div class="lobby-foot">

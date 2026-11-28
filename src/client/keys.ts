@@ -104,7 +104,9 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
   // The pass-the-device screen covers the table: only its own buttons.
   if (ctx.curtain) {
     if (k === 'Escape' && ctx.curtain.peek) return { cmd: 'curtain-cancel' };
-    if ((k === 'Enter' || k === ' ') && ctx.curtain.ready) return { cmd: 'curtain-go' };
+    // its button has focus: an Enter or Space too soon, or held, must not
+    // press it either, so those are swallowed rather than let through
+    if (k === 'Enter' || k === ' ') return ctx.curtain.ready && !ev.repeat ? { cmd: 'curtain-go' } : { cmd: 'swallow' };
     return null;
   }
   // A bid box that took focus by itself counts as nothing focused (bidFresh).

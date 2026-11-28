@@ -23,13 +23,16 @@ export const seatTag = (p: { name: string; isBot: boolean }, kind: string | null
 // animated dots while they decide, the amount once bids are revealed.
 export const bidSlot = (g: View, p: PlayerView) => `<span class="bidslot" data-k="bid:${p.id}">${bidToken(g, p)}</span>`;
 function bidToken(g: View, p: PlayerView) {
-  if (g.phase === 'bidding') return p.hasBid ? '<div class="token down" title="Has bid (amount secret)">✓</div>' : '<div class="token wait" title="Still deciding"><i></i><i></i><i></i></div>';
+  if (g.phase === 'bidding') {
+    return p.hasBid ? '<div class="token down" title="Has bid (amount secret)"><span aria-hidden="true">✓</span><span class="sr-only">has bid</span></div>'
+      : '<div class="token wait" title="Still deciding"><i></i><i></i><i></i><span class="sr-only">still deciding</span></div>';
+  }
   if (g.phase === 'rps' && g.revealedBids) {
     const tied = !!g.rps && g.rps.tied.includes(p.id);
-    return `<div class="token up ${tied ? 'tied' : ''}" title="Bid">${g.revealedBids[p.id]}</div>`;
+    return `<div class="token up ${tied ? 'tied' : ''}" title="Bid"><span class="sr-only">bid </span>${g.revealedBids[p.id]}${tied ? '<span class="sr-only">, tied</span>' : ''}</div>`;
   }
   const la = g.lastAuction;
-  if (la && g.phase === 'reveal') return `<div class="token up ${la.winner === p.id ? 'won' : ''}" title="Bid">${la.bids[p.id]}</div>`;
+  if (la && g.phase === 'reveal') return `<div class="token up ${la.winner === p.id ? 'won' : ''}" title="Bid"><span class="sr-only">bid </span>${la.bids[p.id]}${la.winner === p.id ? '<span class="sr-only">, won</span>' : ''}</div>`;
   return '';
 }
 // Short status beside the token, only when the token alone doesn't say it.
@@ -39,23 +42,27 @@ function bidLabel(g: View, p: PlayerView) {
   return '';
 }
 
+/** The crown of the last auction's winner. */
+export const crown = (id: string) => `<span class="crown" data-k="crown:${id}" title="Won the last auction">${ICON.crown}<span class="sr-only">won the last auction</span></span>`;
+
 // follow: watching bots, a button that turns the table to this seat.
 export function seat(g: View, p: PlayerView, kind: string | null | undefined, follow = false) {
   const acting = g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(p.id);
   // at the end every hand goes face up into the value display (endReveal: what it held)
-  const handCards = p.endReveal ? `<span class="revealed" title="Revealed at the end">${p.endReveal.map((h) => gem(h)).join('')}</span>`
+  const handCards = p.endReveal ? `<span class="revealed" title="Revealed at the end"><span class="sr-only">revealed at the end: </span>${p.endReveal.map((h) => gem(h)).join('')}</span>`
     : p.hand ? p.hand.map((h, i) => gemCard(h, 'xs', `data-k="hc:${p.id}:${i}"`)).join('')
       : Array.from({ length: p.handCount }, (_, i) => backCard('xs', `data-k="hc:${p.id}:${i}"`)).join('');
+  const handSaid = p.endReveal ? '' : `<span class="sr-only">${p.handCount} gem${p.handCount === 1 ? '' : 's'} in hand${p.hand ? ':' : ''}</span>`;
   const status = bidLabel(g, p);
-  return `<div class="seat-zone ${acting ? 'acting' : ''} ${g.phase === 'bidding' && p.hasBid ? 'has-bid' : ''}" data-k="seat:${p.id}">
+  return `<div class="seat-zone ${acting ? 'acting' : ''} ${g.phase === 'bidding' && p.hasBid ? 'has-bid' : ''}" data-k="seat:${p.id}" role="group" aria-label="${esc(displayName(p.name))}">
     <div class="seat-head">
-      <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
-      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${g.prevWinner === p.id ? `<span class="crown" data-k="crown:${p.id}" title="Won the last auction">${ICON.crown}</span>` : ''}</span>
+      <span class="avatar ${p.isBot ? 'bot' : ''}" aria-hidden="true">${esc(initial(p.name))}</span>
+      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${g.prevWinner === p.id ? crown(p.id) : ''}</span>
       ${follow ? `<button class="small ghost icon follow" data-follow="${esc(p.id)}" title="Follow ${esc(displayName(p.name))}: the table turns to its seat" aria-label="Follow ${esc(displayName(p.name))}">${ICON.eye}</button>` : ''}
       ${coins(p.coins, '', `coins:${p.id}`)}
     </div>
     <div class="seat-status">${bidSlot(g, p)}<span class="bidlabel">${status}</span>
-      <span class="seat-hand" data-k="hand:${p.id}" title="Hand: ${p.handCount} secret gem${p.handCount === 1 ? '' : 's'}">${handCards}${p.endReveal ? '' : `<span class="hand-n">${p.handCount}</span>`}</span>
+      <span class="seat-hand" data-k="hand:${p.id}" title="Hand: ${p.handCount} secret gem${p.handCount === 1 ? '' : 's'}">${handSaid}${handCards}${p.endReveal ? '' : `<span class="hand-n" aria-hidden="true">${p.handCount}</span>`}</span>
     </div>
     <div class="seat-coll">${collection(g, p)}</div>
   </div>`;

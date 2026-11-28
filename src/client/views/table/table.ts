@@ -14,7 +14,9 @@ import { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPaus
 import { IN_ARTIFACT, page } from '../../state.ts';
 import { boardHtml } from '../../ui/board.ts';
 import { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } from '../../ui/cards.ts';
+import { announce } from '../../ui/announce.ts';
 import { $, $$, $app, $roomInfo, enterScreen } from '../../ui/dom.ts';
+import { focusSpot, restoreFocus } from '../../ui/focus.ts';
 import { displayName, esc } from '../../ui/html.ts';
 import { toast } from '../../ui/toast.ts';
 import { ICON } from '../../ui/icons.ts';
@@ -27,6 +29,7 @@ import { openReplay, showReplay } from './replay.ts';
 import { resultsModal } from './results.ts';
 import { reviewOf } from './review.ts';
 import { pl, seat } from './seat.ts';
+import { resetSpeech, speakTable } from './speech.ts';
 import { firstBar, resetTips, setTips, tipsShown, wireZoneTips, zoneTip } from './tips.ts';
 import type { Gem, Lot, PlayerView, Rps, View } from '../../../game/types.ts';
 import type { AnyView, GameView, Spot } from '../../state.ts';
@@ -43,7 +46,7 @@ function stage(g: View, onAuction: Lot | null, helpable: boolean) {
     ? `<span class="bid-count" title="${inBids} of ${n} sealed bids in"><span class="pips">${g.players.map((p) => `<i class="${p.hasBid ? 'on' : ''}"></i>`).join('')}</span>${inBids}/${n} bids</span>`
     : g.phase === 'rps' ? '<span class="bid-count hot">Tie</span>' : '';
   return `<section class="zone stage" data-k="market" aria-label="Auction">
-    <div class="zone-head"><h3>${g.phase === 'over' ? 'Game over' : 'Auction'}</h3>${status}</div>
+    <div class="zone-head"><h2>${g.phase === 'over' ? 'Game over' : 'Auction'}</h2>${status}</div>
     <div class="stage-row" data-k="mid">
       ${deck(g.auctionDeckCount, 'aucback', 'Auction deck', 'aucdeck')}
       <div class="lot-slot ${g.phase === 'bidding' ? 'live' : ''}">
@@ -52,7 +55,7 @@ function stage(g: View, onAuction: Lot | null, helpable: boolean) {
         </div>
       </div>
       <div class="stage-arrow ${treasure ? '' : 'off'}" aria-hidden="true">${ICON.arrow}</div>
-      <div class="offer ${treasure ? '' : 'idle'}" aria-label="Gem offer">
+      <div class="offer ${treasure ? '' : 'idle'}" role="group" aria-label="Gem offer">
         ${[0, 1].map((i) => `<div class="offer-slot ${stake.includes(i) ? 'stake' : ''}">${gemCard(g.gemOffer[i], 'lg', `data-k="offer:${i}"`)}<span class="slot-label">${label(i)}</span></div>`).join('')}
       </div>
       ${deck(g.gemDeckCount, 'gemback', 'Gem deck', 'gemdeck')}
@@ -72,7 +75,7 @@ function lastLine(g: View) {
 function valueBoard(g: View, me: PlayerView, canReveal: boolean) {
   const aim = canReveal && me.hand ? new Set(me.hand) : null;
   return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
-    <div class="zone-head"><h3>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h3><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    <div class="zone-head"><h2>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h2><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
     ${boardHtml(g.chart, g.gemTypes, g.valueDisplay, { aim })}
   </section>`;
 }
@@ -108,7 +111,8 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const me = g.players[myIdx];
   const opps = g.players.slice(myIdx + 1).concat(g.players.slice(0, myIdx));
   // The table is redrawn on every update: keep keyboard focus on the same control.
-  const focusId = document.activeElement && document.activeElement.id;
+  const focusAt = focusSpot();
+  const hadResults = !!document.querySelector('[data-k="results"]');
   if (g.phase !== 'over') resultsHidden = false;
   const privateView = (!view.local || view.private) && !view.catchup;
   const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
@@ -129,15 +133,16 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   enterScreen(`table:${view.code ?? (watch ? 'watching' : 'local')}`);
   $app.innerHTML = `
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
+      <h1 class="sr-only">${watch ? 'Watching bots' : 'Gem Auction'}, round ${g.round}</h1>
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>
       <section class="zone missions-zone" aria-label="Missions">
-        <div class="zone-head"><h3>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h3></div>
+        <div class="zone-head"><h2>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h2></div>
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
       </section>
       ${stage(g, onAuction, helpable)}
       ${valueBoard(g, me, canReveal)}
       ${dock(g, me, view, canReveal)}
-      <div class="fx-layer"></div>
+      <div class="fx-layer" aria-hidden="true" inert></div>
     </div>
     ${historyDrawer(g, drawerOpen)}
     ${rulesIfOpen()}
@@ -145,14 +150,23 @@ export function renderGame(view: AnyView & { game: View }): Spot {
     ${g.phase === 'over' && !resultsHidden ? resultsModal(g, view) : ''}`;
   const newLog = document.querySelector('.drawer .log');
   if (newLog) newLog.scrollTop = logScroll;
-  const refocus = focusId && document.getElementById(focusId);
+  const refocus = restoreFocus(focusAt);
   if (refocus) {
     refocus.focus({ preventScroll: true });
     // focus() puts the caret at the start (number boxes can't set it):
     // setting the value again moves it to the end, so typing carries on there
     if (refocus instanceof HTMLInputElement && refocus.id === 'bid') { const v = refocus.value; refocus.value = ''; refocus.value = v; }
   }
+  // the results, when they come up: focus goes to them, so they are read
+  const results = document.querySelector('[data-k="results"]');
+  if (results instanceof HTMLElement && !hadResults && !results.contains(document.activeElement)) results.focus({ preventScroll: true });
   takeBidFocus();
+  // your reveal or your tie: focus goes to its first choice if nothing has
+  // it, so the keyboard and a screen reader start there
+  const choice = spot && document.querySelector(spot === 'reveal' ? '.fan.pick [data-reveal]' : '.dock [data-rps]');
+  const idle = !document.activeElement || document.activeElement === document.body;
+  if (choice instanceof HTMLElement && idle && !document.querySelector('.modal, .curtain')) choice.focus({ preventScroll: true });
+  speakTable(g, myBid ? 'bid' : myRps ? 'rps' : canReveal ? 'reveal' : null);
 
   // Grey out your controls once you act: the table may still be animating
   // the previous move, so the next view can take a moment. They stay off
@@ -191,11 +205,17 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const setDrawer = (open: boolean) => {
     drawerOpen = open;
     const d = document.querySelector('.drawer');
-    if (d) { d.classList.toggle('open', open); d.toggleAttribute('aria-hidden', !open); }
+    if (!(d instanceof HTMLElement)) return;
+    // focus goes into the history, and back to its button when it closes
+    const wasIn = d.contains(document.activeElement);
+    d.classList.toggle('open', open);
+    d.inert = !open;
+    if (open) document.getElementById('closeDrawer')?.focus({ preventScroll: true });
+    else if (wasIn) document.getElementById('openDrawer')?.focus({ preventScroll: true });
   };
   on('openDrawer', () => setDrawer(!drawerOpen));
   on('closeDrawer', () => setDrawer(false));
-  on('hideResults', () => { resultsHidden = true; page.redraw(); });
+  on('hideResults', () => { resultsHidden = true; page.redraw(); document.getElementById('showResults')?.focus({ preventScroll: true }); });
   $$('[data-replay]').forEach((b) => (b.onclick = () => openReplay(Number(b.dataset.replay))));
   on('showResults', () => { resultsHidden = false; page.redraw(); });
   on('speedBtn', () => {
@@ -217,7 +237,11 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const toggleHelp = (open: boolean) => {
     lotHelpRound = open ? g.round : null;
     const el = document.getElementById('lotExplain');
-    if (el) el.classList.toggle('hidden', !open);
+    if (!el) return;
+    const wasIn = el.contains(document.activeElement);
+    el.classList.toggle('hidden', !open);
+    if (open) document.getElementById('lotExplainClose')?.focus({ preventScroll: true });
+    else if (wasIn) document.getElementById('lotHelp')?.focus({ preventScroll: true });
   };
   on('lotHelp', (e) => { e.stopPropagation(); toggleHelp(lotHelpRound !== g.round); });
   on('lotExplainClose', () => toggleHelp(false));
@@ -236,11 +260,18 @@ export function renderGame(view: AnyView & { game: View }): Spot {
       if (b.classList.contains('armed')) return quitLocal();
       b.classList.add('armed');
       if (l) l.textContent = 'Click again to quit';
-      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); if (l) l.textContent = 'Quit'; } }, 3000);
+      b.setAttribute('aria-label', 'Click again to quit');
+      announce('Click again to quit');
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); if (l) l.textContent = 'Quit'; b.setAttribute('aria-label', 'Quit'); } }, 3000);
     });
   } else {
     // the label of the Leave button
-    const leaveLabel = (text: string) => { const l = document.querySelector('#leaveGame .lbl'); if (l) l.textContent = text; };
+    const leaveLabel = (text: string) => {
+      const b = document.getElementById('leaveGame');
+      const l = b && b.querySelector('.lbl');
+      if (l) l.textContent = text;
+      if (b) b.setAttribute('aria-label', text);
+    };
     on('rematch', () => request({ t: 'rematch' }));
     on('exit', leaveGame);
     on('leaveGame', () => {
@@ -248,6 +279,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
       armLeave();
       $('leaveGame').classList.add('armed');
       leaveLabel('Click again to leave');
+      announce('Click again to leave');
       setTimeout(() => { const x = document.getElementById('leaveGame'); if (x && !leaveArmed()) { x.classList.remove('armed'); leaveLabel('Leave'); } }, 3100);
     });
   }
@@ -262,6 +294,7 @@ export function resetTable() {
   lotHelpRound = null;
   resetTips();
   resetBid();
+  resetSpeech();
 }
 /** A refused move (every refusal shows an error): the table stops showing it as made. */
 export function forgetPendingMove() {

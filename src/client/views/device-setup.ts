@@ -20,7 +20,7 @@ function renderLocalSetup() {
   const saved: LocalSetup = JSON.parse(store.getItem('gemauction.localsetup') || 'null') || { names: [store.getItem('gemauction.name') || '', ''], bots: 2, chart: 'A' };
   const hasSaved = !!store.getItem(LOCAL_KEY);
   return `<section class="card play-card" id="localCard">
-    <div class="play-head"><span class="play-icon">${ICON.device}</span><div><h2>Play on this device</h2>
+    <div class="play-head"><span class="play-icon">${ICON.device}</span><div><h1>Play on this device</h1>
       <p class="muted">Pass one device around for secret moves. Bots fill empty seats.</p></div></div>
     <div class="field-label">Players</div>
     <div class="stack-sm" id="humans">${saved.names.map(humanRow).join('')}</div>

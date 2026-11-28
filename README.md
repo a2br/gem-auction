@@ -33,6 +33,7 @@ node training/train.ts --seed 1                  # evolve bots by self-play (tra
 - **Top bar** (in a game): logo gem (home; the game continues), room code ticket (click copies the invite link), game clock (dial with one segment per gem, filled clockwise in won gems' colours, gems on auction glowing next; gems left in the middle, round beside it), and a tray: History, Rules, animation speed (lit chevrons = faster, struck through = off), Leave (spells itself out on the first click).
 - **History**: ledger of auctions, newest first, two lines per round: card, winner, price, chips for the gem revealed (with its colour's new value) and missions taken; then other bids highest first, tie-breaks and each RPS throw. The current round heads it; at game end, scores and revealed hands. After the game, a round number opens it in the replay.
 - **Keyboard** (`src/client/keys.ts`, **?** lists all): number + Enter to bid (↑/↓ adjust), R/P/S on ties, 1–5 to reveal, H history, Enter on the curtain, Esc closes things.
+- **Screen readers**: the game is read out as it goes (each history line, then your move; refused moves interrupt). Focus goes to what you act on (bid box, gems to reveal, a dialog) and back when a dialog closes. Board, seats, missions and collections have spoken text.
 - **End of game**: results show starting hands, best/worst buys in hindsight, and each player's point sources. **Replay** steps round by round, all cards face up, with sealed bids and tie-breaks. Seed and moves are kept and sent out only after the game ends; the replay re-runs the engine on them.
 
 ### Addresses and seats
@@ -76,11 +77,11 @@ training/     bot self-play training (imports src/game; nothing imports it)
 - `assets.ts`: page files. `bundle.ts`: follows imports from `src/client/main.ts`, strips types with Node's stripper, serves each module at its path as a native ES module; `npm run build` packs the same modules into one classic script. Server-only files are never served.
 
 ### `src/client/` (layers import downward only; see `state.ts`)
-- `ui/`: stateless building blocks: gem/card/board/picker HTML (`cards.ts`, `board.ts`, `pickers.ts`), icons, escaping, toasts, status bar, DOM lookup, table animations (`anim.ts`).
+- `ui/`: stateless building blocks: gem/card/board/picker HTML (`cards.ts`, `board.ts`, `pickers.ts`), icons, escaping, toasts, status bar, DOM lookup, table animations (`anim.ts`), screen-reader announcements (`announce.ts`), focus across redraws and in dialogs (`focus.ts`).
 - `state.ts`: what the tab plays and shows, its storage, and `page` (upcalls to `main.ts`: render, redraw, route, close game).
 - `nav.ts`: address and seat, via `places.ts` and `seats.ts` (DOM-free, unit-tested). `pacing.ts`: shows updates one at a time after each animation.
 - `play/`: `local.ts` (this device: pass-and-play with catch-up, watching bots), `curtain.ts` (pass-the-device screen), `server.ts` (server room), `p2p/` (`net.ts`, host and guest sides over `peerjs.ts` (WebRTC) or `artifact.ts` (Claude artifact relay), opened by `rooms.ts`, which also enforces one hosting tab), `actions.ts` (requests routed to wherever the game runs; leaving).
-- `views/`: `home.ts`, `invite.ts`, `device-setup.ts`, `watch-setup.ts`, `waiting.ts`, `lobby.ts`, `rules.ts`, `shortcuts.ts`, and `table/` (`table.ts`, `rail.ts` (top bar), `dock.ts`, `seat.ts`, `history.ts` (history drawer), `tips.ts`, `results.ts`, `replay.ts`, `review.ts`: re-runs a finished game for results and replay).
+- `views/`: `home.ts`, `invite.ts`, `device-setup.ts`, `watch-setup.ts`, `waiting.ts`, `lobby.ts`, `rules.ts`, `shortcuts.ts`, and `table/` (`table.ts`, `rail.ts` (top bar), `dock.ts`, `seat.ts`, `history.ts` (history drawer), `tips.ts`, `results.ts`, `replay.ts`, `speech.ts` (the game read out), `review.ts`: re-runs a finished game for results and replay).
 - `keyboard.ts` (via DOM-free `keys.ts`), `main.ts` (routing, rendering, startup), `env.d.ts` (PeerJS, artifact API globals).
 
 ### Elsewhere
