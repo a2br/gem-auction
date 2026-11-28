@@ -9,7 +9,7 @@ import { cap, displayName, esc, initial, keycap, list } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
 import { reviewOf } from './review.ts';
 import { bidSlot, EMO, isOwn, pl, RPS_CHOICES } from './seat.ts';
-import { tip, tipBtn } from './tips.ts';
+import { tip, tipBtn, zoneTip } from './tips.ts';
 import type { OwnPlayerView, PlayerView, View } from '../../../game/types.ts';
 import type { AnyView, GameView } from '../../state.ts';
 
@@ -165,9 +165,8 @@ export function dock(g: GameView, me: PlayerView, view: AnyView, canReveal: bool
         <div class="purse-bid">${bidSlot(g, me)}</div>
       </div>
       <div class="hand-zone ${canReveal ? 'pick' : ''}">
-        <div class="zone-head">${watch ? `<h3 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h3>` : `<h3 title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</h3>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
+        <div class="zone-head">${watch ? `<h3 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h3>` : `<h3><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h3>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
         ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : !isOwn(me) ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
-        <div class="zone-note tip">Secret. You reveal one each time you win; the rest at the end.</div>
       </div>
       <div class="coll-zone">
         <div class="zone-head"><h3>Collection</h3></div>

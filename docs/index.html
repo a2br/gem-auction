@@ -439,7 +439,6 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .zone-head h3 { display: inline-flex; align-items: center; gap: 6px; }
 .zone-head h3 .ic { width: 14px; height: 14px; }
 .zone-head h3 .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
-.zone-note { font-size: 12px; color: var(--text-3); margin-top: 8px; }
 
 /* opponents */
 .opps { grid-area: opps; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 12px; }
@@ -558,8 +557,6 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .vslot.next::after { color: var(--text-3); }
 .vval { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
 .vval b { font: 700 24px/1 var(--serif); font-variant-numeric: tabular-nums; }
-.values .zone-note, .missions-zone .zone-note { margin-top: 12px; line-height: 1.45; }
-.table.spot-reveal .values .zone-note { display: none; }
 
 /* your dock */
 .dock {
@@ -580,13 +577,12 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .fan { display: flex; justify-content: center; align-items: flex-end; padding: 4px 6px 6px; flex: 1; min-height: 90px; }
 .fan .pcard { transform: rotate(calc(var(--i) * 6deg)) translateY(calc(var(--i) * var(--i) * 2px)); transform-origin: 50% 140%; transition: transform .18s var(--ease-out), box-shadow .18s; }
 .fan .pcard + .pcard { margin-left: calc(var(--w) * -.22); }
-.hand-zone .zone-note { text-align: center; margin-top: 2px; }
 .coll-zone .seat-coll { gap: 8px 10px; }
 .peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
 
 /* prompt: what to do now */
 .dock-prompt { display: flex; min-width: 0; }
-.prompt { flex: 1; display: grid; gap: 12px; align-content: center; padding: 14px 16px; border-radius: 14px; background: rgba(0,0,0,.18); border: 1px solid transparent; }
+.prompt { position: relative; flex: 1; display: grid; gap: 12px; align-content: center; padding: 14px 16px; border-radius: 14px; background: rgba(0,0,0,.18); border: 1px solid transparent; }
 .prompt-main { display: grid; gap: 4px; }
 .prompt-title { font-size: 19px; font-weight: 650; line-height: 1.35; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .prompt-title .muted { font-weight: 500; }
@@ -631,14 +627,37 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .catchup-end .pips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text-3); transition: background .2s, border-color .2s; }
 .catchup-end .pips i.on { background: var(--gold); border-color: var(--gold); }
 
-/* tips on demand: hidden unless switched on with a "?" */
+/* tips on demand, switched on with a "?". They are laid over the table and
+   take no room, so nothing moves when they come and go: your step's tip
+   floats above your prompt; each board zone gets a "?" in its heading that
+   shows its note on hover, focus or tap. */
 .tip { display: none; }
-.table.tips-on .tip { display: block; }
 .tip-btn { width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 13px; font-weight: 800; background: transparent; border: 1.5px solid var(--line-2); color: var(--text-3); }
 .tip-btn:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: var(--text-3); color: var(--text); }
 .tip-btn.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
-.firstbar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px 0; color: var(--text-2); font-size: 14px; }
-.firstbar + .table { min-height: calc(100vh - var(--topbar-h) - 46px); }
+.step-tip, .zone-note-pop {
+  position: absolute; z-index: 30; padding: 9px 12px; border-radius: 12px; background: #1f2c3f; border: 1px solid rgba(242,184,75,.6);
+  color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.45; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal;
+  box-shadow: 0 12px 30px rgba(0,0,0,.5); pointer-events: none;
+}
+/* the arrow, pointing down at what the tip explains */
+.step-tip::after, .zone-note-pop::after { content: ''; position: absolute; left: 16px; bottom: -6px; width: 10px; height: 10px; background: inherit; border: inherit; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.table.tips-on .step-tip { display: block; }
+.step-tip { left: 0; bottom: calc(100% + 26px); width: max-content; max-width: min(420px, 100%); }
+.table.tips-on .zone-tip { display: inline-flex; position: relative; }
+.zone-q { width: 18px; height: 18px; min-height: 0; padding: 0; border-radius: 50%; font-size: 11px; font-weight: 800; letter-spacing: 0; background: transparent; border: 1.5px solid var(--line-2); color: var(--text-3); }
+.zone-q:hover:not(:disabled), .zone-tip.open .zone-q { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
+.zone-note-pop { display: none; left: -12px; bottom: calc(100% + 10px); width: min(270px, calc(100vw - 16px)); transform: translateX(var(--shift, 0px)); }
+.zone-note-pop::after { left: calc(16px - var(--shift, 0px)); }
+.zone-tip:hover .zone-note-pop, .zone-tip.open .zone-note-pop, .zone-q:focus-visible + .zone-note-pop { display: block; }
+.h3-in { display: inline-flex; align-items: center; gap: 6px; }
+/* the first-game offer floats under the top bar (the game's clock holds the
+   bar's middle): the table never moves for it */
+.firstbar {
+  position: fixed; z-index: 26; top: calc(var(--topbar-h) + 8px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 14px; border-radius: 99px; white-space: nowrap;
+  background: #1f2c3f; border: 1px solid var(--line-2); color: var(--text-2); font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+}
 
 /* ---------- "your move" spotlights ----------
    Reveal: the rest of the table dims; your hand lifts and glows, each card
@@ -894,7 +913,6 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .vval b { font-size: 20px; }
 
   .missions-zone { padding-bottom: 14px; }
-  .values .zone-note, .missions-zone .zone-note { display: none; }
   .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .pcard.mission { min-height: 74px; padding: 8px 3px 6px; }
   .pcard.mission .req .gem, .pcard.mission .slot { width: 15px; height: 15px; }
@@ -2563,46 +2581,46 @@ __modules["src/game/bots/levels.ts"] = (function () {
 const LEVELS                        = {
   easy: {
     name: 'Easy',
-    rating: 1360,
-    from: 'seed2, generation 0',
+    rating: 1437,
+    from: 'seed1, generation 14',
     weights: {
-      treasure: [1.0287, 0.7582, 0.4940, 0.4822, -0.7734, 0.8966, -1.4094, -0.4925],
-      invest: [-0.1277, 0.1120, 0.7280, 0.0924],
-      loan: [-0.4589, -0.7657, -0.8834, 0.8536],
-      reveal: [0.9117, -0.3428],
+      treasure: [0.2364, 0.2199, -0.3137, -0.0200, 0.3091, 0.1402, 0.5345, -0.2078],
+      invest: [-1.3119, 1.5000, 0.1902, 1.0716],
+      loan: [-0.7209, -0.5577, -1.0118, -0.5061],
+      reveal: [0.5629, -1.2138],
     },
   },
   medium: {
     name: 'Medium',
-    rating: 1468,
-    from: 'seed2, generation 13',
+    rating: 1537,
+    from: 'seed1, generation 23',
     weights: {
-      treasure: [-0.0231, 0.1559, 0.4767, 0.4629, 0.1002, -0.2535, 0.8203, -0.0851],
-      invest: [0.5404, 0.7824, -0.0423, -0.5207],
-      loan: [-0.4553, -0.4757, -0.3982, 0.1619],
-      reveal: [0.3409, 0.2804],
+      treasure: [0.0673, 0.2775, -0.2064, 0.1269, 0.3501, -0.0352, 0.5345, -0.1442],
+      invest: [-0.9368, 1.5000, 0.0489, 0.9367],
+      loan: [-0.0115, 0.4263, -0.4024, -0.1966],
+      reveal: [0.7251, 0.3636],
     },
   },
   hard: {
     name: 'Hard',
-    rating: 1555,
-    from: 'seed2, generation 40',
+    rating: 1597,
+    from: 'seed1, generation 140',
     weights: {
-      treasure: [0.0790, 0.3573, 0.1755, 0.1896, 0.2769, -0.1144, 0.2873, -0.0851],
-      invest: [0.4729, 0.8773, -0.1872, 0.2834],
-      loan: [-0.4884, -0.5788, -0.0458, 0.1096],
-      reveal: [0.4203, 0.5166],
+      treasure: [-0.0971, 0.3954, 0.0110, 0.2204, 0.1832, -0.0697, 0.2254, -0.0162],
+      invest: [-1.5000, 1.4962, 0.1081, 0.5527],
+      loan: [0.2993, 0.4182, -0.1837, -0.2247],
+      reveal: [0.9314, 0.7037],
     },
   },
   expert: {
     name: 'Expert',
-    rating: 1657,
-    from: 'seed2, generation 900',
+    rating: 1703,
+    from: 'seed1, generation 500',
     weights: {
-      treasure: [-0.0858, 0.4140, -0.0090, 0.2280, 0.2153, 0.0509, 0.0277, 0.0329],
-      invest: [-0.8946, 1.5000, 0.0930, 0.3662],
-      loan: [0.2270, 0.3861, -0.4584, 0.0098],
-      reveal: [1.5000, 1.2520],
+      treasure: [-0.1051, 0.3987, -0.0008, 0.2822, 0.1733, 0.0473, 0.1037, 0.0075],
+      invest: [-0.3054, 1.0262, -0.0192, 0.0930],
+      loan: [-0.1066, 0.6038, -0.1547, -0.1500],
+      reveal: [0.9876, 0.9888],
     },
   },
 };
@@ -4896,30 +4914,87 @@ function seat(g      , p            , kind                           , follow = 
 return { EMO, RPS_CHOICES, pl, isOwn, seatTag, bidSlot, seat };
 })();
 __modules["src/client/views/table/tips.ts"] = (function () {
-// Tips: one-line explanations under your prompts and on the board, off by
-// default. Players who never chose get a dismissible first-game offer.
+// Tips: explanations laid over the table, off by default. Players who never
+// chose get a dismissible first-game offer. Nothing on the table moves when
+// tips are switched on or off: the step's tip floats above your prompt, and
+// each board zone gets a "?" in its heading that shows its note on hover or
+// tap.
 
 const { store } = __modules["src/client/state.ts"];
 const { $$, $app } = __modules["src/client/ui/dom.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 
 const tipBtn = () => `<button class="tip-btn ${tipsOn ? 'on' : ''}" id="tipBtn" aria-pressed="${tipsOn}" title="${tipsOn ? 'Hide tips' : 'Explain'}" aria-label="Explain this step">?</button>`;
-const tip = (text        ) => `<div class="prompt-sub tip">${text}</div>`;
+/** The tip of your current step: a callout above your prompt. */
+const tip = (text        ) => `<div class="tip step-tip" role="note">${text}</div>`;
+
+// The board zone whose note was opened with a tap (hover needs no state).
+let openZone                = null;
+/** A "?" for a zone heading and the note it shows; only there while tips are on. */
+const zoneTip = (key        , text        ) => `<span class="tip zone-tip ${openZone === key ? 'open' : ''}" data-zone-tip="${key}">`
+  + `<button class="zone-q" aria-label="What is this?" aria-expanded="${openZone === key}">?</button>`
+  + `<span class="zone-note-pop" role="tooltip">${text}</span></span>`;
+// A note that would run off the screen is nudged back in (its arrow still
+// points at its "?").
+const fit = (z             ) => {
+  const pop = z.querySelector             ('.zone-note-pop');
+  if (!pop) return;
+  pop.style.setProperty('--shift', '0px');
+  pop.style.display = 'block';
+  const r = pop.getBoundingClientRect();
+  pop.style.display = '';
+  const over = r.right - (document.documentElement.clientWidth - 8);
+  const dx = over > 0 ? -over : r.left < 8 ? 8 - r.left : 0;
+  pop.style.setProperty('--shift', `${Math.round(dx)}px`);
+};
+const showZone = (key               ) => {
+  openZone = key;
+  $$('[data-zone-tip]').forEach((z) => {
+    const on = z.dataset.zoneTip === key;
+    z.classList.toggle('open', on);
+    z.querySelector('.zone-q')?.setAttribute('aria-expanded', String(on));
+    if (on) fit(z);
+  });
+};
+let closesOnTap = false;
+/** Wires the zone "?" buttons of the table just drawn. */
+function wireZoneTips() {
+  if (!closesOnTap) {
+    closesOnTap = true;
+    // a tap anywhere else closes the open note
+    document.addEventListener('click', (e) => {
+      if (openZone && !(e.target instanceof Element && e.target.closest('[data-zone-tip]'))) showZone(null);
+    });
+  }
+  $$('[data-zone-tip]').forEach((z) => {
+    z.onmouseenter = () => fit(z);
+    z.addEventListener('focusin', () => fit(z));
+    if (z.classList.contains('open')) fit(z);
+  });
+  $$('[data-zone-tip] .zone-q').forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    const key = (b.parentElement               ).dataset.zoneTip ?? null;
+    showZone(openZone === key ? null : key);
+  }));
+}
 let tipsOn = store.getItem('gemauction.tips') === '1';
 const tipsShown = () => tipsOn;
 const firstBar = () => (store.getItem('gemauction.tips') === null
   ? `<div class="firstbar" role="note"><span>First game?</span><button class="small primary" id="tipsYes">Turn on tips</button><button class="small ghost" id="rulesBtn3">Rules</button><button class="small ghost icon" id="tipsNo" aria-label="Dismiss">${ICON.close}</button></div>` : '');
 function setTips(v         ) {
   tipsOn = v;
+  if (!v) openZone = null;
   store.setItem('gemauction.tips', v ? '1' : '0');
   const t = $app.querySelector('.table');
   if (t) t.classList.toggle('tips-on', v);
   $$('.tip-btn').forEach((b) => { b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); b.title = v ? 'Hide tips' : 'Explain'; });
-  const fb = $app.querySelector('.firstbar');
+  const fb = document.querySelector('.firstbar');
   if (fb) fb.remove();
 }
+/** Forgets an open zone note (a new game). */
+const resetTips = () => { openZone = null; };
 
-return { tipBtn, tip, tipsShown, firstBar, setTips };
+return { tipBtn, tip, zoneTip, wireZoneTips, tipsShown, firstBar, setTips, resetTips };
 })();
 __modules["src/client/views/table/dock.ts"] = (function () {
 // Your area along the bottom of the table: what to do now, coins, hand and
@@ -4933,7 +5008,7 @@ const { cap, displayName, esc, initial, keycap, list } = __modules["src/client/u
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { reviewOf } = __modules["src/client/views/table/review.ts"];
 const { bidSlot, EMO, isOwn, pl, RPS_CHOICES } = __modules["src/client/views/table/seat.ts"];
-const { tip, tipBtn } = __modules["src/client/views/table/tips.ts"];
+const { tip, tipBtn, zoneTip } = __modules["src/client/views/table/tips.ts"];
                                                                               
                                                         
 
@@ -5089,9 +5164,8 @@ function dock(g          , me            , view         , canReveal         ) {
         <div class="purse-bid">${bidSlot(g, me)}</div>
       </div>
       <div class="hand-zone ${canReveal ? 'pick' : ''}">
-        <div class="zone-head">${watch ? `<h3 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h3>` : `<h3 title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</h3>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
+        <div class="zone-head">${watch ? `<h3 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h3>` : `<h3><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h3>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
         ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : !isOwn(me) ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
-        <div class="zone-note tip">Secret. You reveal one each time you win; the rest at the end.</div>
       </div>
       <div class="coll-zone">
         <div class="zone-head"><h3>Collection</h3></div>
@@ -7485,7 +7559,7 @@ const { openReplay, showReplay } = __modules["src/client/views/table/replay.ts"]
 const { resultsModal } = __modules["src/client/views/table/results.ts"];
 const { reviewOf } = __modules["src/client/views/table/review.ts"];
 const { pl, seat } = __modules["src/client/views/table/seat.ts"];
-const { firstBar, setTips, tipsShown } = __modules["src/client/views/table/tips.ts"];
+const { firstBar, resetTips, setTips, tipsShown, wireZoneTips, zoneTip } = __modules["src/client/views/table/tips.ts"];
                                                                               
                                                               
 
@@ -7530,9 +7604,8 @@ function lastLine(g      ) {
 function valueBoard(g      , me            , canReveal         ) {
   const aim = canReveal && me.hand ? new Set(me.hand) : null;
   return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
-    <div class="zone-head"><h3>Values</h3><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    <div class="zone-head"><h3>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h3><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
     ${boardHtml(g.chart, g.gemTypes, g.valueDisplay, { aim })}
-    <p class="zone-note tip">Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.</p>
   </section>`;
 }
 
@@ -7584,14 +7657,13 @@ function renderGame(view                          )       {
   // the history keeps its scroll through redraws
   const logEl = document.querySelector('.drawer .log');
   const logScroll = logEl ? logEl.scrollTop : 0;
-  $roomInfo.innerHTML = railHtml(view, g);
-  $app.innerHTML = `${watch ? '' : firstBar()}
+  $roomInfo.innerHTML = railHtml(view, g) + (watch ? '' : firstBar());
+  $app.innerHTML = `
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>
       <section class="zone missions-zone" aria-label="Missions">
-        <div class="zone-head"><h3>Missions</h3></div>
+        <div class="zone-head"><h3>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h3></div>
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
-        <p class="zone-note tip">The first player to collect the gems shown takes the card; it scores at the end.</p>
       </section>
       ${stage(g, onAuction, helpable)}
       ${valueBoard(g, me, canReveal)}
@@ -7670,6 +7742,7 @@ function renderGame(view                          )       {
   on('tipBtn', () => setTips(!tipsShown()));
   on('tipsYes', () => setTips(true));
   on('tipsNo', () => setTips(false));
+  wireZoneTips();
   wireRules();
   wireKeys();
   const toggleHelp = (open         ) => {
@@ -7718,6 +7791,7 @@ function resetTable() {
   drawerOpen = false;
   resultsHidden = false;
   lotHelpRound = null;
+  resetTips();
   resetBid();
 }
 /** A refused move (every refusal shows an error): the table stops showing it as made. */
