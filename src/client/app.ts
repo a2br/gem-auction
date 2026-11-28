@@ -2600,21 +2600,92 @@ function rpSeat(st: Snapshot, p: Player, fr: ReviewRound | null, g: View, end: b
   </div>`;
 }
 
-function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeof replay>) {
+// One step of the replay (i = round index, rounds.length = the end), with the
+// parts whose height changes from round to round as HTML.
+function rpFrame(view: AnyView, g: View, rev: Review, i: number) {
   const R = rev.rounds.length;
-  const idx = Math.max(0, Math.min(R, rp.idx));
-  rp.idx = idx;
-  const fr = idx === R ? null : rev.rounds[idx];
+  const fr = i === R ? null : rev.rounds[i];
   const end = !fr;
   const st = fr ? fr.start : rev.final;
   const a = fr && fr.auction;
   const nameOf = (id: string) => displayName(playerIn(st, id).name);
+  const myIdx = Math.max(0, st.players.findIndex((p) => p.id === g.me));
+  const order = st.players.slice(myIdx).concat(st.players.slice(0, myIdx));
+  const story = fr ? rpStory(st, fr, rev, g) : rpEndStory(st, g);
+  const claimed = new Map((fr ? fr.claimed : []).map((c) => [c.mission.id, c.playerId]));
+  const ghosts = end ? null : Object.fromEntries(g.gemTypes.map((t) => [t, st.players.reduce((n, p) => n + p.hand.filter((x) => x === t).length, 0)]));
+  return {
+    fr, end, st, a, nameOf, order,
+    seats: order.map((p) => rpSeat(st, p, fr, g, end, view.seats.find((s) => s.id === p.id)?.bot)).join(''),
+    story: `<h4 class="rp-head">${story.head}</h4>
+      <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
+    missions: st.missions.map((m) => { const by = claimed.get(m.id); return `<div class="rp-mission ${by !== undefined ? 'claimed' : ''}">${missionCard(m, null)}${by !== undefined ? `<span class="rp-claim">→ ${esc(nameOf(by))}</span>` : ''}</div>`; }).join('') || '<span class="empty-zone">All claimed</span>',
+    values: `<div class="zone-head"><h3>Values</h3><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+      ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
+      <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>`,
+  };
+}
+
+// Stepping through the replay moves nothing but what the round changed. The
+// parts whose height changes from round to round (the seats as collections
+// wrap, the story under the auction, the missions as they are claimed, the
+// value board) each keep the height of their tallest round, so the auction
+// cards between them hold still. Measured once per replay and width: every
+// round's version is laid out out of sight at that part's width. Not on
+// phones: there the auction comes first with nothing above it that changes,
+// and a story kept as tall as the longest would leave a gap under most.
+const RP_PINS = [['seats', '.rp-seats'], ['story', '.rp-story'], ['missions', '.missions-zone .mission-grid'], ['values', '.zone.values']] as const;
+type RpPart = (typeof RP_PINS)[number][0];
+let rpPinned: { key: string; h: Record<RpPart, number> } | null = null;
+let rpRepin: (() => void) | null = null; // the replay on screen, measured again after a resize
+
+function pinReplay(view: AnyView, g: View, rev: Review, key: string | null) {
+  const root = document.querySelector<HTMLElement>('.replay');
+  if (!root) return;
+  const parts = RP_PINS.map(([k, sel]) => [k, root.querySelector<HTMLElement>(sel)] as const);
+  if (matchMedia('(max-width: 720px)').matches) {
+    for (const [, el] of parts) if (el) el.style.minHeight = '';
+    return;
+  }
+  const widthsNow = () => parts.map(([, el]) => (el ? el.getBoundingClientRect().width : 0));
+  let frames: ReturnType<typeof rpFrame>[] | null = null;
+  for (let pass = 0; pass < 2; pass++) {
+    const widths = widthsNow();
+    const layout = `${key}|${widths.map((w) => w.toFixed(1)).join(',')}`;
+    if (!rpPinned || rpPinned.key !== layout) {
+      frames ||= Array.from({ length: rev.rounds.length + 1 }, (_, i) => rpFrame(view, g, rev, i));
+      const box = document.createElement('div');
+      box.className = 'rp-sizer';
+      box.setAttribute('aria-hidden', 'true');
+      box.innerHTML = frames.map((f) => parts.map(([k, el], j) => (el ? `<div class="${el.className}" data-part="${k}" style="width:${widths[j]}px">${f[k]}</div>` : '')).join('')).join('');
+      root.append(box);
+      const h: Record<RpPart, number> = { seats: 0, story: 0, missions: 0, values: 0 };
+      box.querySelectorAll<HTMLElement>('[data-part]').forEach((el) => {
+        const k = el.dataset.part as RpPart;
+        h[k] = Math.max(h[k], Math.ceil(el.getBoundingClientRect().height));
+      });
+      box.remove();
+      rpPinned = { key: layout, h };
+    }
+    for (const [k, el] of parts) if (el) el.style.minHeight = `${rpPinned.h[k]}px`;
+    // the taller page can bring a scrollbar, which narrows every part: then measure again
+    if (widthsNow().every((w, j) => w === widths[j])) break;
+  }
+}
+let rpResizeTimer: number | undefined;
+window.addEventListener('resize', () => {
+  clearTimeout(rpResizeTimer);
+  rpResizeTimer = setTimeout(() => { if (replay && rpRepin) rpRepin(); }, 150);
+});
+
+function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeof replay>) {
+  const R = rev.rounds.length;
+  const idx = Math.max(0, Math.min(R, rp.idx));
+  rp.idx = idx;
+  const { fr, end, st, nameOf, order, ...parts } = rpFrame(view, g, rev, idx);
   spot = '';
   document.title = `Replay · ${fr ? `Round ${fr.round}` : 'End'} · Gem Auction`;
   const focusId = document.activeElement && document.activeElement.id;
-
-  const myIdx = Math.max(0, st.players.findIndex((p) => p.id === g.me));
-  const order = st.players.slice(myIdx).concat(st.players.slice(0, myIdx));
 
   const chip = (r: ReviewRound, i: number) => {
     const x = r.auction;
@@ -2626,7 +2697,6 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
   const timeline = `<nav class="rp-time" aria-label="Rounds"><div class="rp-strip">${rev.rounds.map(chip).join('')}
     <button class="rp-chip k-end ${end ? 'on' : ''}" id="rpf-${R}" data-frame="${R}" aria-label="End of the game" ${end ? 'aria-current="step"' : ''}><span class="rp-cr">End</span><span class="rp-cw">${ICON.crown}</span><span class="rp-ci"></span></button></div></nav>`;
 
-  const story = fr ? rpStory(st, fr, rev, g) : rpEndStory(st, g);
   const lot = fr ? st.lot : null;
   const stake = stakeSlots(st, lot);
   const stage = `<section class="zone stage rp-stage" aria-label="Auction">
@@ -2640,24 +2710,14 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
       </div>
       ${deck(st.gemDeck.length, 'gemback', 'Gem deck', 'gemdeck')}
     </div>
-    <div class="rp-story" aria-live="polite">
-      <h4 class="rp-head">${story.head}</h4>
-      <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-    </div>
+    <div class="rp-story" aria-live="polite">${parts.story}</div>
   </section>`;
 
-  const claimed = new Map((fr ? fr.claimed : []).map((c) => [c.mission.id, c.playerId]));
   const missions = `<section class="zone missions-zone" aria-label="Missions">
     <div class="zone-head"><h3>Missions</h3></div>
-    <div class="mission-grid">${st.missions.map((m) => { const by = claimed.get(m.id); return `<div class="rp-mission ${by !== undefined ? 'claimed' : ''}">${missionCard(m, null)}${by !== undefined ? `<span class="rp-claim">→ ${esc(nameOf(by))}</span>` : ''}</div>`; }).join('') || '<span class="empty-zone">All claimed</span>'}</div>
+    <div class="mission-grid">${parts.missions}</div>
   </section>`;
-
-  const ghosts = end ? null : Object.fromEntries(g.gemTypes.map((t) => [t, st.players.reduce((n, p) => n + p.hand.filter((x) => x === t).length, 0)]));
-  const values = `<section class="zone values" aria-label="Value board">
-    <div class="zone-head"><h3>Values</h3><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
-    ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
-    <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>
-  </section>`;
+  const values = `<section class="zone values" aria-label="Value board">${parts.values}</section>`;
 
   const nav = `<div class="rp-nav">
     <button id="rpPrev" ${idx === 0 ? 'disabled' : ''} aria-label="Previous round">${ICON.left}<span class="lbl">Previous</span></button>
@@ -2670,12 +2730,15 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
     <div class="tools"><button class="small ghost icon" id="closeReplay" title="Back to the results (Esc)" aria-label="Close the replay">${ICON.close}<span class="lbl">Close replay</span></button></div>`;
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
     ${timeline}
-    <section class="rp-seats" aria-label="Players, clockwise">${order.map((p) => rpSeat(st, p, fr, g, end, view.seats.find((s) => s.id === p.id)?.bot)).join('')}</section>
+    <section class="rp-seats" aria-label="Players, clockwise">${parts.seats}</section>
     ${missions}
     ${stage}
     ${values}
     ${nav}
   </div>`;
+
+  rpRepin = () => pinReplay(view, g, rev, rp.key);
+  rpRepin();
 
   const on = (id: string, fn: () => void) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
   on('closeReplay', closeReplay);
