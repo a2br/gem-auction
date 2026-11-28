@@ -68,6 +68,13 @@ export interface LastAuction {
 
 export interface LogEntry { round: number; text: string }
 
+/** A finished round as everyone at the table saw it: what the history shows. */
+export interface PastRound {
+  auction: LastAuction;
+  /** Missions taken at the end of the round. */
+  claimed: { playerId: string; mission: Mission }[];
+}
+
 export interface Score {
   id: string;
   name: string;
@@ -107,6 +114,8 @@ export interface GameState {
   pendingReveal: string | null;
   lastAuction: LastAuction | null;
   log: LogEntry[];
+  /** Every finished round, in order. Games saved before it existed have none: their history is the log. */
+  pastRounds?: PastRound[];
   result: Result | null;
   /** Secret until the game is over. Games saved before records existed have none. */
   record?: GameRecord;
@@ -124,8 +133,8 @@ export interface GameRecord {
   actions: { playerId: string; action: Action }[];
 }
 
-/** A copy of the game state without its log and record, which only grow. */
-export type Snapshot = Omit<GameState, 'log' | 'record'>;
+/** A copy of the game state without its log, past rounds and record, which only grow. */
+export type Snapshot = Omit<GameState, 'log' | 'pastRounds' | 'record'>;
 
 /** One round of a game, looked back on (engine.review). */
 export interface ReviewRound {
@@ -217,6 +226,8 @@ export interface View {
   me: string | null;
   players: PlayerView[];
   log: LogEntry[];
+  /** Every finished round (nothing in them is secret); null for games saved before they were kept. */
+  pastRounds: PastRound[] | null;
   result: Result | null;
   /** Only once the game is over, since it holds the seed and the sealed bids. */
   record: GameRecord | null;

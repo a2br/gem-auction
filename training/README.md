@@ -1,72 +1,93 @@
 # Self-play bots
 
-The computer players are a weighted sum whose weights were evolved by a genetic algorithm that only plays against itself. The four difficulty levels are checkpoints of one training run: Expert is its best champion, and the easier levels are the same run's champions from earlier generations.
+Bots are a weighted sum whose weights a genetic algorithm evolves by self-play. The four levels are checkpoints of one run: Expert is its best champion, easier levels are earlier generations' champions.
 
-## This folder
+## Folder
 
-Training stands apart from the game. It imports the game code (`src/game`: the rules engine and the bot's policy) and nothing else of the app, nothing in the app imports it (`test/architecture.test.ts` checks both), and it has its own type-check config (`tsconfig.json`, part of `npm run typecheck`). The one thing it gives the game is `src/game/bots/levels.ts`, which `levels.ts` writes.
+Imports only `src/game` (engine, bot policy); nothing imports it (`test/architecture.test.ts`). Own `tsconfig.json`, part of `npm run typecheck`. Its only output to the game is `src/game/bots/levels.ts`, written by `levels.ts`.
 
-- `train.ts`: the genetic algorithm. `levels.ts`: picks the difficulty levels from its checkpoints.
-- `agents.ts` (players, and playing one game), `pool.ts` (games on worker threads), `lib.ts` (run files, ratings).
-- `benchmarks/`: earlier bots kept to measure against, `v1.ts` (the previous self-play bots) and `classic.ts` (the old hand-tuned bot).
-- `eval/`: `arena.ts` (seeded games between any mix of levels) and `exploiters.ts` (how often simple strategies beat the bots).
-- `results/`: what the last runs measured. `runs/` (ignored by git): the training runs themselves.
+- `train.ts`: genetic algorithm. `levels.ts`: picks levels from checkpoints.
+- `agents.ts` (players, one game), `pool.ts` (worker threads), `lib.ts` (run files, ratings).
+- `benchmarks/`: `v1.ts` (previous self-play bots), `classic.ts` (old hand-tuned bot), `edition1.ts` (levels evolved on edition-1 cards).
+- `eval/`: `arena.ts` (seeded games, any mix of levels), `exploiters.ts` (simple strategies vs bots).
+- `results/`: latest measurements. `runs/` (git-ignored): training runs.
 
-## The bot (`src/game/bots/policy.ts`)
+## Policy (`src/game/bots/policy.ts`)
 
-Every bid is a weighted sum of a few numbers the seat can see, all in coins, rounded and kept between 0 and what it may bid:
+Each bid = weighted sum of seat-visible features in coins, rounded and clamped to [0, max bid].
 
 | Decision | Features |
 |---|---|
-| Treasure (8) | a constant 10 · expected worth of the gems · worth × share of the game gone · rewards of missions the lot completes for me · rewards of missions it moves forward × share of their gems it adds · my coins per gem I can expect to win × gems in the lot · coins at the table per gem left × gems in the lot · coins of the richest rival |
-| Investment (4) | a constant 10 · the bonus · my coins · my coins × share of the game gone |
-| Loan (4) | a constant 10 · the amount · my coins per gem I can expect to win · amount × share of the game gone |
-| Reveal (2) | for each colour in hand, its next value step × how many of it I have collected, and × the most any rival has; the highest score is revealed |
+| Treasure (8) | constant 10 · gems' expected worth · worth × game fraction elapsed · rewards of missions the lot completes · rewards of missions it advances × fraction of their gems added · my coins per gem I expect to win × lot size · table coins per gem left × lot size · richest rival's coins |
+| Investment (4) | constant 10 · bonus · my coins · my coins × fraction elapsed |
+| Loan (4) | constant 10 · amount · my coins per gem I expect to win · amount × fraction elapsed |
+| Reveal (2) | per colour in hand: next value step × my collected count, and × the max any rival has; reveal the top score |
 
-18 weights, each in [-1.5, 1.5]. The expected worth is exact: every hand gem ends up in the value display, so how many of a colour are hidden in other hands is hypergeometric. The bot only reads `viewFor()` output, so it sees what its seat could see, and it is deterministic.
+18 weights in [-1.5, 1.5]. Expected worth is exact: all hand gems end up revealed, so hidden counts are hypergeometric. Reads only `viewFor()`; deterministic.
 
 ## Training (`train.ts`)
 
-- 64 random weight sets. Each generation, every set plays 120 games at random tables of 3 to 5 with a random value chart; 35% of tables give one seat to a champion from the hall of fame (the best set of every earlier generation).
-- Fitness: the share of the table it finished ahead of (ties count half).
-- Next generation: the 4 best unchanged, 2 fresh random sets, the rest children of tournament-selected parents (tournament of 3; each weight from either parent; each weight mutates with probability 0.2 by Gaussian noise of 4% of its range).
-- Every generation's champion is saved as a checkpoint. It also plays 300 games against the previous bots (v1 Expert, in `benchmarks/v1.ts`) to plot progress; that number is never used for selection.
+- Population 64 random weight sets. Per generation each plays 120 games at random 3–5 player tables and random charts; 35% of tables seat one hall-of-fame champion (best of each earlier generation).
+- Fitness: share of the table finished ahead of (ties ½).
+- Next generation: top 4 kept, 2 fresh random, rest children of tournament-3 parents (uniform crossover; per-weight mutation p = 0.2, Gaussian σ = 4% of range).
+- Each generation's champion is checkpointed and plays 300 games vs v1 Expert for progress plots (not used for selection).
 
-## Levels (`levels.ts`)
+## Level selection (`levels.ts`)
 
-1. Champions from 31 generations of every run, the old hand-tuned bot (`benchmarks/classic.ts`) and the four v1 levels meet in a 200,000-game tournament at random tables. A Bradley-Terry model fitted on every pair's finishing order gives ratings, with the old hand-tuned bot fixed at 1500 (100 points ≈ 64% odds of finishing ahead).
-2. Expert is the best-rated checkpoint. Hard, Medium and Easy are earlier checkpoints of the same run, each the one rated closest to 100 points below the level above.
-3. Each level plays against three of the level below and against v1 Experts, at 3, 4 and 5 players; Expert and v1 Expert also play two each at 4-player tables. Each check is 2,400 games per player count.
+1. **Tournament**: 600,000 games at random tables between 66 champions per run (generations 0–40, then sparser, plus the last), the classic bot, the four v1 and four edition-1 levels. Bradley-Terry ratings from finishing order, classic fixed at 1500 (+100 ≈ 64% odds of finishing ahead); one rating overall and one per table size.
+2. **Pick**: Expert = best-rated checkpoint. Hard, Medium, Easy = earlier checkpoints of the same run, each minimising the worst miss from 100 below the level above across 3, 4 and 5 players. (Overall rating alone fails: seed 1 gen 20 rates 1626 at 3p, 1447 at 5p; picked as Medium it beat Hard 57% to 40% at a 3p Hard/Medium/Easy table.)
+3. **Check** (2,400 games per player count): each level vs three of the level below and vs v1 Experts at 3/4/5 players; Expert also vs v1 and edition-1 Experts, 1-vs-3 both ways and 2-vs-2 at 4 players.
 
-It writes `src/game/bots/levels.ts`, which the bot registry (`src/game/bots/index.ts`) reads, and `results/levels.json`.
+Writes `src/game/bots/levels.ts` (read by `src/game/bots/index.ts`) and `results/levels.json`.
 
-## Results (3 runs × 1,000 generations)
+## Results: printed cards (edition 2), 3 runs × 1,000 generations
 
-About 2.15 million self-play games per run, two minutes each on a 10-core laptop.
+Retrained because edition-1 levels kept their order on the printed cards but Easy collapsed (1.3% wins at an all-levels table vs 8.1% on its own cards) and Medium nearly matched Hard. ~1.96 M games per run, 2.5–3 min on a 10-core laptop.
 
-- The weighted sum learns more slowly than the v1 formula: champions reach the v1 Expert only after a few hundred generations. Seed 1 against v1 Experts, mean of each 100 generations: 0.59× a fair share in 0–99, 0.89× in 200–299, 0.98× in 300–399, 1.09× in 900–999. All three runs top out at ratings of 1649 to 1657, next to the v1 Expert's 1665.
-- Expert, in words: on a treasure it bids 0.41 × the gems' expected worth, + 0.23 × the rewards of missions they complete, + 0.22 × the rewards of missions they advance, about a coin less, and next to nothing for cash. The v1 formula, built quite differently, capped its bids at 46% of the worth: both evolved bots settled on paying well under half. It bids 1.5 × the bonus minus 9 coins on an investment, plus more of its coins late in the game; and on a loan 2.3 + 0.39 × the amount, less 0.46 × its cash per gem: only when short.
-- Its investment weight on the bonus and both reveal weights sit at the edge of the range. For the reveal only their ratio matters; for investments a wider range might help a little.
+- **Progress**: seed 1 vs v1 Experts (mean per 100 gens): 0.78× fair share (0–99), 1.02× (100–199), 1.21× (400–499), 1.16× (900–999). v1 was evolved on edition 1, so it is a weak yardstick here. Runs peak at 1684–1703, above v1 Expert (1677) and edition-1 Expert (1664).
+- **Expert's rule**: treasure ≈ 0.40 × expected worth + 0.28 × completed-mission rewards + 0.17 × advanced-mission rewards + 0.10 × table coins per gem left × gems − 1 (edition-1 Expert: 0.41, 0.23, 0.22). Investment ≈ 1.03 × bonus − 3 + 0.09 × coins × fraction elapsed (edition 1: 1.5 × bonus − 9 + 0.09 × coins + 0.37 × coins × fraction elapsed). Loan ≈ 0.60 × amount − 1 − 0.15 × cash per gem, slightly less late. Equal reveal weights. No weight at the range edge (edition 1 had two).
 
-| Level | Checkpoint | Rating (v1) | One bot vs three of the level below, 3 / 4 / 5 players | One bot vs three v1 Experts, 4 players |
+| Level | Checkpoint | Rating overall (3 / 4 / 5 p) | 1 vs 3 of level below (3 / 4 / 5 p) | 1 vs 3 v1 Experts (4 p) |
 |---|---|---|---|---|
-| Easy | seed 2, generation 0 | 1360 (1379) | | 0.11× |
-| Medium | seed 2, generation 13 | 1468 (1494) | 2.62× / 2.75× / 2.76× | 0.30× |
-| Hard | seed 2, generation 40 | 1555 (1598) | 1.77× / 1.88× / 2.14× | 0.66× |
-| Expert | seed 2, generation 900 | 1657 (1665) | 1.74× / 1.91× / 2.36× | 1.30× |
+| Easy | seed 1, gen 14 | 1437 (1350 / 1475 / 1438) | | 0.21× |
+| Medium | seed 1, gen 23 | 1537 (1453 / 1553 / 1551) | 2.28× / 2.33× / 3.02× | 0.56× |
+| Hard | seed 1, gen 140 | 1597 (1616 / 1585 / 1600) | 2.02× / 1.63× / 2.14× | 0.96× |
+| Expert | seed 1, gen 500 | 1703 (1722 / 1700 / 1702) | 1.62× / 1.55× / 1.52× | 1.48× |
 
-At a table of all four levels (`node training/eval/arena.ts expert,hard,medium,easy 1000`) Expert wins 58% of games, Hard 22%, Medium 12%, Easy 8%.
+Win rates, printed cards (`node training/eval/arena.ts <bots> 1000`):
 
-Against the v1 Expert it is level, with a slight edge: two of each at 4 players, the new Expert's seats win 1.11× a fair share; one new Expert among v1 Experts wins 1.26× to 1.38×, and one v1 Expert among new Experts 0.99× to 1.04× (3 to 5 players). As a sanity check against an outside bot, we also played Evo4, the strongest of an independently evolved family of bots: one new Expert at a table of three Evo4 wins 1.80× a fair share, as the v1 Expert did.
+| Table | Edition-1 levels | New levels |
+|---|---|---|
+| Expert, Hard, Medium, Easy | 64.5 / 19.2 / 15.0 / 1.3% | 56.9 / 23.6 / 12.3 / 7.3% |
+| Expert, Medium, Easy | 77.0 / 21.5 / 1.6% | 82.4 / 11.3 / 6.3% |
+| Hard, Medium, Easy | 64.9 / 34.3 / 0.9% | 76.7 / 17.4 / 5.9% |
+| Expert, Hard, Medium | 68.9 / 20.9 / 10.2% | 64.1 / 27.7 / 8.2% |
 
-The price of a deterministic linear rule is predictability. No simple strategy reaches a fair share at a table of Experts, but fixed bids come closer than against v1: always bidding 5 gets 0.43× to 0.54× (v1: 0.24× to 0.33×; `results/exploiters-expert.txt`).
+Head-to-head, share of fair (3 / 4 / 5 p; 2-vs-2 at 4 p):
+
+| New Expert vs | 1 new among 3 old | 1 old among 3 new | 2 vs 2 |
+|---|---|---|---|
+| Edition-1 Expert | 1.11× / 1.26× / 1.42× | 0.96× / 0.95× / 0.84× | 1.09× |
+| v1 Expert | 1.43× / 1.48× / 1.46× | 0.75× / 0.76× / 0.86× | 1.17× |
+
+**Exploiters** (`GAMES=1000 node training/eval/exploiters.ts expert`): none reaches a fair share vs Experts. Always-bid-5: 0.17–0.29× (vs edition-1 Experts: 0.43–0.56×). Classic bot: 0.26–0.39× (0.42–0.64×). Strongest is edition-1 Expert, up to 0.99× (previously v1 Expert, up to 1.11×). `results/exploiters-expert.txt` uses 300 games, so numbers can be off by ±0.2 (edition-1 Expert exploiting itself: 0.78–1.13×).
+
+## Edition 1 (`benchmarks/edition1.ts`)
+
+Same method on the earlier cards: 3 runs, 31 champions per run, 200,000-game tournament, levels 100 apart on overall rating. Easy/Medium/Hard/Expert = seed 2 gens 0/13/40/900, rated 1360/1468/1555/1657 (v1 Expert 1665). Took a few hundred generations to reach v1 Expert; ended level with a slight edge (2-vs-2 at 4 p: 1.11×). All-levels table: Expert 58%, Hard 22%, Medium 12%, Easy 8%. 1 Expert vs 3 Evo4 (strongest of an independently evolved family): 1.80× fair share, same as v1 Expert.
 
 ## Reproduce
 
 ```bash
 for s in 1 2 3; do node training/train.ts --seed $s --gens 1000; done
+```
+
+```bash
 node training/levels.ts
+```
+
+```bash
 GAMES=300 node training/eval/exploiters.ts expert > training/results/exploiters-expert.txt
 ```
 
-Run files go to `training/runs/` (ignored by git). Everything is seeded, so the same commands give the same numbers. The options (`--pop`, `--games`, `--sigma`, `--hof`, …) are listed at the top of each script.
+Seeded: same commands, same numbers. Runs go to `training/runs/`. Options (`--pop`, `--games`, `--sigma`, `--hof`, …) are listed at the top of each script.

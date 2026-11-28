@@ -137,11 +137,64 @@ a.brand:hover { background: rgba(255,255,255,.06); }
 #roomInfo { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; justify-content: flex-end; }
 .game-meta { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-2); font-size: 14px; }
 .chip { font: 600 13px/1 var(--mono); letter-spacing: .12em; padding: 6px 9px; border-radius: 8px; background: var(--ink-3); border: 1px solid var(--line-2); color: var(--gold-2); }
-.round { font-weight: 650; color: var(--text); white-space: nowrap; }
-.meter { width: 90px; height: 6px; border-radius: 99px; background: var(--ink-4); overflow: hidden; }
-.meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--gold-2)); border-radius: inherit; }
-.meter-label { white-space: nowrap; color: var(--text-3); font-size: 13px; }
 .tools { display: flex; gap: 2px; margin-left: auto; }
+
+/* In a game the bar is a rail of table pieces (rail.ts), not a site header:
+   the logo alone as a token (home), the room's ticket, the game's clock, and
+   a tray of tools. */
+.topbar:has(.rail) { gap: 10px; padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(10,15,21,.97), rgba(10,15,21,.82)); border-bottom-color: transparent; }
+.topbar:has(.rail) .brand-name { display: none; }
+.topbar:has(.rail) a.brand { margin: 0; padding: 0; width: 40px; height: 40px; justify-content: center; border-radius: 11px; background: var(--ink-2); border: 1px solid var(--line); }
+.topbar:has(.rail) a.brand:hover { border-color: var(--line-2); background: var(--ink-3); }
+.rail { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; }
+/* the room's code on a ticket stub (notched on both sides); a click copies the invite link */
+.ticket {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; min-height: 0; padding: 0 13px; border: 0; border-radius: 5px;
+  font: 700 13px/1 var(--mono); letter-spacing: .16em; color: var(--card-ink); background: linear-gradient(170deg, var(--ivory), var(--ivory-2));
+  -webkit-mask: radial-gradient(circle 5px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 5px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat;
+}
+button.ticket:hover:not(:disabled) { background: var(--ivory-2); border: 0; }
+.ticket.watch { font: 700 11px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; }
+.ticket .ic { width: 15px; height: 15px; }
+.plaque { display: inline-flex; align-items: baseline; gap: 7px; height: 34px; padding: 7px 12px 0; border-radius: 9px; background: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
+.plaque .k { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.plaque b { font: 650 14.5px/1 var(--font); color: var(--text); }
+.rail-note { color: var(--text-3); font-size: 13px; white-space: nowrap; }
+/* the game's clock: the round, ringed by one segment per gem; won gems fill it clockwise */
+.clock { display: flex; align-items: center; gap: 10px; }
+.dial { position: relative; width: 46px; height: 46px; flex-shrink: 0; }
+.dial > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dial .seg { fill: none; stroke-width: 4.2; stroke-linecap: butt; stroke: #3a4d68; }
+.dial .seg.won.g-blue { stroke: var(--blue); } .dial .seg.won.g-green { stroke: var(--green); } .dial .seg.won.g-pink { stroke: var(--pink); }
+.dial .seg.won.g-purple { stroke: var(--purple); } .dial .seg.won.g-yellow { stroke: var(--yellow); }
+.dial .seg.up { stroke: var(--gold-2); opacity: .55; animation: seg-up 1.6s ease-in-out infinite; }
+@keyframes seg-up { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .dial .seg.up { animation: none; } }
+.dial-in { position: absolute; inset: 7px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
+.dial-in b { font: 700 15px/1 var(--font); color: var(--text); }
+.dial-in .ic { width: 15px; height: 15px; color: var(--gold); }
+.clock-cap { display: grid; gap: 3px; white-space: nowrap; }
+.clock-cap b { font: 650 14.5px/1 var(--font); color: var(--text); }
+.clock-cap b .num, .clock.over .clock-cap b { color: var(--gold-2); }
+.clock-cap > span { font-size: 12px; line-height: 1; color: var(--text-3); }
+/* the tray: icon tools; Leave/Quit spell themselves out when armed */
+.tray { align-items: center; padding: 3px; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line); }
+.tray button.icon { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 9px; }
+.tray .lbl { display: none; }
+.tray button.armed, .tray #closeReplay { width: auto; padding: 0 11px; white-space: nowrap; }
+.tray #closeReplay .lbl { display: inline; }
+.tray-sep { width: 1px; height: 20px; margin: 0 3px; background: var(--line-2); }
+/* animation speed: as many chevrons lit as the animations are quick, struck through when off */
+.spd { width: 22px; height: 16px; fill: none; stroke: var(--text-3); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.spd g { opacity: .5; }
+.spd[data-s="slow"] g:nth-of-type(1), .spd[data-s="normal"] g:nth-of-type(-n+2), .spd[data-s="fast"] g { opacity: 1; stroke: var(--gold-2); }
+.spd .strike { display: none; stroke: var(--text-2); }
+.spd[data-s="off"] .strike { display: inline; }
+/* wide screens: the game's clock sits in the middle of the bar */
+@media (min-width: 861px) {
+  .topbar:has(.rail) .rail { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; }
+}
 
 /* phones held sideways: the notch and the rounded corners take the sides */
 main { min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(--topbar-h)); padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
@@ -404,7 +457,6 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .zone-head h3 { display: inline-flex; align-items: center; gap: 6px; }
 .zone-head h3 .ic { width: 14px; height: 14px; }
 .zone-head h3 .muted { text-transform: none; letter-spacing: 0; font-weight: 500; }
-.zone-note { font-size: 12px; color: var(--text-3); margin-top: 8px; }
 
 /* opponents */
 .opps { grid-area: opps; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 12px; }
@@ -532,8 +584,6 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .vslot.next::after { color: var(--text-3); }
 .vval { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
 .vval b { font: 700 24px/1 var(--serif); font-variant-numeric: tabular-nums; }
-.values .zone-note, .missions-zone .zone-note { margin-top: 12px; line-height: 1.45; }
-.table.spot-reveal .values .zone-note { display: none; }
 
 /* your dock */
 .dock {
@@ -554,7 +604,6 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .fan { display: flex; justify-content: center; align-items: flex-end; padding: 4px 6px 6px; flex: 1; min-height: 90px; }
 .fan .pcard { transform: rotate(calc(var(--i) * 6deg)) translateY(calc(var(--i) * var(--i) * 2px)); transform-origin: 50% 140%; transition: transform .18s var(--ease-out), box-shadow .18s; }
 .fan .pcard + .pcard { margin-left: calc(var(--w) * -.22); }
-.hand-zone .zone-note { text-align: center; margin-top: 2px; }
 .coll-zone .seat-coll { gap: 8px 10px; }
 /* nothing won yet: say so rather than show an empty box under its title */
 .coll-zone .seat-coll:empty::before { content: 'Nothing yet'; font-size: 13px; color: var(--text-3); font-style: italic; }
@@ -562,7 +611,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 
 /* prompt: what to do now */
 .dock-prompt { display: flex; min-width: 0; }
-.prompt { flex: 1; display: grid; gap: 12px; align-content: center; padding: 14px 16px; border-radius: 14px; background: rgba(0,0,0,.18); border: 1px solid transparent; }
+.prompt { position: relative; flex: 1; display: grid; gap: 12px; align-content: center; padding: 14px 16px; border-radius: 14px; background: rgba(0,0,0,.18); border: 1px solid transparent; }
 .prompt-main { display: grid; gap: 4px; }
 .prompt-title { font-size: 19px; font-weight: 650; line-height: 1.35; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .prompt-title .muted { font-weight: 500; }
@@ -607,14 +656,37 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .catchup-end .pips i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text-3); transition: background .2s, border-color .2s; }
 .catchup-end .pips i.on { background: var(--gold); border-color: var(--gold); }
 
-/* tips on demand: hidden unless switched on with a "?" */
+/* tips on demand, switched on with a "?". They are laid over the table and
+   take no room, so nothing moves when they come and go: your step's tip
+   floats above your prompt; each board zone gets a "?" in its heading that
+   shows its note on hover, focus or tap. */
 .tip { display: none; }
-.table.tips-on .tip { display: block; }
 .tip-btn { width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 13px; font-weight: 800; background: transparent; border: 1.5px solid var(--line-2); color: var(--text-3); }
 .tip-btn:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: var(--text-3); color: var(--text); }
 .tip-btn.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
-.firstbar { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px 0; color: var(--text-2); font-size: 14px; white-space: nowrap; }
-.firstbar + .table { min-height: calc(100vh - var(--topbar-h) - 46px); min-height: calc(100svh - var(--topbar-h) - 46px); }
+.step-tip, .zone-note-pop {
+  position: absolute; z-index: 30; padding: 9px 12px; border-radius: 12px; background: #1f2c3f; border: 1px solid rgba(242,184,75,.6);
+  color: var(--text); font-size: 13px; font-weight: 500; line-height: 1.45; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal;
+  box-shadow: 0 12px 30px rgba(0,0,0,.5); pointer-events: none;
+}
+/* the arrow, pointing down at what the tip explains */
+.step-tip::after, .zone-note-pop::after { content: ''; position: absolute; left: 16px; bottom: -6px; width: 10px; height: 10px; background: inherit; border: inherit; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.table.tips-on .step-tip { display: block; }
+.step-tip { left: 0; bottom: calc(100% + 26px); width: max-content; max-width: min(420px, 100%); }
+.table.tips-on .zone-tip { display: inline-flex; position: relative; }
+.zone-q { width: 18px; height: 18px; min-height: 0; padding: 0; border-radius: 50%; font-size: 11px; font-weight: 800; letter-spacing: 0; background: transparent; border: 1.5px solid var(--line-2); color: var(--text-3); }
+.zone-q:hover:not(:disabled), .zone-tip.open .zone-q { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
+.zone-note-pop { display: none; left: -12px; bottom: calc(100% + 10px); width: min(270px, calc(100vw - 16px)); transform: translateX(var(--shift, 0px)); }
+.zone-note-pop::after { left: calc(16px - var(--shift, 0px)); }
+.zone-tip:hover .zone-note-pop, .zone-tip.open .zone-note-pop, .zone-q:focus-visible + .zone-note-pop { display: block; }
+.h3-in { display: inline-flex; align-items: center; gap: 6px; }
+/* the first-game offer floats under the top bar (the game's clock holds the
+   bar's middle): the table never moves for it */
+.firstbar {
+  position: fixed; z-index: 26; top: calc(var(--topbar-h) + 8px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 14px; border-radius: 99px; white-space: nowrap;
+  background: #1f2c3f; border: 1px solid var(--line-2); color: var(--text-2); font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+}
 
 /* ---------- "your move" spotlights ----------
    Reveal: the rest of the table dims; your hand lifts and glows, each card
@@ -675,16 +747,56 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .ranking li.win .bar i { background: var(--gold); }
 .total { font: 700 26px/1 var(--serif); text-align: right; }
 
-/* history */
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 28; width: min(380px, 92vw); display: flex; flex-direction: column; background: var(--ink-2); border-left: 1px solid var(--line-2); box-shadow: -20px 0 40px rgba(0,0,0,.4); transform: translateX(105%); transition: transform .22s var(--ease-out); }
+/* history (history.ts): a ledger of the auctions, newest first */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 28; width: min(400px, 94vw); display: flex; flex-direction: column; background: var(--ink-2); border-left: 1px solid var(--line-2); box-shadow: -20px 0 40px rgba(0,0,0,.4); transform: translateX(105%); transition: transform .22s var(--ease-out); }
 .drawer.open { transform: none; }
 .drawer { padding-right: env(safe-area-inset-right); }
-.drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .drawer-head h2 { font: 700 22px/1 var(--serif); }
-.log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 16px calc(20px + env(safe-area-inset-bottom)); }
-.log section { padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
-.log h4 { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--gold-2); margin-bottom: 4px; }
-.log p { font-size: 13.5px; color: var(--text-2); padding: 2px 0; }
+.drawer-head p { margin-top: 4px; }
+.log { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 2px 10px calc(24px + env(safe-area-inset-bottom)); }
+.hx { list-style: none; margin: 0; padding: 0; }
+.hx-round { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 9px; align-items: start; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.05); }
+.hx-r { width: 22px; height: 22px; min-height: 0; margin-top: 2px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font: 700 11px/1 var(--font); font-variant-numeric: tabular-nums; background: var(--ink-3); border: 1px solid var(--line-2); color: var(--text-3); }
+button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-2); background: var(--ink-3); }
+.hx-r .ic { width: 12px; height: 12px; }
+.hx-round.now .hx-r, .hx-round.live .hx-r { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
+.hx-round.end .hx-r { color: var(--gold); border-color: var(--gold); }
+.hx-body { display: grid; gap: 3px; min-width: 0; }
+.hx-main { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 13.5px; color: var(--text-2); }
+.hx-what { min-width: 0; flex: 1; }
+.hx-what b { color: var(--text); }
+.hx-lot { --w: 18px; padding: 0; gap: 0; flex-shrink: 0; }
+.hx-lot b { font: 700 9px/1 var(--font); color: #fff; }
+.pcard.hx-lot .pips { flex-direction: column; gap: 2px; margin: 0; }
+.pcard.hx-lot .pips i { width: 6px; height: 6px; }
+.hx-gems { display: inline-flex; gap: 1px; vertical-align: -3px; }
+.hx-gems .gem { width: 15px; height: 15px; }
+.hx-coin { display: inline-flex; align-items: center; gap: 3px; vertical-align: -1px; }
+.hx-coin .coin { width: 12px; height: 12px; }
+.hx-chips { display: inline-flex; gap: 4px; flex-shrink: 0; margin-left: auto; }
+.hx-chip { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 7px; border-radius: 99px; font-size: 12px; color: var(--text-2); background: rgba(255,255,255,.05); white-space: nowrap; }
+.hx-chip b { color: var(--text); }
+.hx-chip .gem { width: 14px; height: 14px; }
+.hx-chip .to { color: var(--text-3); font-size: 11px; }
+.hx-chip.mission { color: var(--gold-2); background: var(--gold-soft); }
+.hx-chip.mission b { color: var(--gold-2); }
+.hx-chip .ic { width: 12px; height: 12px; color: var(--gold); }
+.hx-chip .pips { display: inline-flex; gap: 2px; margin-right: 3px; }
+.hx-chip .pips i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--text-3); }
+.hx-chip .pips i.on { background: var(--good); border-color: var(--good); }
+.hx-scores { display: flex; flex-wrap: wrap; gap: 2px 7px; }
+.hx-scores > i, .hx-sub > i { font-style: normal; opacity: .6; }
+.hx-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 12px; color: var(--text-3); }
+.hx-sub b { color: var(--text-2); font-weight: 600; }
+.hx-sub .tied b { color: var(--text); font-weight: 700; }
+.hx-throws { letter-spacing: 1px; }
+.hx-tie { padding: 0 6px; border-radius: 4px; font-size: 11px; color: var(--text-2); background: rgba(255,255,255,.06); }
+.hx-win, .hx-win b { color: var(--gold-2) !important; }
+.hx .me { color: var(--good); }
+.hx-round.text .hx-body p { font-size: 12.5px; color: var(--text-2); }
+.hx-empty { padding: 18px 4px; font-size: 13px; }
 
 /* pass-and-play curtain */
 /* centred while it fits; taller than the screen (a phone held sideways), it scrolls instead of losing its top */
@@ -734,7 +846,6 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .lot-explain { left: 50%; top: calc(100% + var(--label-gap) + var(--label-h) + 6px); transform: translateX(-50%); }
 }
 @media (max-width: 860px) {
-  .meter, .meter-label { display: none; }
   .home-top { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 28px; }
   .home-top .hero h1 { font-size: 40px; }
   .home-top .hero-gems { gap: 8px; }
@@ -753,7 +864,25 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .tools button.icon { width: 40px; height: 40px; padding: 0; }
   .tools .ic { width: 20px; height: 20px; }
   .game-meta { gap: 8px; font-size: 13px; }
-  .meter { display: block; width: 44px; }
+  .topbar:has(.rail) { padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); gap: 6px; }
+  .topbar:has(.rail) a.brand { width: 36px; height: 36px; }
+  .rail { gap: 6px; }
+  .ticket { height: 28px; padding: 0 10px; font-size: 12px; letter-spacing: .1em; }
+  .ticket.watch span { display: none; }
+  .plaque { height: 30px; padding: 6px 9px 0; gap: 5px; }
+  .plaque b { font-size: 14px; }
+  .rail-note { display: none; }
+  .tools.tray button.icon { width: 34px; height: 34px; }
+  .tools.tray button.armed { width: auto; padding: 0 10px; }
+  /* "Click again to leave" needs the room: the round steps aside meanwhile */
+  .topbar:has(.tray .armed) :is(.rail, .ticket) { display: none; }
+  /* the ring says how far the game is; the words wait for a wider screen */
+  .dial { width: 40px; height: 40px; }
+  .dial-in { inset: 6px; }
+  .clock { gap: 7px; }
+  .clock-cap > span { display: none; }
+  .clock-cap b { font-size: 14px; }
+  .tray .ic { width: 19px; height: 19px; }
   .home { padding: 22px 14px 40px; gap: 22px; }
   .hero h1, .home-top .hero h1 { font-size: 36px; }
   .home-top { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 0; }
@@ -837,7 +966,6 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   .vval b { font-size: 20px; }
 
   .missions-zone { padding-bottom: 14px; }
-  .values .zone-note, .missions-zone .zone-note { display: none; }
   .mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .pcard.mission { min-height: 74px; padding: 8px 3px 6px; }
   .pcard.mission .req .gem, .pcard.mission .slot { width: 15px; height: 15px; }
@@ -1253,10 +1381,11 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   .topbar { gap: 10px; }
   /* the home page: the title at the top, not centred on the taller column beside it (below the fold) */
   .home-top { align-items: start; }
-  .tools .lbl { display: none; }
-  .tools button.icon { width: 40px; height: 40px; padding: 0; }
-  .tools .ic { width: 20px; height: 20px; }
-  .meter { display: block; width: 56px; }
+  /* the game's rail at its phone sizes, to fit the shorter bar */
+  .topbar:has(.rail) a.brand { width: 36px; height: 36px; }
+  .dial { width: 40px; height: 40px; }
+  .dial-in { inset: 6px; }
+  .tools.tray button.icon { width: 34px; height: 34px; }
   .table {
     grid-template-columns: minmax(0, 1fr) clamp(272px, 40vw, 330px); grid-template-rows: none;
     grid-template-areas: "opps dock" "stage dock" "values dock" "missions dock";
@@ -1270,6 +1399,9 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   .dock.acting { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 24px rgba(242,184,75,.16); }
   .prompt.watch-bar { grid-template-columns: minmax(0, 1fr); }
   .watch-ctl { justify-content: flex-start; }
+  /* the step's tip: the prompt heads the dock here, so the tip hangs under it, pointing up */
+  .step-tip { bottom: auto; top: calc(100% + 10px); }
+  .step-tip::after { bottom: auto; top: -6px; border-width: 1px 0 0 1px; }
   .dock-me { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "purse hand" "coll coll"; }
   .dock .pcard.md { --w: 42px; }
   .fan { min-height: 0; }
@@ -1916,7 +2048,7 @@ __modules["src/game/engine.ts"] = (function () {
 const C = __modules["src/game/config.ts"];
 const { isRecord } = __modules["src/game/util.ts"];
              
-                                                                                                                                  
+                                                                                                                                             
                     
 
 class RuleError extends Error {}
@@ -2003,6 +2135,7 @@ function createGame(players                                                 , op
     pendingReveal: null,
     lastAuction: null,
     log: [],
+    pastRounds: [],
     result: null,
     // Everything needed to deal this exact game again, plus every move made
     // (see "game record" below). Secret until the game is over.
@@ -2198,29 +2331,34 @@ function revealGem(s           , seat        , gem         )      {
   return g;
 }
 
-function claimMissions(s           ) {
+function claimMissions(s           )                       {
   // MISS-1..4. MISS-5 (simultaneous qualification) is UNSPECIFIED; only the auction
   // winner's collection changes in a round so it cannot arise, but if it did the
   // player closest clockwise starting with the auction winner gets it.
   const n = s.players.length;
   const start = s.prevWinner ?? 0;
+  const claimed                       = [];
   for (let k = 0; k < n; k++) {
     const p = s.players[(start + k) % n];
     for (const m of s.missions.slice()) {
       if (C.missionDone(m, p.gems)) {
         s.missions = s.missions.filter((x) => x !== m);
         p.missions.push(m);
+        claimed.push({ playerId: p.id, mission: m });
         log(s, `${p.name} completes a mission (${missionText(m)}) worth ${m.reward}.`);
       }
     }
   }
+  return claimed;
 }
 
 const missionText = (m         ) => (C.isAnyMission(m) ? C.anyMissionText(m.groups) : C.missionNeeds(m).map(([g, c]) => `${c}× ${g}`).join(', '));
 
 function finishRound(s           )       {
   s.pendingReveal = null;
-  claimMissions(s); // step 5
+  const claimed = claimMissions(s); // step 5
+  // the history; lastAuction is this round's (awardLot set it, nothing changes it after)
+  if (s.pastRounds && s.lastAuction) s.pastRounds.push({ auction: { ...s.lastAuction }, claimed });
   if (gemsLeft(s) === 0) return endGame(s); // END-1
   startRound(s);
 }
@@ -2328,6 +2466,7 @@ function viewFor(s           , playerId               )       {
       bidCap: s.phase === 'bidding' ? bidCap(s, p) : null,
     })),
     log: s.log.slice(-80),
+    pastRounds: s.pastRounds ?? null,
     result: s.result,
     // The record holds the seed (hence every hand and the deck order) and the
     // sealed bids, so it is only shown once nothing is secret any more.
@@ -2343,7 +2482,7 @@ function viewFor(s           , playerId               )       {
 // happened. A record without an edition is from before editions: edition 1.
 
 const snapshot = (s           )           => {
-  const { log: _log, record: _record, ...rest } = s; // the log and record only grow; not needed per round
+  const { log: _log, pastRounds: _past, record: _record, ...rest } = s; // these only grow; not needed per round
   return JSON.parse(JSON.stringify(rest));
 };
 
@@ -2603,46 +2742,46 @@ __modules["src/game/bots/levels.ts"] = (function () {
 const LEVELS                        = {
   easy: {
     name: 'Easy',
-    rating: 1360,
-    from: 'seed2, generation 0',
+    rating: 1437,
+    from: 'seed1, generation 14',
     weights: {
-      treasure: [1.0287, 0.7582, 0.4940, 0.4822, -0.7734, 0.8966, -1.4094, -0.4925],
-      invest: [-0.1277, 0.1120, 0.7280, 0.0924],
-      loan: [-0.4589, -0.7657, -0.8834, 0.8536],
-      reveal: [0.9117, -0.3428],
+      treasure: [0.2364, 0.2199, -0.3137, -0.0200, 0.3091, 0.1402, 0.5345, -0.2078],
+      invest: [-1.3119, 1.5000, 0.1902, 1.0716],
+      loan: [-0.7209, -0.5577, -1.0118, -0.5061],
+      reveal: [0.5629, -1.2138],
     },
   },
   medium: {
     name: 'Medium',
-    rating: 1468,
-    from: 'seed2, generation 13',
+    rating: 1537,
+    from: 'seed1, generation 23',
     weights: {
-      treasure: [-0.0231, 0.1559, 0.4767, 0.4629, 0.1002, -0.2535, 0.8203, -0.0851],
-      invest: [0.5404, 0.7824, -0.0423, -0.5207],
-      loan: [-0.4553, -0.4757, -0.3982, 0.1619],
-      reveal: [0.3409, 0.2804],
+      treasure: [0.0673, 0.2775, -0.2064, 0.1269, 0.3501, -0.0352, 0.5345, -0.1442],
+      invest: [-0.9368, 1.5000, 0.0489, 0.9367],
+      loan: [-0.0115, 0.4263, -0.4024, -0.1966],
+      reveal: [0.7251, 0.3636],
     },
   },
   hard: {
     name: 'Hard',
-    rating: 1555,
-    from: 'seed2, generation 40',
+    rating: 1597,
+    from: 'seed1, generation 140',
     weights: {
-      treasure: [0.0790, 0.3573, 0.1755, 0.1896, 0.2769, -0.1144, 0.2873, -0.0851],
-      invest: [0.4729, 0.8773, -0.1872, 0.2834],
-      loan: [-0.4884, -0.5788, -0.0458, 0.1096],
-      reveal: [0.4203, 0.5166],
+      treasure: [-0.0971, 0.3954, 0.0110, 0.2204, 0.1832, -0.0697, 0.2254, -0.0162],
+      invest: [-1.5000, 1.4962, 0.1081, 0.5527],
+      loan: [0.2993, 0.4182, -0.1837, -0.2247],
+      reveal: [0.9314, 0.7037],
     },
   },
   expert: {
     name: 'Expert',
-    rating: 1657,
-    from: 'seed2, generation 900',
+    rating: 1703,
+    from: 'seed1, generation 500',
     weights: {
-      treasure: [-0.0858, 0.4140, -0.0090, 0.2280, 0.2153, 0.0509, 0.0277, 0.0329],
-      invest: [-0.8946, 1.5000, 0.0930, 0.3662],
-      loan: [0.2270, 0.3861, -0.4584, 0.0098],
-      reveal: [1.5000, 1.2520],
+      treasure: [-0.1051, 0.3987, -0.0008, 0.2822, 0.1733, 0.0473, 0.1037, 0.0075],
+      invest: [-0.3054, 1.0262, -0.0192, 0.0930],
+      loan: [-0.1066, 0.6038, -0.1547, -0.1500],
+      reveal: [0.9876, 0.9888],
     },
   },
 };
@@ -4139,33 +4278,29 @@ const { hasGame, page, store } = __modules["src/client/state.ts"];
 const { create: createAnim } = __modules["src/client/ui/anim.ts"];
 const { lotCard } = __modules["src/client/ui/cards.ts"];
 const { $app, PHONE_LAYOUT } = __modules["src/client/ui/dom.ts"];
-const { cap, esc } = __modules["src/client/ui/html.ts"];
+const { esc } = __modules["src/client/ui/html.ts"];
                                              
                                           
 
 const fx = createAnim({ esc, lotCard });
-const SPEEDS = { normal: 1, slow: 1.6, fast: 0.5, off: 0 };
+// in the order the button steps through them (its chevrons climb, then off)
+const SPEEDS = { slow: 1.6, normal: 1, fast: 0.5, off: 0 };
                                  
 const isSpeed = (s         )             => typeof s === 'string' && Object.hasOwn(SPEEDS, s);
 const savedSpeed = store.getItem('gemauction.speed')
   || (typeof window.matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'normal');
 let speedName        = isSpeed(savedSpeed) ? savedSpeed : 'normal';
 fx.setSpeed(SPEEDS[speedName]);
-const speedLabel = () => cap(speedName);
 /** The animation speed's name ('off': none). */
 const speed = () => speedName;
 /** How long animations take, as a factor (0: animations off). */
 const speedFactor = () => SPEEDS[speedName];
-function cycleSpeed(btn                    ) {
+/** The next animation speed (the button redraws itself). */
+function cycleSpeed() {
   const names = Object.keys(SPEEDS).filter(isSpeed);
   speedName = names[(names.indexOf(speedName) + 1) % names.length];
   store.setItem('gemauction.speed', speedName);
   fx.setSpeed(SPEEDS[speedName]);
-  if (btn) {
-    const l = btn.querySelector('.lbl');
-    (l || btn).textContent = speedLabel();
-    btn.setAttribute('aria-label', `Animation speed: ${speedName}`);
-  }
   if (!SPEEDS[speedName]) { busyUntil = 0; pump(); }
 }
 
@@ -4251,7 +4386,7 @@ function redrawShown() {
   if (shown && shown.game) { draw(shown, false); pump(); }
 }
 
-return { speedLabel, speed, speedFactor, cycleSpeed, snap, lag, draw, enqueue, pump, onReset, resetPacing, showingGame, redrawShown };
+return { speed, speedFactor, cycleSpeed, snap, lag, draw, enqueue, pump, onReset, resetPacing, showingGame, redrawShown };
 })();
 __modules["src/client/play/curtain.ts"] = (function () {
 // Pass and play: the "pass the device to …" screen shown before every secret move.
@@ -4963,30 +5098,87 @@ function seat(g      , p            , kind                           , follow = 
 return { EMO, RPS_CHOICES, pl, isOwn, seatTag, bidSlot, seat };
 })();
 __modules["src/client/views/table/tips.ts"] = (function () {
-// Tips: one-line explanations under your prompts and on the board, off by
-// default. Players who never chose get a dismissible first-game offer.
+// Tips: explanations laid over the table, off by default. Players who never
+// chose get a dismissible first-game offer. Nothing on the table moves when
+// tips are switched on or off: the step's tip floats above your prompt, and
+// each board zone gets a "?" in its heading that shows its note on hover or
+// tap.
 
 const { store } = __modules["src/client/state.ts"];
 const { $$, $app } = __modules["src/client/ui/dom.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 
 const tipBtn = () => `<button class="tip-btn ${tipsOn ? 'on' : ''}" id="tipBtn" aria-pressed="${tipsOn}" title="${tipsOn ? 'Hide tips' : 'Explain'}" aria-label="Explain this step">?</button>`;
-const tip = (text        ) => `<div class="prompt-sub tip">${text}</div>`;
+/** The tip of your current step: a callout above your prompt. */
+const tip = (text        ) => `<div class="tip step-tip" role="note">${text}</div>`;
+
+// The board zone whose note was opened with a tap (hover needs no state).
+let openZone                = null;
+/** A "?" for a zone heading and the note it shows; only there while tips are on. */
+const zoneTip = (key        , text        ) => `<span class="tip zone-tip ${openZone === key ? 'open' : ''}" data-zone-tip="${key}">`
+  + `<button class="zone-q" aria-label="What is this?" aria-expanded="${openZone === key}">?</button>`
+  + `<span class="zone-note-pop" role="tooltip">${text}</span></span>`;
+// A note that would run off the screen is nudged back in (its arrow still
+// points at its "?").
+const fit = (z             ) => {
+  const pop = z.querySelector             ('.zone-note-pop');
+  if (!pop) return;
+  pop.style.setProperty('--shift', '0px');
+  pop.style.display = 'block';
+  const r = pop.getBoundingClientRect();
+  pop.style.display = '';
+  const over = r.right - (document.documentElement.clientWidth - 8);
+  const dx = over > 0 ? -over : r.left < 8 ? 8 - r.left : 0;
+  pop.style.setProperty('--shift', `${Math.round(dx)}px`);
+};
+const showZone = (key               ) => {
+  openZone = key;
+  $$('[data-zone-tip]').forEach((z) => {
+    const on = z.dataset.zoneTip === key;
+    z.classList.toggle('open', on);
+    z.querySelector('.zone-q')?.setAttribute('aria-expanded', String(on));
+    if (on) fit(z);
+  });
+};
+let closesOnTap = false;
+/** Wires the zone "?" buttons of the table just drawn. */
+function wireZoneTips() {
+  if (!closesOnTap) {
+    closesOnTap = true;
+    // a tap anywhere else closes the open note
+    document.addEventListener('click', (e) => {
+      if (openZone && !(e.target instanceof Element && e.target.closest('[data-zone-tip]'))) showZone(null);
+    });
+  }
+  $$('[data-zone-tip]').forEach((z) => {
+    z.onmouseenter = () => fit(z);
+    z.addEventListener('focusin', () => fit(z));
+    if (z.classList.contains('open')) fit(z);
+  });
+  $$('[data-zone-tip] .zone-q').forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    const key = (b.parentElement               ).dataset.zoneTip ?? null;
+    showZone(openZone === key ? null : key);
+  }));
+}
 let tipsOn = store.getItem('gemauction.tips') === '1';
 const tipsShown = () => tipsOn;
 const firstBar = () => (store.getItem('gemauction.tips') === null
   ? `<div class="firstbar" role="note"><span>First game?</span><button class="small primary" id="tipsYes">Turn on tips</button><button class="small ghost" id="rulesBtn3">Rules</button><button class="small ghost icon" id="tipsNo" aria-label="Dismiss">${ICON.close}</button></div>` : '');
 function setTips(v         ) {
   tipsOn = v;
+  if (!v) openZone = null;
   store.setItem('gemauction.tips', v ? '1' : '0');
   const t = $app.querySelector('.table');
   if (t) t.classList.toggle('tips-on', v);
   $$('.tip-btn').forEach((b) => { b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); b.title = v ? 'Hide tips' : 'Explain'; });
-  const fb = $app.querySelector('.firstbar');
+  const fb = document.querySelector('.firstbar');
   if (fb) fb.remove();
 }
+/** Forgets an open zone note (a new game). */
+const resetTips = () => { openZone = null; };
 
-return { tipBtn, tip, tipsShown, firstBar, setTips };
+return { tipBtn, tip, zoneTip, wireZoneTips, tipsShown, firstBar, setTips, resetTips };
 })();
 __modules["src/client/views/table/dock.ts"] = (function () {
 // Your area along the bottom of the table: what to do now, coins, hand and
@@ -5000,7 +5192,7 @@ const { cap, displayName, esc, initial, keycap, list } = __modules["src/client/u
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { reviewOf } = __modules["src/client/views/table/review.ts"];
 const { bidSlot, EMO, isOwn, pl, RPS_CHOICES } = __modules["src/client/views/table/seat.ts"];
-const { tip, tipBtn } = __modules["src/client/views/table/tips.ts"];
+const { tip, tipBtn, zoneTip } = __modules["src/client/views/table/tips.ts"];
                                                                               
                                                         
 
@@ -5156,9 +5348,8 @@ function dock(g          , me            , view         , canReveal         ) {
         <div class="purse-bid">${bidSlot(g, me)}</div>
       </div>
       <div class="hand-zone ${canReveal ? 'pick' : ''}">
-        <div class="zone-head">${watch ? `<h3 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h3>` : `<h3 title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</h3>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
+        <div class="zone-head">${watch ? `<h3 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h3>` : `<h3><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : 'Hand'}</span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h3>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
         ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : !isOwn(me) ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
-        <div class="zone-note tip">Secret. You reveal one each time you win; the rest at the end.</div>
       </div>
       <div class="coll-zone">
         <div class="zone-head"><h3>Collection</h3></div>
@@ -5315,416 +5506,6 @@ function setKeys(open         ) {
 }
 
 return { keysShown, keysModal, wireKeys, setKeys };
-})();
-__modules["src/client/views/table/replay.ts"] = (function () {
-// The replay of a finished game, round by round, every card face up.
-
-const { localGame } = __modules["src/client/play/local.ts"];
-const { page } = __modules["src/client/state.ts"];
-const { boardHtml, NONE_HELD, PER_TYPE, valueAt } = __modules["src/client/ui/board.ts"];
-const { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } = __modules["src/client/ui/cards.ts"];
-const { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } = __modules["src/client/ui/dom.ts"];
-const { displayName, esc, initial, list } = __modules["src/client/ui/html.ts"];
-const { ICON } = __modules["src/client/ui/icons.ts"];
-const { byColour, judged, netCls, playerIn, reviewCache, reviewOf, signed, worthText } = __modules["src/client/views/table/review.ts"];
-const { EMO, seatTag } = __modules["src/client/views/table/seat.ts"];
-                                                                                                         
-                                              
-
-// The replay: one step per round, showing the table as it was when the lot
-// was turned over (every hand face up), everyone's sealed bid, and what
-// happened; the last step is the end of the game. Faint gems on the value
-// board are those still in hands: they all reach the board by the end.
-let replay                                             = null; // while open; idx = round index, rounds.length = the end
-
-function openReplay(idx        ) {
-  if (!reviewCache.rev) return;
-  replay = { key: reviewCache.key, idx };
-  page.redraw();
-}
-function closeReplay() { replay = null; page.redraw(); }
-function setFrame(i        ) { if (replay) { replay.idx = i; page.redraw(); } }
-const stepReplay = (d        ) => replay && reviewCache.rev && setFrame(Math.max(0, Math.min(reviewCache.rev.rounds.length, replay.idx + d)));
-
-// Each rock-paper-scissors throw and what it did (display only; the engine decided the winner).
-function rpsThrows(history              , nm                          ) {
-  const beats                   = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
-  return history.map((picks) => {
-    const shapes = [...new Set(picks.map((x) => x.choice))];
-    let then = 'again';
-    if (shapes.length === 2) {
-      const win = beats[shapes[0]] === shapes[1] ? shapes[0] : shapes[1];
-      const ws = picks.filter((x) => x.choice === win).map((x) => nm(x.name));
-      then = ws.length === 1 ? `${ws[0]} wins` : `${list(ws)} play on`;
-    }
-    return `<span class="rp-throw">${picks.map((x) => `<span title="${x.choice}">${EMO[x.choice]}</span> ${nm(x.name)}`).join(' · ')} → ${then}</span>`;
-  }).join('');
-}
-
-                                  
-function rpStory(st          , fr             , rev        , g      )                                       {
-  const a = fr.auction;
-  const vals = g.chart.values;
-  const nm = (id        ) => `<b>${esc(displayName(playerIn(st, id).name))}</b>`;
-  const nmByName = (n        ) => `<b>${esc(displayName(n))}</b>`;
-  if (!a) return { head: 'Bidding', lines: [] };
-  const lines              = [];
-  const bids = st.players.map((p)                   => [p.id, a.bids[p.id]]).sort((x, y) => y[1] - x[1]);
-  lines.push(['Bids', bids.map(([id, b]) => `<span class="rp-bid ${id === a.winner ? 'won' : ''}">${nm(id)} <span class="num">${b}</span></span>`).join('')]);
-  const tied = st.players.filter((p) => a.bids[p.id] === a.bid).map((p) => p.id);
-  if (a.tieBreak === 'tie-clockwise') {
-    // a tie broken clockwise always follows an earlier auction, so there is a last winner
-    const prev = st.players[st.prevWinner ?? -1];
-    lines.push(['Tie', `${list(tied.map(nm))} bid ${a.bid}. A tie goes to the tied player closest clockwise after the last auction’s winner, ${nm(prev.id)}: ${nm(a.winner)}.`]);
-  } else if (a.tieBreak === 'rps') {
-    lines.push(['Tie', `${list(tied.map(nm))} bid ${a.bid} in the first auction: rock-paper-scissors.<span class="rp-throws">${rpsThrows(a.rpsHistory || [], nmByName)}</span>`]);
-  }
-  const next = fr.second != null && fr.second < a.bid ? ` <span class="muted">Next highest bid: ${fr.second}.</span>` : '';
-  if (a.lot.kind === 'treasure') lines.push(['Won', `${nm(a.winner)} pays ${a.bid} and takes ${a.taken.map((x) => gem(x)).join(' + ') || 'nothing'}.${next}`]);
-  else if (a.lot.kind === 'loan') lines.push(['Won', `${nm(a.winner)} takes the loan for ${a.bid}: gets ${a.lot.amount} − ${a.bid} = ${a.lot.amount - a.bid} now, repays ${a.lot.amount} at the end.${next}`]);
-  else lines.push(['Won', `${nm(a.winner)} locks ${a.bid} on the investment: it comes back with +${a.lot.amount} at the end.${next}`]);
-  if (a.revealed) {
-    const n0 = st.valueDisplay[a.revealed];
-    const after = valueAt(vals, n0 + 1);
-    lines.push(['Reveal', `${nm(a.winner)} reveals ${gem(a.revealed)} from hand: ${a.revealed} goes from ${valueAt(vals, n0)} to ${after === null ? `nothing (all ${PER_TYPE} revealed, nobody can hold it)` : `${after} per gem`}.`]);
-  } else lines.push(['Reveal', `${nm(a.winner)}’s hand is empty: nothing to reveal.`]);
-  for (const c of fr.claimed) lines.push(['Mission', `${nm(c.playerId)} completes ${missionInline(c.mission)}: +${c.mission.reward} at the end.`]);
-  const finalResult = rev.final.result;
-  if (judged(fr) && finalResult) {
-    const h = fr.hindsight;
-    const R = rev.rounds.length;
-    const txt = a.lot.kind === 'treasure' ? `Worth at the end: ${worthText(fr, finalResult.values)}, for ${a.bid} paid`
-      : a.lot.kind === 'loan' ? `The ${a.lot.amount} is repaid in full, so the loan cost its bid`
-      : `The ${a.bid} locked comes back${R > fr.round ? ` after ${R - fr.round} more round${R - fr.round > 1 ? 's' : ''}` : ''}, with the bonus`;
-    lines.push(['Hindsight', `${txt}: <b class="${netCls(h.net)}">${signed(h.net)}</b> for ${nm(a.winner)}.`]);
-  }
-  const head = a.lot.kind === 'treasure' ? `${nm(a.winner)} wins ${a.taken.map((x) => gem(x)).join(' + ')} for ${a.bid}`
-    : a.lot.kind === 'loan' ? `${nm(a.winner)} takes the loan of ${a.lot.amount} for ${a.bid}`
-    : `${nm(a.winner)} wins the investment (+${a.lot.amount}) for ${a.bid}`;
-  return { head, lines };
-}
-
-function rpEndStory(st          , g      )                                       {
-  const r = st.result;
-  if (!r) return { head: '', lines: [] }; // the end of a finished game has its result
-  const nm = (id        ) => `<b>${esc(displayName(playerIn(st, id).name))}</b>`;
-  const sorted = r.scores.slice().sort((x, y) => y.total - x.total);
-  const best = sorted[0].total;
-  const ws = r.winners.map(nm);
-  const held = st.players.filter((p) => p.hand.length);
-  const out = g.gemTypes.filter((t) => st.valueDisplay[t] >= PER_TYPE);
-  const lines              = [
-    ['Hands', held.length ? `Every hand is revealed onto the value board: ${held.map((p) => `${nm(p.id)} ${p.hand.slice().sort(byColour).map((x) => gem(x)).join('')}`).join(' · ')}.` : 'Every hand was already empty.'],
-    ['Values', `${g.gemTypes.filter((t) => st.valueDisplay[t] < PER_TYPE).map((t) => `${gem(t)} ${r.values[t]}`).join(' · ')}${out.length ? ` · ${out.map((t) => gem(t)).join('')} all ${PER_TYPE} revealed, ${NONE_HELD}` : ''}`],
-    ['Scores', sorted.map((x) => `<span class="rp-bid ${r.winners.includes(x.id) ? 'won' : ''}">${nm(x.id)} <span class="num">${x.total}</span></span>`).join('')],
-  ];
-  return { head: `Game over: ${list(ws)} win${ws.length > 1 ? '' : 's'} with ${best}`, lines };
-}
-
-function rpSeat(st          , p        , fr                    , g      , end         , kind                           ) {
-  const i = st.players.indexOf(p);
-  const a = fr && fr.auction;
-  const bid = a ? a.bids[p.id] : null;
-  const won = !!a && a.winner === p.id;
-  const tiedLost = !!a && !won && bid === a.bid;
-  const L = localGame();
-  const multi = L && L.humans.length > 1;
-  const hand = p.hand.slice().sort(byColour);
-  const out = won && a.revealed ? hand.indexOf(a.revealed) : -1;
-  const result = st.result;
-  const score = end && result ? result.scores.find((x) => x.id === p.id)?.total : null;
-  const token = end ? `<span class="rp-total" title="Final total">${score}</span>`
-    : a ? `<div class="token up ${won ? 'won' : tiedLost ? 'tied' : ''}" title="${esc(displayName(p.name))} bid ${bid}">${bid}</div>` : '';
-  const label = end ? (result && result.winners.includes(p.id) ? 'wins' : 'total')
-    : won ? (a.tieBreak ? 'won the tie' : 'won') : tiedLost ? 'lost the tie' : '';
-  return `<div class="seat-zone rp-seat ${won ? 'won' : ''}">
-    <div class="seat-head">
-      <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
-      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${p.id === g.me && !p.isBot && !multi ? '<span class="tag you">you</span>' : ''}${!end && st.prevWinner === i ? `<span class="crown" title="Won the last auction (ties go clockwise from here)">${ICON.crown}</span>` : ''}</span>
-      ${coins(p.coins)}
-    </div>
-    <div class="seat-status"><span class="bidslot">${token}</span><span class="bidlabel">${label}</span>
-      <span class="seat-hand rp-hand" title="${end ? 'Revealed at the end' : 'Hand (secret during the game)'}"><span class="rp-cap">${end && hand.length ? 'at the end' : 'hand'}</span>${hand.map((h, k) => gemCard(h, `xs ${k === out ? 'rp-out' : ''} ${end ? 'rp-faded' : ''}`, k === out ? 'title="Revealed this round"' : '')).join('') || '<span class="empty-zone">empty</span>'}</span>
-    </div>
-    <div class="seat-coll">${collection(g, p) || '<span class="empty-zone">no collection</span>'}</div>
-  </div>`;
-}
-
-// One step of the replay (i = round index, rounds.length = the end), with the
-// parts whose height changes from round to round as HTML.
-function rpFrame(view         , g      , rev        , i        ) {
-  const R = rev.rounds.length;
-  const fr = i === R ? null : rev.rounds[i];
-  const end = !fr;
-  const st = fr ? fr.start : rev.final;
-  const a = fr && fr.auction;
-  const nameOf = (id        ) => displayName(playerIn(st, id).name);
-  const myIdx = Math.max(0, st.players.findIndex((p) => p.id === g.me));
-  const order = st.players.slice(myIdx).concat(st.players.slice(0, myIdx));
-  const story = fr ? rpStory(st, fr, rev, g) : rpEndStory(st, g);
-  const claimed = new Map((fr ? fr.claimed : []).map((c) => [c.mission.id, c.playerId]));
-  const ghosts = end ? null : Object.fromEntries(g.gemTypes.map((t) => [t, st.players.reduce((n, p) => n + p.hand.filter((x) => x === t).length, 0)]));
-  return {
-    fr, end, st, a, nameOf, order,
-    seats: order.map((p) => rpSeat(st, p, fr, g, end, view.seats.find((s) => s.id === p.id)?.bot)).join(''),
-    story: `<h4 class="rp-head">${story.head}</h4>
-      <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
-    missions: st.missions.map((m) => { const by = claimed.get(m.id); return `<div class="rp-mission ${by !== undefined ? 'claimed' : ''}">${missionCard(m, null)}${by !== undefined ? `<span class="rp-claim">→ ${esc(nameOf(by))}</span>` : ''}</div>`; }).join('') || '<span class="empty-zone">All claimed</span>',
-    values: `<div class="zone-head"><h3>Values</h3><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
-      ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
-      <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>`,
-  };
-}
-
-// Stepping through the replay moves nothing but what the round changed. The
-// parts whose height changes from round to round (the seats as collections
-// wrap, the story under the auction, the missions as they are claimed, the
-// value board) each keep the height of their tallest round, so the auction
-// cards between them hold still. Measured once per replay and width: every
-// round's version is laid out out of sight at that part's width. Not on
-// phones, held upright or sideways (PHONE_LAYOUT): there the auction comes
-// first (in its column) with nothing above it that changes,
-// and a story kept as tall as the longest would leave a gap under most.
-const RP_PINS = [['seats', '.rp-seats'], ['story', '.rp-story'], ['missions', '.missions-zone .mission-grid'], ['values', '.zone.values']]         ;
-                                          
-let rpPinned                                                    = null;
-let rpRepin                      = null; // the replay on screen, measured again after a resize
-
-function pinReplay(view         , g      , rev        , key               ) {
-  const root = document.querySelector             ('.replay');
-  if (!root) return;
-  const parts = RP_PINS.map(([k, sel]) => [k, root.querySelector             (sel)]         );
-  if (matchMedia(PHONE_LAYOUT).matches) {
-    for (const [, el] of parts) if (el) el.style.minHeight = '';
-    return;
-  }
-  const widthsNow = () => parts.map(([, el]) => (el ? el.getBoundingClientRect().width : 0));
-  let frames                                      = null;
-  for (let pass = 0; pass < 2; pass++) {
-    const widths = widthsNow();
-    const layout = `${key}|${widths.map((w) => w.toFixed(1)).join(',')}`;
-    if (!rpPinned || rpPinned.key !== layout) {
-      frames ||= Array.from({ length: rev.rounds.length + 1 }, (_, i) => rpFrame(view, g, rev, i));
-      const box = document.createElement('div');
-      box.className = 'rp-sizer';
-      box.setAttribute('aria-hidden', 'true');
-      box.innerHTML = frames.map((f) => parts.map(([k, el], j) => (el ? `<div class="${el.className}" data-part="${k}" style="width:${widths[j]}px">${f[k]}</div>` : '')).join('')).join('');
-      root.append(box);
-      const h                         = { seats: 0, story: 0, missions: 0, values: 0 };
-      box.querySelectorAll             ('[data-part]').forEach((el) => {
-        const k = el.dataset.part          ;
-        h[k] = Math.max(h[k], Math.ceil(el.getBoundingClientRect().height));
-      });
-      box.remove();
-      rpPinned = { key: layout, h };
-    }
-    for (const [k, el] of parts) if (el) el.style.minHeight = `${rpPinned.h[k]}px`;
-    // the taller page can bring a scrollbar, which narrows every part: then measure again
-    if (widthsNow().every((w, j) => w === widths[j])) break;
-  }
-}
-let rpResizeTimer                    ;
-// After a resize, the replay on screen is measured again (main.ts listens).
-function repinReplaySoon() {
-  clearTimeout(rpResizeTimer);
-  rpResizeTimer = setTimeout(() => { if (replay && rpRepin) rpRepin(); }, 150);
-}
-
-function renderReplay(view         , g      , rev        , rp                            ) {
-  const R = rev.rounds.length;
-  const idx = Math.max(0, Math.min(R, rp.idx));
-  rp.idx = idx;
-  const { fr, end, st, nameOf, order, ...parts } = rpFrame(view, g, rev, idx);
-  document.title = `Replay · ${fr ? `Round ${fr.round}` : 'End'} · Gem Auction`;
-  const focusId = document.activeElement && document.activeElement.id;
-
-  const chip = (r             , i        ) => {
-    const x = r.auction;
-    const what = !x ? '' : x.lot.kind === 'treasure' ? x.taken.map((t) => gem(t)).join('') : x.lot.kind === 'loan' ? `L${x.lot.amount}` : `+${x.lot.amount}`;
-    const label = !x ? `Round ${r.round}` : `Round ${r.round}: ${nameOf(x.winner)} won ${x.lot.kind === 'treasure' ? x.taken.join(' and ') : x.lot.kind === 'loan' ? `the loan of ${x.lot.amount}` : `the investment +${x.lot.amount}`} for ${x.bid}`;
-    return `<button class="rp-chip k-${x ? x.lot.kind : 'none'} ${i === idx ? 'on' : ''}" id="rpf-${i}" data-frame="${i}" title="${esc(label)}" aria-label="${esc(label)}" ${i === idx ? 'aria-current="step"' : ''}>
-      <span class="rp-cr">${r.round}</span><span class="rp-cw">${what}</span><span class="rp-ci">${x ? esc(nameOf(x.winner).slice(0, 3)) : ''}</span></button>`;
-  };
-  const timeline = `<nav class="rp-time" aria-label="Rounds"><div class="rp-strip">${rev.rounds.map(chip).join('')}
-    <button class="rp-chip k-end ${end ? 'on' : ''}" id="rpf-${R}" data-frame="${R}" aria-label="End of the game" ${end ? 'aria-current="step"' : ''}><span class="rp-cr">End</span><span class="rp-cw">${ICON.crown}</span><span class="rp-ci"></span></button></div></nav>`;
-
-  const lot = fr ? st.lot : null;
-  const stake = stakeSlots(st, lot);
-  const stage = `<section class="zone stage rp-stage" aria-label="Auction">
-    <div class="zone-head"><h3>${fr ? `Round ${fr.round} <span class="muted">of ${R}</span>` : 'End of the game'}</h3></div>
-    <div class="stage-row">
-      ${deck(st.auctionDeck.length, 'aucback', 'Auction deck', 'aucdeck')}
-      <div class="lot-slot"><div class="lot-wrap">${lotCard(lot, 'lg')}</div></div>
-      <div class="stage-arrow ${lot && lot.kind === 'treasure' ? '' : 'off'}" aria-hidden="true">${ICON.arrow}</div>
-      <div class="offer ${lot && lot.kind === 'treasure' ? '' : 'idle'}" aria-label="Gem offer">
-        ${[0, 1].map((i) => `<div class="offer-slot ${stake.includes(i) ? 'stake' : ''}">${gemCard(st.gemOffer[i], 'lg')}<span class="slot-label">${i === 0 ? '1st' : '2nd'}</span></div>`).join('')}
-      </div>
-      ${deck(st.gemDeck.length, 'gemback', 'Gem deck', 'gemdeck')}
-    </div>
-    <div class="rp-story" aria-live="polite">${parts.story}</div>
-  </section>`;
-
-  const missions = `<section class="zone missions-zone" aria-label="Missions">
-    <div class="zone-head"><h3>Missions</h3></div>
-    <div class="mission-grid">${parts.missions}</div>
-  </section>`;
-  const values = `<section class="zone values" aria-label="Value board">${parts.values}</section>`;
-
-  const nav = `<div class="rp-nav">
-    <button id="rpPrev" ${idx === 0 ? 'disabled' : ''} aria-label="Previous round">${ICON.left}<span class="lbl">Previous</span></button>
-    <div class="rp-pos"><b>${fr ? `Round ${fr.round}` : 'End'}</b> <span class="muted">${fr ? `of ${R}` : `after ${R} rounds`}</span><span class="rp-keys">← → to step</span></div>
-    <button class="primary" id="rpNext" ${end ? 'disabled' : ''} aria-label="Next round"><span class="lbl">Next</span>${ICON.arrow}</button>
-  </div>`;
-
-  $roomInfo.innerHTML = `
-    <div class="game-meta"><span class="round">Replay</span><span class="meter-label">all cards face up</span></div>
-    <div class="tools"><button class="small ghost icon" id="closeReplay" title="Back to the results (Esc)" aria-label="Close the replay">${ICON.close}<span class="lbl">Close replay</span></button></div>`;
-  enterScreen('replay');
-  $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
-    ${timeline}
-    <section class="rp-seats" aria-label="Players, clockwise">${parts.seats}</section>
-    ${missions}
-    ${stage}
-    ${values}
-    ${nav}
-  </div>`;
-
-  rpRepin = () => pinReplay(view, g, rev, rp.key);
-  rpRepin();
-
-  const on = (id        , fn            ) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
-  on('closeReplay', closeReplay);
-  on('rpPrev', () => stepReplay(-1));
-  on('rpNext', () => stepReplay(1));
-  $$('[data-frame]').forEach((b) => (b.onclick = () => setFrame(Number(b.dataset.frame))));
-  // keep the current round in view in the strip, without scrolling the page
-  const strip = document.querySelector('.rp-strip');
-  const cur = document.getElementById(`rpf-${idx}`);
-  if (strip && cur) strip.scrollLeft = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2;
-  const f = focusId && document.getElementById(focusId);
-  if (f && !('disabled' in f && f.disabled)) f.focus({ preventScroll: true });
-}
-
-const replayOpen = () => !!replay;
-/** Closes the replay without drawing (the screen is being reset). */
-const forgetReplay = () => { replay = null; };
-/** Draws the replay if it is open for this game (true); a replay of another game is closed. */
-function showReplay(view         , g      ) {
-  if (!replay) return false;
-  const rev = reviewOf(g);
-  if (rev && reviewCache.key === replay.key) { renderReplay(view, g, rev, replay); return true; }
-  replay = null; // that game is gone (new game, back to the lobby)
-  return false;
-}
-
-return { openReplay, closeReplay, setFrame, stepReplay, repinReplaySoon, replayOpen, forgetReplay, showReplay };
-})();
-__modules["src/client/keyboard.ts"] = (function () {
-// The keyboard. keys.ts decides what a key means from what is on screen;
-// this reads the page for it and acts, by clicking the same buttons a mouse
-// would, so a key goes through the same checks (a move already sent, a
-// refused move).
-
-const Keys = __modules["src/client/keys.ts"];
-const { curtainShownAt } = __modules["src/client/play/local.ts"];
-const { $app, all, isField } = __modules["src/client/ui/dom.ts"];
-const { closeRules } = __modules["src/client/views/rules.ts"];
-const { keysShown, setKeys } = __modules["src/client/views/shortcuts.ts"];
-const { bidIsFresh, setBidDraft, stepBid, touchBid } = __modules["src/client/views/table/dock.ts"];
-const { closeReplay, replayOpen, setFrame, stepReplay } = __modules["src/client/views/table/replay.ts"];
-const { reviewCache } = __modules["src/client/views/table/review.ts"];
-                                                            
-
-// The pass-the-device screen ignores Enter for this long after it appears,
-// so the previous player's extra Enter can't show the next player's cards.
-const CURTAIN_GUARD = 600;
-const MODALS                                 = { rulesModal: 'rules', keysModal: 'keys' };
-
-function keyContext()             {
-  const a = document.activeElement;
-  const focus = !a || a === document.body ? null : a.id === 'bid' ? 'bid' : isField(a) ? 'field' : 'button';
-  const top = all('.modal', HTMLElement, $app).pop(); // same z-index: the last one is on top
-  // your controls are greyed out (and ignored) once a move is sent
-  const prompt = $app.querySelector('.dock > [data-k="prompt"]');
-  const cards = $app.querySelectorAll('.fan.pick [data-reveal]').length;
-  const curtain = document.querySelector('.curtain');
-  return {
-    table: !!$app.querySelector('.table'),
-    focus,
-    bidFresh: bidIsFresh(),
-    curtain: curtain ? { ready: performance.now() - curtainShownAt() >= CURTAIN_GUARD, peek: !!document.getElementById('curtainCancel') } : null,
-    modal: top ? MODALS[top.id] || (top.dataset.k === 'results' ? 'results' : 'other') : null,
-    replay: replayOpen() && !!$app.querySelector('.replay'),
-    drawer: !!$app.querySelector('.drawer.open'),
-    explainer: !!$app.querySelector('#lotExplain:not(.hidden)'),
-    catchup: !!document.getElementById('skipCatchUp'),
-    watching: !!document.getElementById('watchPause'),
-    move: !prompt || prompt.classList.contains('sent') ? null
-      : document.getElementById('bidBtn') ? { kind: 'bid' }
-        : prompt.querySelector('[data-rps]') ? { kind: 'rps' }
-          : cards ? { kind: 'reveal', cards } : null,
-  };
-}
-
-const LAYER_BUTTONS                                  = { results: 'hideResults', drawer: 'closeDrawer', explainer: 'lotExplainClose', catchup: 'skipCatchUp' };
-function closeLayer(what                                           ) {
-  if (what === 'keys') return setKeys(false);
-  if (what === 'rules') return closeRules();
-  if (what === 'replay') return closeReplay();
-  const btn = document.getElementById(String(LAYER_BUTTONS[what]));
-  if (btn) btn.click();
-}
-
-function runKey(c         ) {
-  const click = (el                            ) => { if (el instanceof HTMLElement && !('disabled' in el && el.disabled)) el.click(); };
-  const box = document.getElementById('bid');
-  const bid = box instanceof HTMLInputElement ? box : null;
-  switch (c.cmd) {
-    case 'curtain-go': return click(document.getElementById('curtainGo'));
-    case 'curtain-cancel': return click(document.getElementById('curtainCancel'));
-    case 'rps': return click($app.querySelector(`.dock [data-rps="${c.arg}"]`));
-    case 'reveal': return click($app.querySelectorAll('.fan.pick [data-reveal]')[c.arg]);
-    case 'bid-submit': return click(document.getElementById('bidBtn'));
-    // focus first: setting the value afterwards leaves the caret at its end
-    case 'bid-type': if (bid) { bid.focus(); setBidDraft(c.arg); bid.value = c.arg; touchBid(); } return;
-    case 'bid-step': if (bid) { bid.focus(); stepBid(c.arg); } return;
-    case 'bid-focus': if (bid) { bid.focus(); bid.select(); touchBid(); } return;
-    case 'blur': { const a = document.activeElement; if (a instanceof HTMLElement || a instanceof SVGElement) a.blur(); return; }
-    case 'close': return closeLayer(c.arg);
-    case 'watch-pause': return click(document.getElementById('watchPause'));
-    case 'toggle':
-      if (c.arg === 'drawer') return click(document.getElementById('openDrawer'));
-      return setKeys(!keysShown());
-    default: // 'swallow': a key the bid box would wrongly accept
-  }
-}
-
-// Every key press goes through keys.ts; in the replay, the arrows step through it.
-function listenToKeys() {
-  document.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.isComposing) return;
-    const c = Keys.resolve({ key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat }, keyContext());
-    if (!c) return;
-    e.preventDefault();
-    runKey(c);
-  });
-
-  // Replay: arrow keys step through the rounds, Home / End jump to the ends.
-  document.addEventListener('keydown', (e) => {
-    if (!replayOpen() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    if (e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]')) return;
-    if (document.getElementById('rulesModal')) return;
-    const n = reviewCache.rev ? reviewCache.rev.rounds.length : 0;
-    if (e.key === 'ArrowLeft') stepReplay(-1);
-    else if (e.key === 'ArrowRight') stepReplay(1);
-    else if (e.key === 'Home') setFrame(0);
-    else if (e.key === 'End') setFrame(n);
-    else return;
-    e.preventDefault();
-  });
-}
-
-return { listenToKeys };
 })();
 __modules["src/client/ui/status.ts"] = (function () {
 // The connection status bar ("Reconnecting…"), shown while it has something to say.
@@ -6113,6 +5894,496 @@ function leaveGame() {
 }
 
 return { act, lobby, request, leaveArmed, armLeave, disarmLeave, leaveGame };
+})();
+__modules["src/client/views/table/rail.ts"] = (function () {
+// The top bar during a game: a rail of table pieces rather than a site header.
+// The logo (home, the game keeps going) stays at its left, then the room's
+// ticket (its code: a click copies the invite link). In the middle, the game's
+// clock: a dial ringed by one segment per gem in the game, the gems left in
+// its middle, the round beside it. Won gems fill the ring clockwise in their colours, the gems up for
+// auction now come next, faint, and the rest are dark: the game ends when the
+// ring is full. At the right, a tray of tools: history, rules, animation speed
+// and leaving. The replay puts its own plaque on the rail.
+
+const { speed } = __modules["src/client/pacing.ts"];
+const { leaveArmed } = __modules["src/client/play/actions.ts"];
+const { watching } = __modules["src/client/play/local.ts"];
+const { state } = __modules["src/client/state.ts"];
+const { stakeSlots } = __modules["src/client/ui/cards.ts"];
+const { esc } = __modules["src/client/ui/html.ts"];
+const { ICON } = __modules["src/client/ui/icons.ts"];
+                                                        
+                                              
+
+const SPEED_WORD                         = { slow: 'slow', normal: 'normal', fast: 'fast', off: 'off' };
+
+/** The speed glyph: three chevrons, as many lit as the animations are quick; struck through when off. */
+const CHEVRON = '<path d="M2 2.5 6.5 8 2 13.5"/>';
+const speedGlyph = () => `<svg class="spd" data-s="${speed()}" viewBox="0 0 22 16" aria-hidden="true">${[0, 6, 12].map((x) => `<g transform="translate(${x} 0)">${CHEVRON}</g>`).join('')}<path class="strike" d="M1 14 21 2"/></svg>`;
+const speedTitle = (watch         ) => `${watch ? 'Speed of the bots and the animations' : 'Animations'}: ${SPEED_WORD[speed()]} (click to change)`;
+
+// One arc of the ring, clockwise from the top, between two angles in degrees.
+const R = 19, C = 22;
+function arc(from        , to        ) {
+  const at = (deg        ) => { const a = ((deg - 90) * Math.PI) / 180; return `${(C + R * Math.cos(a)).toFixed(2)} ${(C + R * Math.sin(a)).toFixed(2)}`; };
+  return `M${at(from)}A${R} ${R} 0 ${to - from > 180 ? 1 : 0} 1 ${at(to)}`;
+}
+
+// The game's clock: the round, ringed by every gem of the game.
+function dial(g      ) {
+  const won        = g.gemTypes.flatMap((t) => new Array     (g.players.reduce((a, p) => a + p.gems[t], 0)).fill(t));
+  const total = Math.max(1, won.length + g.gemsLeft);
+  const over = g.phase === 'over';
+  // the gems the treasure on auction would take, next round the ring
+  const up = !over && g.lot && g.lastAuction?.round !== g.round ? stakeSlots(g, g.lot).map((i) => g.gemOffer[i]).filter((x) => x !== null) : [];
+  const seg = 360 / total, gap = Math.min(5, seg * 0.28);
+  const segs = Array.from({ length: total }, (_, i) => {
+    const cls = i < won.length ? `won g-${won[i]}` : i < won.length + up.length ? `up g-${up[i - won.length]}` : 'left';
+    return `<path class="seg ${cls}" d="${arc(i * seg + gap / 2, (i + 1) * seg - gap / 2)}"/>`;
+  }).join('');
+  const label = over ? `Game over after ${g.round} rounds: all ${total} gems auctioned`
+    : `Round ${g.round}: ${g.gemsLeft} of ${total} gems left to auction${up.length ? ` (${up.length} up now)` : ''}`;
+  return `<div class="clock ${over ? 'over' : ''}" role="img" aria-label="${label}" title="${label}">
+    <span class="dial"><svg viewBox="0 0 44 44" aria-hidden="true">${segs}</svg>
+      <span class="dial-in">${over ? ICON.crown : `<b class="num">${g.gemsLeft}</b>`}</span></span>
+    <span class="clock-cap">${over ? `<b>Final</b><span>after ${g.round} rounds</span>` : `<b>Round <span class="num">${g.round}</span></b><span>of ${total} gems left</span>`}</span>
+  </div>`;
+}
+
+function railHtml(view         , g      ) {
+  const watch = watching();
+  const over = g.phase === 'over';
+  const where = watch ? `<span class="ticket watch" title="Watching bots: every hand is face up">${ICON.eye}<span>Watching</span></span>`
+    : view.local ? ''
+      : `<button class="ticket" id="roomTicket" title="Room ${esc(view.code)}: click to copy the invite link" aria-label="Room ${esc(view.code)}, copy the invite link">${esc(view.code)}</button>`;
+  const host = state.session?.mode === 'host';
+  const leave = view.local
+    ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
+    : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${host ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="Leave">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`;
+  return `${where}<div class="rail">${dial(g)}</div>
+    <div class="tools tray">
+      <button class="small ghost icon" id="openDrawer" title="History (H)" aria-label="History" aria-keyshortcuts="H">${ICON.history}</button>
+      <button class="small ghost icon" id="rulesBtn" title="How to play" aria-label="How to play">${ICON.help}</button>
+      <button class="small ghost icon" id="speedBtn" title="${speedTitle(watch)}" aria-label="${watch ? 'Speed' : 'Animation speed'}: ${speed()}">${speedGlyph()}</button>
+      <span class="tray-sep" aria-hidden="true"></span>
+      ${leave}
+    </div>`;
+}
+
+/** The replay's rail: what it is, and the way out. */
+const replayRail = () => `<div class="rail"><div class="plaque"><b>Replay</b></div><span class="rail-note">every card face up</span></div>
+  <div class="tools tray"><button class="small ghost icon" id="closeReplay" title="Back to the results (Esc)" aria-label="Close the replay">${ICON.close}<span class="lbl">Close</span></button></div>`;
+
+return { speedGlyph, speedTitle, railHtml, replayRail };
+})();
+__modules["src/client/views/table/replay.ts"] = (function () {
+// The replay of a finished game, round by round, every card face up.
+
+const { localGame } = __modules["src/client/play/local.ts"];
+const { page } = __modules["src/client/state.ts"];
+const { boardHtml, NONE_HELD, PER_TYPE, valueAt } = __modules["src/client/ui/board.ts"];
+const { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } = __modules["src/client/ui/cards.ts"];
+const { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } = __modules["src/client/ui/dom.ts"];
+const { replayRail } = __modules["src/client/views/table/rail.ts"];
+const { displayName, esc, initial, list } = __modules["src/client/ui/html.ts"];
+const { ICON } = __modules["src/client/ui/icons.ts"];
+const { byColour, judged, netCls, playerIn, reviewCache, reviewOf, signed, worthText } = __modules["src/client/views/table/review.ts"];
+const { EMO, seatTag } = __modules["src/client/views/table/seat.ts"];
+                                                                                                         
+                                              
+
+// The replay: one step per round, showing the table as it was when the lot
+// was turned over (every hand face up), everyone's sealed bid, and what
+// happened; the last step is the end of the game. Faint gems on the value
+// board are those still in hands: they all reach the board by the end.
+let replay                                             = null; // while open; idx = round index, rounds.length = the end
+
+function openReplay(idx        ) {
+  if (!reviewCache.rev) return;
+  replay = { key: reviewCache.key, idx };
+  page.redraw();
+}
+function closeReplay() { replay = null; page.redraw(); }
+function setFrame(i        ) { if (replay) { replay.idx = i; page.redraw(); } }
+const stepReplay = (d        ) => replay && reviewCache.rev && setFrame(Math.max(0, Math.min(reviewCache.rev.rounds.length, replay.idx + d)));
+
+// Each rock-paper-scissors throw and what it did (display only; the engine decided the winner).
+function rpsThrows(history              , nm                          ) {
+  const beats                   = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+  return history.map((picks) => {
+    const shapes = [...new Set(picks.map((x) => x.choice))];
+    let then = 'again';
+    if (shapes.length === 2) {
+      const win = beats[shapes[0]] === shapes[1] ? shapes[0] : shapes[1];
+      const ws = picks.filter((x) => x.choice === win).map((x) => nm(x.name));
+      then = ws.length === 1 ? `${ws[0]} wins` : `${list(ws)} play on`;
+    }
+    return `<span class="rp-throw">${picks.map((x) => `<span title="${x.choice}">${EMO[x.choice]}</span> ${nm(x.name)}`).join(' · ')} → ${then}</span>`;
+  }).join('');
+}
+
+                                  
+function rpStory(st          , fr             , rev        , g      )                                       {
+  const a = fr.auction;
+  const vals = g.chart.values;
+  const nm = (id        ) => `<b>${esc(displayName(playerIn(st, id).name))}</b>`;
+  const nmByName = (n        ) => `<b>${esc(displayName(n))}</b>`;
+  if (!a) return { head: 'Bidding', lines: [] };
+  const lines              = [];
+  const bids = st.players.map((p)                   => [p.id, a.bids[p.id]]).sort((x, y) => y[1] - x[1]);
+  lines.push(['Bids', bids.map(([id, b]) => `<span class="rp-bid ${id === a.winner ? 'won' : ''}">${nm(id)} <span class="num">${b}</span></span>`).join('')]);
+  const tied = st.players.filter((p) => a.bids[p.id] === a.bid).map((p) => p.id);
+  if (a.tieBreak === 'tie-clockwise') {
+    // a tie broken clockwise always follows an earlier auction, so there is a last winner
+    const prev = st.players[st.prevWinner ?? -1];
+    lines.push(['Tie', `${list(tied.map(nm))} bid ${a.bid}. A tie goes to the tied player closest clockwise after the last auction’s winner, ${nm(prev.id)}: ${nm(a.winner)}.`]);
+  } else if (a.tieBreak === 'rps') {
+    lines.push(['Tie', `${list(tied.map(nm))} bid ${a.bid} in the first auction: rock-paper-scissors.<span class="rp-throws">${rpsThrows(a.rpsHistory || [], nmByName)}</span>`]);
+  }
+  const next = fr.second != null && fr.second < a.bid ? ` <span class="muted">Next highest bid: ${fr.second}.</span>` : '';
+  if (a.lot.kind === 'treasure') lines.push(['Won', `${nm(a.winner)} pays ${a.bid} and takes ${a.taken.map((x) => gem(x)).join(' + ') || 'nothing'}.${next}`]);
+  else if (a.lot.kind === 'loan') lines.push(['Won', `${nm(a.winner)} takes the loan for ${a.bid}: gets ${a.lot.amount} − ${a.bid} = ${a.lot.amount - a.bid} now, repays ${a.lot.amount} at the end.${next}`]);
+  else lines.push(['Won', `${nm(a.winner)} locks ${a.bid} on the investment: it comes back with +${a.lot.amount} at the end.${next}`]);
+  if (a.revealed) {
+    const n0 = st.valueDisplay[a.revealed];
+    const after = valueAt(vals, n0 + 1);
+    lines.push(['Reveal', `${nm(a.winner)} reveals ${gem(a.revealed)} from hand: ${a.revealed} goes from ${valueAt(vals, n0)} to ${after === null ? `nothing (all ${PER_TYPE} revealed, nobody can hold it)` : `${after} per gem`}.`]);
+  } else lines.push(['Reveal', `${nm(a.winner)}’s hand is empty: nothing to reveal.`]);
+  for (const c of fr.claimed) lines.push(['Mission', `${nm(c.playerId)} completes ${missionInline(c.mission)}: +${c.mission.reward} at the end.`]);
+  const finalResult = rev.final.result;
+  if (judged(fr) && finalResult) {
+    const h = fr.hindsight;
+    const R = rev.rounds.length;
+    const txt = a.lot.kind === 'treasure' ? `Worth at the end: ${worthText(fr, finalResult.values)}, for ${a.bid} paid`
+      : a.lot.kind === 'loan' ? `The ${a.lot.amount} is repaid in full, so the loan cost its bid`
+      : `The ${a.bid} locked comes back${R > fr.round ? ` after ${R - fr.round} more round${R - fr.round > 1 ? 's' : ''}` : ''}, with the bonus`;
+    lines.push(['Hindsight', `${txt}: <b class="${netCls(h.net)}">${signed(h.net)}</b> for ${nm(a.winner)}.`]);
+  }
+  const head = a.lot.kind === 'treasure' ? `${nm(a.winner)} wins ${a.taken.map((x) => gem(x)).join(' + ')} for ${a.bid}`
+    : a.lot.kind === 'loan' ? `${nm(a.winner)} takes the loan of ${a.lot.amount} for ${a.bid}`
+    : `${nm(a.winner)} wins the investment (+${a.lot.amount}) for ${a.bid}`;
+  return { head, lines };
+}
+
+function rpEndStory(st          , g      )                                       {
+  const r = st.result;
+  if (!r) return { head: '', lines: [] }; // the end of a finished game has its result
+  const nm = (id        ) => `<b>${esc(displayName(playerIn(st, id).name))}</b>`;
+  const sorted = r.scores.slice().sort((x, y) => y.total - x.total);
+  const best = sorted[0].total;
+  const ws = r.winners.map(nm);
+  const held = st.players.filter((p) => p.hand.length);
+  const out = g.gemTypes.filter((t) => st.valueDisplay[t] >= PER_TYPE);
+  const lines              = [
+    ['Hands', held.length ? `Every hand is revealed onto the value board: ${held.map((p) => `${nm(p.id)} ${p.hand.slice().sort(byColour).map((x) => gem(x)).join('')}`).join(' · ')}.` : 'Every hand was already empty.'],
+    ['Values', `${g.gemTypes.filter((t) => st.valueDisplay[t] < PER_TYPE).map((t) => `${gem(t)} ${r.values[t]}`).join(' · ')}${out.length ? ` · ${out.map((t) => gem(t)).join('')} all ${PER_TYPE} revealed, ${NONE_HELD}` : ''}`],
+    ['Scores', sorted.map((x) => `<span class="rp-bid ${r.winners.includes(x.id) ? 'won' : ''}">${nm(x.id)} <span class="num">${x.total}</span></span>`).join('')],
+  ];
+  return { head: `Game over: ${list(ws)} win${ws.length > 1 ? '' : 's'} with ${best}`, lines };
+}
+
+function rpSeat(st          , p        , fr                    , g      , end         , kind                           ) {
+  const i = st.players.indexOf(p);
+  const a = fr && fr.auction;
+  const bid = a ? a.bids[p.id] : null;
+  const won = !!a && a.winner === p.id;
+  const tiedLost = !!a && !won && bid === a.bid;
+  const L = localGame();
+  const multi = L && L.humans.length > 1;
+  const hand = p.hand.slice().sort(byColour);
+  const out = won && a.revealed ? hand.indexOf(a.revealed) : -1;
+  const result = st.result;
+  const score = end && result ? result.scores.find((x) => x.id === p.id)?.total : null;
+  const token = end ? `<span class="rp-total" title="Final total">${score}</span>`
+    : a ? `<div class="token up ${won ? 'won' : tiedLost ? 'tied' : ''}" title="${esc(displayName(p.name))} bid ${bid}">${bid}</div>` : '';
+  const label = end ? (result && result.winners.includes(p.id) ? 'wins' : 'total')
+    : won ? (a.tieBreak ? 'won the tie' : 'won') : tiedLost ? 'lost the tie' : '';
+  return `<div class="seat-zone rp-seat ${won ? 'won' : ''}">
+    <div class="seat-head">
+      <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
+      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${p.id === g.me && !p.isBot && !multi ? '<span class="tag you">you</span>' : ''}${!end && st.prevWinner === i ? `<span class="crown" title="Won the last auction (ties go clockwise from here)">${ICON.crown}</span>` : ''}</span>
+      ${coins(p.coins)}
+    </div>
+    <div class="seat-status"><span class="bidslot">${token}</span><span class="bidlabel">${label}</span>
+      <span class="seat-hand rp-hand" title="${end ? 'Revealed at the end' : 'Hand (secret during the game)'}"><span class="rp-cap">${end && hand.length ? 'at the end' : 'hand'}</span>${hand.map((h, k) => gemCard(h, `xs ${k === out ? 'rp-out' : ''} ${end ? 'rp-faded' : ''}`, k === out ? 'title="Revealed this round"' : '')).join('') || '<span class="empty-zone">empty</span>'}</span>
+    </div>
+    <div class="seat-coll">${collection(g, p) || '<span class="empty-zone">no collection</span>'}</div>
+  </div>`;
+}
+
+// One step of the replay (i = round index, rounds.length = the end), with the
+// parts whose height changes from round to round as HTML.
+function rpFrame(view         , g      , rev        , i        ) {
+  const R = rev.rounds.length;
+  const fr = i === R ? null : rev.rounds[i];
+  const end = !fr;
+  const st = fr ? fr.start : rev.final;
+  const a = fr && fr.auction;
+  const nameOf = (id        ) => displayName(playerIn(st, id).name);
+  const myIdx = Math.max(0, st.players.findIndex((p) => p.id === g.me));
+  const order = st.players.slice(myIdx).concat(st.players.slice(0, myIdx));
+  const story = fr ? rpStory(st, fr, rev, g) : rpEndStory(st, g);
+  const claimed = new Map((fr ? fr.claimed : []).map((c) => [c.mission.id, c.playerId]));
+  const ghosts = end ? null : Object.fromEntries(g.gemTypes.map((t) => [t, st.players.reduce((n, p) => n + p.hand.filter((x) => x === t).length, 0)]));
+  return {
+    fr, end, st, a, nameOf, order,
+    seats: order.map((p) => rpSeat(st, p, fr, g, end, view.seats.find((s) => s.id === p.id)?.bot)).join(''),
+    story: `<h4 class="rp-head">${story.head}</h4>
+      <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
+    missions: st.missions.map((m) => { const by = claimed.get(m.id); return `<div class="rp-mission ${by !== undefined ? 'claimed' : ''}">${missionCard(m, null)}${by !== undefined ? `<span class="rp-claim">→ ${esc(nameOf(by))}</span>` : ''}</div>`; }).join('') || '<span class="empty-zone">All claimed</span>',
+    values: `<div class="zone-head"><h3>Values</h3><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+      ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
+      <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>`,
+  };
+}
+
+// Stepping through the replay moves nothing but what the round changed. The
+// parts whose height changes from round to round (the seats as collections
+// wrap, the story under the auction, the missions as they are claimed, the
+// value board) each keep the height of their tallest round, so the auction
+// cards between them hold still. Measured once per replay and width: every
+// round's version is laid out out of sight at that part's width. Not on
+// phones, held upright or sideways (PHONE_LAYOUT): there the auction comes
+// first (in its column) with nothing above it that changes,
+// and a story kept as tall as the longest would leave a gap under most.
+const RP_PINS = [['seats', '.rp-seats'], ['story', '.rp-story'], ['missions', '.missions-zone .mission-grid'], ['values', '.zone.values']]         ;
+                                          
+let rpPinned                                                    = null;
+let rpRepin                      = null; // the replay on screen, measured again after a resize
+
+function pinReplay(view         , g      , rev        , key               ) {
+  const root = document.querySelector             ('.replay');
+  if (!root) return;
+  const parts = RP_PINS.map(([k, sel]) => [k, root.querySelector             (sel)]         );
+  if (matchMedia(PHONE_LAYOUT).matches) {
+    for (const [, el] of parts) if (el) el.style.minHeight = '';
+    return;
+  }
+  const widthsNow = () => parts.map(([, el]) => (el ? el.getBoundingClientRect().width : 0));
+  let frames                                      = null;
+  for (let pass = 0; pass < 2; pass++) {
+    const widths = widthsNow();
+    const layout = `${key}|${widths.map((w) => w.toFixed(1)).join(',')}`;
+    if (!rpPinned || rpPinned.key !== layout) {
+      frames ||= Array.from({ length: rev.rounds.length + 1 }, (_, i) => rpFrame(view, g, rev, i));
+      const box = document.createElement('div');
+      box.className = 'rp-sizer';
+      box.setAttribute('aria-hidden', 'true');
+      box.innerHTML = frames.map((f) => parts.map(([k, el], j) => (el ? `<div class="${el.className}" data-part="${k}" style="width:${widths[j]}px">${f[k]}</div>` : '')).join('')).join('');
+      root.append(box);
+      const h                         = { seats: 0, story: 0, missions: 0, values: 0 };
+      box.querySelectorAll             ('[data-part]').forEach((el) => {
+        const k = el.dataset.part          ;
+        h[k] = Math.max(h[k], Math.ceil(el.getBoundingClientRect().height));
+      });
+      box.remove();
+      rpPinned = { key: layout, h };
+    }
+    for (const [k, el] of parts) if (el) el.style.minHeight = `${rpPinned.h[k]}px`;
+    // the taller page can bring a scrollbar, which narrows every part: then measure again
+    if (widthsNow().every((w, j) => w === widths[j])) break;
+  }
+}
+let rpResizeTimer                    ;
+// After a resize, the replay on screen is measured again (main.ts listens).
+function repinReplaySoon() {
+  clearTimeout(rpResizeTimer);
+  rpResizeTimer = setTimeout(() => { if (replay && rpRepin) rpRepin(); }, 150);
+}
+
+function renderReplay(view         , g      , rev        , rp                            ) {
+  const R = rev.rounds.length;
+  const idx = Math.max(0, Math.min(R, rp.idx));
+  rp.idx = idx;
+  const { fr, end, st, nameOf, order, ...parts } = rpFrame(view, g, rev, idx);
+  document.title = `Replay · ${fr ? `Round ${fr.round}` : 'End'} · Gem Auction`;
+  const focusId = document.activeElement && document.activeElement.id;
+
+  const chip = (r             , i        ) => {
+    const x = r.auction;
+    const what = !x ? '' : x.lot.kind === 'treasure' ? x.taken.map((t) => gem(t)).join('') : x.lot.kind === 'loan' ? `L${x.lot.amount}` : `+${x.lot.amount}`;
+    const label = !x ? `Round ${r.round}` : `Round ${r.round}: ${nameOf(x.winner)} won ${x.lot.kind === 'treasure' ? x.taken.join(' and ') : x.lot.kind === 'loan' ? `the loan of ${x.lot.amount}` : `the investment +${x.lot.amount}`} for ${x.bid}`;
+    return `<button class="rp-chip k-${x ? x.lot.kind : 'none'} ${i === idx ? 'on' : ''}" id="rpf-${i}" data-frame="${i}" title="${esc(label)}" aria-label="${esc(label)}" ${i === idx ? 'aria-current="step"' : ''}>
+      <span class="rp-cr">${r.round}</span><span class="rp-cw">${what}</span><span class="rp-ci">${x ? esc(nameOf(x.winner).slice(0, 3)) : ''}</span></button>`;
+  };
+  const timeline = `<nav class="rp-time" aria-label="Rounds"><div class="rp-strip">${rev.rounds.map(chip).join('')}
+    <button class="rp-chip k-end ${end ? 'on' : ''}" id="rpf-${R}" data-frame="${R}" aria-label="End of the game" ${end ? 'aria-current="step"' : ''}><span class="rp-cr">End</span><span class="rp-cw">${ICON.crown}</span><span class="rp-ci"></span></button></div></nav>`;
+
+  const lot = fr ? st.lot : null;
+  const stake = stakeSlots(st, lot);
+  const stage = `<section class="zone stage rp-stage" aria-label="Auction">
+    <div class="zone-head"><h3>${fr ? `Round ${fr.round} <span class="muted">of ${R}</span>` : 'End of the game'}</h3></div>
+    <div class="stage-row">
+      ${deck(st.auctionDeck.length, 'aucback', 'Auction deck', 'aucdeck')}
+      <div class="lot-slot"><div class="lot-wrap">${lotCard(lot, 'lg')}</div></div>
+      <div class="stage-arrow ${lot && lot.kind === 'treasure' ? '' : 'off'}" aria-hidden="true">${ICON.arrow}</div>
+      <div class="offer ${lot && lot.kind === 'treasure' ? '' : 'idle'}" aria-label="Gem offer">
+        ${[0, 1].map((i) => `<div class="offer-slot ${stake.includes(i) ? 'stake' : ''}">${gemCard(st.gemOffer[i], 'lg')}<span class="slot-label">${i === 0 ? '1st' : '2nd'}</span></div>`).join('')}
+      </div>
+      ${deck(st.gemDeck.length, 'gemback', 'Gem deck', 'gemdeck')}
+    </div>
+    <div class="rp-story" aria-live="polite">${parts.story}</div>
+  </section>`;
+
+  const missions = `<section class="zone missions-zone" aria-label="Missions">
+    <div class="zone-head"><h3>Missions</h3></div>
+    <div class="mission-grid">${parts.missions}</div>
+  </section>`;
+  const values = `<section class="zone values" aria-label="Value board">${parts.values}</section>`;
+
+  const nav = `<div class="rp-nav">
+    <button id="rpPrev" ${idx === 0 ? 'disabled' : ''} aria-label="Previous round">${ICON.left}<span class="lbl">Previous</span></button>
+    <div class="rp-pos"><b>${fr ? `Round ${fr.round}` : 'End'}</b> <span class="muted">${fr ? `of ${R}` : `after ${R} rounds`}</span><span class="rp-keys">← → to step</span></div>
+    <button class="primary" id="rpNext" ${end ? 'disabled' : ''} aria-label="Next round"><span class="lbl">Next</span>${ICON.arrow}</button>
+  </div>`;
+
+  $roomInfo.innerHTML = replayRail();
+  enterScreen('replay');
+  $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
+    ${timeline}
+    <section class="rp-seats" aria-label="Players, clockwise">${parts.seats}</section>
+    ${missions}
+    ${stage}
+    ${values}
+    ${nav}
+  </div>`;
+
+  rpRepin = () => pinReplay(view, g, rev, rp.key);
+  rpRepin();
+
+  const on = (id        , fn            ) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  on('closeReplay', closeReplay);
+  on('rpPrev', () => stepReplay(-1));
+  on('rpNext', () => stepReplay(1));
+  $$('[data-frame]').forEach((b) => (b.onclick = () => setFrame(Number(b.dataset.frame))));
+  // keep the current round in view in the strip, without scrolling the page
+  const strip = document.querySelector('.rp-strip');
+  const cur = document.getElementById(`rpf-${idx}`);
+  if (strip && cur) strip.scrollLeft = cur.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2;
+  const f = focusId && document.getElementById(focusId);
+  if (f && !('disabled' in f && f.disabled)) f.focus({ preventScroll: true });
+}
+
+const replayOpen = () => !!replay;
+/** Closes the replay without drawing (the screen is being reset). */
+const forgetReplay = () => { replay = null; };
+/** Draws the replay if it is open for this game (true); a replay of another game is closed. */
+function showReplay(view         , g      ) {
+  if (!replay) return false;
+  const rev = reviewOf(g);
+  if (rev && reviewCache.key === replay.key) { renderReplay(view, g, rev, replay); return true; }
+  replay = null; // that game is gone (new game, back to the lobby)
+  return false;
+}
+
+return { openReplay, closeReplay, setFrame, stepReplay, repinReplaySoon, replayOpen, forgetReplay, showReplay };
+})();
+__modules["src/client/keyboard.ts"] = (function () {
+// The keyboard. keys.ts decides what a key means from what is on screen;
+// this reads the page for it and acts, by clicking the same buttons a mouse
+// would, so a key goes through the same checks (a move already sent, a
+// refused move).
+
+const Keys = __modules["src/client/keys.ts"];
+const { curtainShownAt } = __modules["src/client/play/local.ts"];
+const { $app, all, isField } = __modules["src/client/ui/dom.ts"];
+const { closeRules } = __modules["src/client/views/rules.ts"];
+const { keysShown, setKeys } = __modules["src/client/views/shortcuts.ts"];
+const { bidIsFresh, setBidDraft, stepBid, touchBid } = __modules["src/client/views/table/dock.ts"];
+const { closeReplay, replayOpen, setFrame, stepReplay } = __modules["src/client/views/table/replay.ts"];
+const { reviewCache } = __modules["src/client/views/table/review.ts"];
+                                                            
+
+// The pass-the-device screen ignores Enter for this long after it appears,
+// so the previous player's extra Enter can't show the next player's cards.
+const CURTAIN_GUARD = 600;
+const MODALS                                 = { rulesModal: 'rules', keysModal: 'keys' };
+
+function keyContext()             {
+  const a = document.activeElement;
+  const focus = !a || a === document.body ? null : a.id === 'bid' ? 'bid' : isField(a) ? 'field' : 'button';
+  const top = all('.modal', HTMLElement, $app).pop(); // same z-index: the last one is on top
+  // your controls are greyed out (and ignored) once a move is sent
+  const prompt = $app.querySelector('.dock > [data-k="prompt"]');
+  const cards = $app.querySelectorAll('.fan.pick [data-reveal]').length;
+  const curtain = document.querySelector('.curtain');
+  return {
+    table: !!$app.querySelector('.table'),
+    focus,
+    bidFresh: bidIsFresh(),
+    curtain: curtain ? { ready: performance.now() - curtainShownAt() >= CURTAIN_GUARD, peek: !!document.getElementById('curtainCancel') } : null,
+    modal: top ? MODALS[top.id] || (top.dataset.k === 'results' ? 'results' : 'other') : null,
+    replay: replayOpen() && !!$app.querySelector('.replay'),
+    drawer: !!$app.querySelector('.drawer.open'),
+    explainer: !!$app.querySelector('#lotExplain:not(.hidden)'),
+    catchup: !!document.getElementById('skipCatchUp'),
+    watching: !!document.getElementById('watchPause'),
+    move: !prompt || prompt.classList.contains('sent') ? null
+      : document.getElementById('bidBtn') ? { kind: 'bid' }
+        : prompt.querySelector('[data-rps]') ? { kind: 'rps' }
+          : cards ? { kind: 'reveal', cards } : null,
+  };
+}
+
+const LAYER_BUTTONS                                  = { results: 'hideResults', drawer: 'closeDrawer', explainer: 'lotExplainClose', catchup: 'skipCatchUp' };
+function closeLayer(what                                           ) {
+  if (what === 'keys') return setKeys(false);
+  if (what === 'rules') return closeRules();
+  if (what === 'replay') return closeReplay();
+  const btn = document.getElementById(String(LAYER_BUTTONS[what]));
+  if (btn) btn.click();
+}
+
+function runKey(c         ) {
+  const click = (el                            ) => { if (el instanceof HTMLElement && !('disabled' in el && el.disabled)) el.click(); };
+  const box = document.getElementById('bid');
+  const bid = box instanceof HTMLInputElement ? box : null;
+  switch (c.cmd) {
+    case 'curtain-go': return click(document.getElementById('curtainGo'));
+    case 'curtain-cancel': return click(document.getElementById('curtainCancel'));
+    case 'rps': return click($app.querySelector(`.dock [data-rps="${c.arg}"]`));
+    case 'reveal': return click($app.querySelectorAll('.fan.pick [data-reveal]')[c.arg]);
+    case 'bid-submit': return click(document.getElementById('bidBtn'));
+    // focus first: setting the value afterwards leaves the caret at its end
+    case 'bid-type': if (bid) { bid.focus(); setBidDraft(c.arg); bid.value = c.arg; touchBid(); } return;
+    case 'bid-step': if (bid) { bid.focus(); stepBid(c.arg); } return;
+    case 'bid-focus': if (bid) { bid.focus(); bid.select(); touchBid(); } return;
+    case 'blur': { const a = document.activeElement; if (a instanceof HTMLElement || a instanceof SVGElement) a.blur(); return; }
+    case 'close': return closeLayer(c.arg);
+    case 'watch-pause': return click(document.getElementById('watchPause'));
+    case 'toggle':
+      if (c.arg === 'drawer') return click(document.getElementById('openDrawer'));
+      return setKeys(!keysShown());
+    default: // 'swallow': a key the bid box would wrongly accept
+  }
+}
+
+// Every key press goes through keys.ts; in the replay, the arrows step through it.
+function listenToKeys() {
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.isComposing) return;
+    const c = Keys.resolve({ key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat }, keyContext());
+    if (!c) return;
+    e.preventDefault();
+    runKey(c);
+  });
+
+  // Replay: arrow keys step through the rounds, Home / End jump to the ends.
+  document.addEventListener('keydown', (e) => {
+    if (!replayOpen() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]')) return;
+    if (document.getElementById('rulesModal')) return;
+    const n = reviewCache.rev ? reviewCache.rev.rounds.length : 0;
+    if (e.key === 'ArrowLeft') stepReplay(-1);
+    else if (e.key === 'ArrowRight') stepReplay(1);
+    else if (e.key === 'Home') setFrame(0);
+    else if (e.key === 'End') setFrame(n);
+    else return;
+    e.preventDefault();
+  });
+}
+
+return { listenToKeys };
 })();
 __modules["src/client/play/p2p/artifact.ts"] = (function () {
 // Peer-to-peer rooms inside a Claude artifact (its `room` capability).
@@ -7154,6 +7425,171 @@ function moveSeat(playerId        , before        ) {
 
 return { lobbyInfo, resetLobby, renderLobby };
 })();
+__modules["src/client/views/table/history.ts"] = (function () {
+// The history drawer: the game as a ledger of auctions, newest first, two
+// lines a round. The first says who won what and for how much, with chips for
+// the gem revealed (and what its colour is worth after it) and any mission
+// taken; the second, the other bids, highest first, how a tie was broken and
+// each rock-paper-scissors throw beside the bid of who threw it. The round
+// being played heads the list as it goes, and the end of the game tops it.
+// Drawn from the game's past rounds; games saved before those were kept show
+// their text log instead.
+
+const { valueAt } = __modules["src/client/ui/board.ts"];
+const Config = __modules["src/game/config.ts"];
+const { gem, stakeSlots } = __modules["src/client/ui/cards.ts"];
+const { displayName, esc } = __modules["src/client/ui/html.ts"];
+const { ICON } = __modules["src/client/ui/icons.ts"];
+const { reviewOf } = __modules["src/client/views/table/review.ts"];
+const { EMO } = __modules["src/client/views/table/seat.ts"];
+                                                                                     
+
+// The auction card, small: a treasure's gem pips, a loan's or investment's amount.
+function lotMini(lot     ) {
+  const title = lot.kind === 'treasure' ? `Treasure: ${lot.effectiveGems} gem${lot.effectiveGems > 1 ? 's' : ''}` : lot.kind === 'loan' ? `Loan of ${lot.amount}` : `Investment +${lot.amount}`;
+  const face = lot.kind === 'treasure' ? `<span class="pips">${'<i></i>'.repeat(lot.effectiveGems)}</span>`
+    : `<b>${lot.kind === 'invest' ? '+' : ''}${lot.amount}</b>`;
+  return `<span class="pcard lot ${lot.kind} hx-lot" title="${title}" aria-label="${title}">${face}</span>`;
+}
+
+// What the winner got, after "won".
+function prize(lot     , taken       ) {
+  if (lot.kind === 'treasure') return taken.length ? `<span class="hx-gems">${taken.map((t) => gem(t)).join('')}</span>` : 'nothing';
+  return lot.kind === 'loan' ? `the loan <b>${lot.amount}</b>` : `<b>+${lot.amount}</b>`;
+}
+
+// A mission in words, for a tooltip: "2 pink + 1 purple", or its any-colour slots.
+const missionWords = (m                                         ) => (Config.isAnyMission(m) ? Config.anyMissionText(m.groups) : Config.missionNeeds(m).map(([g, n]) => `${n} ${g}`).join(' + '));
+
+const coin = (n        ) => `<span class="hx-coin"><span class="coin" aria-hidden="true"></span><b class="num">${n}</b></span>`;
+
+               
+          
+                               
+                                                                                                       
+                               
+                      
+ 
+
+function names(g      ) {
+  return (id        ) => {
+    const p = g.players.find((x) => x.id === id);
+    const n = esc(displayName(p ? p.name : '?'));
+    return id === g.me ? `<span class="me">${n}</span>` : n;
+  };
+}
+
+// The second line: how a tie was settled, then the other bids, highest first
+// (those tied with the winner in bold), each with its rock-paper-scissors throws.
+function bidsLine(c     , a             , prevWinner               ) {
+  const nameOf = (id        ) => c.g.players.find((p) => p.id === id)?.name ?? '';
+  const throws = (id        ) => (a.rpsHistory ?? []).map((t) => t.find((x) => x.name === nameOf(id))).filter((x) => x !== undefined).map((x) => EMO[x.choice]).join('');
+  const others = c.g.players.map((p) => p.id).filter((id) => id !== a.winner && a.bids[id] !== undefined).sort((x, y) => a.bids[y] - a.bids[x]);
+  const tie = a.tieBreak === 'tie-clockwise'
+    ? `<span class="hx-tie" title="Tie at ${a.bid}: it went to the closest clockwise after ${prevWinner ? esc(displayName(nameOf(prevWinner))) : 'the last winner'}">↻ tie</span>`
+    : a.tieBreak === 'rps' ? `<span class="hx-tie" title="Tie at ${a.bid}, settled by rock-paper-scissors (${a.rpsHistory ? a.rpsHistory.length : 1} throw${a.rpsHistory && a.rpsHistory.length > 1 ? 's' : ''}); ${esc(displayName(nameOf(a.winner)))} threw ${throws(a.winner)}">${throws(a.winner) || '✊'} tie</span>` : '';
+  return `<p class="hx-sub">${tie}${others.map((id) => {
+    const t = a.tieBreak === 'rps' ? throws(id) : '';
+    return `<span class="${a.bids[id] === a.bid ? 'tied' : ''}">${c.name(id)} <b class="num">${a.bids[id]}</b>${t ? ` <span class="hx-throws">${t}</span>` : ''}</span>`;
+  }).join('<i aria-hidden="true">·</i>')}</p>`;
+}
+
+const roundNum = (c     , round        , live = false) => (c.replayable && !live
+  ? `<button class="hx-r" data-replay="${round - 1}" title="See round ${round} in the replay" aria-label="Round ${round}: see it in the replay">${round}</button>`
+  : `<span class="hx-r" aria-label="Round ${round}">${round}</span>`);
+
+function roundEntry(c     , r                                                                     , prevWinner               , live         ) {
+  const a = r.auction;
+  const after = c.shown[a.round - 1];
+  const worth = a.revealed && after ? valueAt(c.g.chart.values, after[a.revealed]) : null;
+  const chips = [
+    a.revealed ? `<span class="hx-chip" title="Revealed ${a.revealed}${worth !== null ? `: worth ${worth} each now` : ''}">${gem(a.revealed)}${worth !== null ? `<span class="to">→</span><b class="num">${worth}</b>` : ''}</span>`
+      : live ? '<span class="hx-chip muted" title="Revealing a gem from their hand">revealing…</span>' : '',
+    ...r.claimed.map((m) => `<span class="hx-chip mission" title="${esc(displayName(c.g.players.find((p) => p.id === m.playerId)?.name ?? ''))} takes the ${Config.missionName(m.mission)} (${missionWords(m.mission)}), worth ${m.mission.reward}">${ICON.star}<b>+${m.mission.reward}</b></span>`),
+  ].join('');
+  return `<li class="hx-round k-${a.lot.kind} ${live ? 'live' : ''}">
+    ${roundNum(c, a.round, live)}
+    <div class="hx-body">
+      <p class="hx-main">${lotMini(a.lot)}<span class="hx-what"><b>${c.name(a.winner)}</b> won ${prize(a.lot, a.taken)} for ${coin(a.bid)}</span>${chips ? `<span class="hx-chips">${chips}</span>` : ''}</p>
+      ${bidsLine(c, a, prevWinner)}
+    </div>
+  </li>`;
+}
+
+// The round being bid on (or tied on) right now: one line.
+function nowEntry(c     ) {
+  const g = c.g;
+  const lot = g.lot;
+  if (!lot || g.phase === 'over' || g.phase === 'reveal') return '';
+  const what = prize(lot, stakeSlots(g, lot).map((i) => g.gemOffer[i]).filter((x) => x !== null));
+  const n = g.players.length, inBids = g.players.filter((p) => p.hasBid).length;
+  const status = g.phase === 'rps' && g.rps && g.revealedBids
+    ? `<span class="hx-chip" title="Tie at ${g.revealedBids[g.rps.tied[0]]}: rock-paper-scissors${g.rps.round > 1 ? `, throw ${g.rps.round}` : ''}">✊ tie at <b class="num">${g.revealedBids[g.rps.tied[0]]}</b></span>`
+    : `<span class="hx-chip" title="${inBids} of ${n} sealed bids in"><span class="pips" aria-hidden="true">${g.players.map((p) => `<i class="${p.hasBid ? 'on' : ''}"></i>`).join('')}</span>${inBids}/${n}</span>`;
+  return `<li class="hx-round now k-${lot.kind}">
+    <span class="hx-r" aria-label="Round ${g.round}, now">${g.round}</span>
+    <div class="hx-body"><p class="hx-main">${lotMini(lot)}<span class="hx-what">Up for auction: ${what}</span><span class="hx-chips">${status}</span></p></div>
+  </li>`;
+}
+
+// The end: every score (the winners' in gold), and the hands turned face up.
+function endEntry(c     ) {
+  const g = c.g, r = g.result;
+  if (g.phase !== 'over' || !r) return '';
+  const scores = r.scores.slice().sort((x, y) => y.total - x.total);
+  const hands = g.players.filter((p) => p.endReveal && p.endReveal.length)
+    .map((p) => `<span>${c.name(p.id)} <span class="hx-gems">${(p.endReveal ?? []).map((h) => gem(h)).join('')}</span></span>`);
+  return `<li class="hx-round end">
+    <span class="hx-r" aria-hidden="true">${ICON.crown}</span>
+    <div class="hx-body">
+      <p class="hx-main"><span class="hx-what hx-scores">${scores.map((s) => `<span class="${r.winners.includes(s.id) ? 'hx-win' : ''}">${c.name(s.id)} <b class="num">${s.total}</b></span>`).join('<i aria-hidden="true">·</i>')}</span></p>
+      ${hands.length ? `<p class="hx-sub"><span class="hx-tie">turned over</span>${hands.join('<i aria-hidden="true">·</i>')}</p>` : ''}
+    </div>
+  </li>`;
+}
+
+// Games saved before past rounds were kept: their text log, by round.
+function oldLog(g      ) {
+  const rounds                                       = [];
+  for (const l of g.log) {
+    if (!rounds.length || rounds[rounds.length - 1].round !== l.round) rounds.push({ round: l.round, lines: [] });
+    rounds[rounds.length - 1].lines.push(l.text);
+  }
+  return rounds.reverse().map((r) => `<li class="hx-round text"><span class="hx-r">${r.round}</span><div class="hx-body">${r.lines.map((t) => `<p class="hx-note">${esc(t.replace(/ \(bot\)/g, ''))}</p>`).join('')}</div></li>`).join('');
+}
+
+/** The history's list, newest first. */
+function historyList(g      ) {
+  const past = g.pastRounds;
+  if (!past) return `<ol class="hx">${oldLog(g)}</ol>`;
+  const shown                        = [];
+  const count = Object.fromEntries(g.gemTypes.map((t) => [t, 0]))                       ;
+  for (const r of past) {
+    if (r.auction.revealed) count[r.auction.revealed] += 1;
+    shown[r.auction.round - 1] = { ...count };
+  }
+  const c      = { g, name: names(g), shown, replayable: g.phase === 'over' && !!reviewOf(g) };
+  // a won lot waiting for its reveal is not a past round yet
+  const la = g.lastAuction;
+  const pending = g.phase === 'reveal' && la && la.round === g.round && !past.some((r) => r.auction.round === la.round)
+    ? roundEntry(c, { auction: la, claimed: [] }, past.length ? past[past.length - 1].auction.winner : null, true) : '';
+  const rounds = past.map((r, i) => roundEntry(c, r, i ? past[i - 1].auction.winner : null, false)).reverse().join('');
+  const body = endEntry(c) + nowEntry(c) + pending + rounds;
+  return `<ol class="hx">${body || '<li class="hx-empty muted">Nothing yet: the first auction is under way.</li>'}</ol>`;
+}
+
+/** The drawer around it. */
+function historyDrawer(g      , open         ) {
+  const done = g.pastRounds ? g.pastRounds.length : 0;
+  return `<aside class="drawer ${open ? 'open' : ''}" aria-label="History" ${open ? '' : 'aria-hidden="true"'}>
+    <div class="drawer-head"><div><h2>History</h2>${g.pastRounds ? `<p class="muted small">${done} auction${done === 1 ? '' : 's'}${g.phase === 'over' && reviewOf(g) ? ' · click a round to replay it' : ' so far'}</p>` : ''}</div>
+      <button class="icon ghost" id="closeDrawer" aria-label="Close history" title="Close (Esc)">${ICON.close}</button></div>
+    <div class="log">${historyList(g)}</div>
+  </aside>`;
+}
+
+return { historyList, historyDrawer };
+})();
 __modules["src/client/views/table/results.ts"] = (function () {
 // The results of a finished game, with its insights.
 
@@ -7294,23 +7730,27 @@ __modules["src/client/views/table/table.ts"] = (function () {
 
 const Config = __modules["src/game/config.ts"];
 const Engine = __modules["src/game/engine.ts"];
-const { cycleSpeed, showingGame, speed, speedLabel } = __modules["src/client/pacing.ts"];
+const { inviteLink } = __modules["src/client/nav.ts"];
+const { cycleSpeed, showingGame, speed } = __modules["src/client/pacing.ts"];
 const { act, armLeave, leaveArmed, leaveGame, request } = __modules["src/client/play/actions.ts"];
 const { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPaused, skipToEnd, startLocal, watching } = __modules["src/client/play/local.ts"];
-const { page, state } = __modules["src/client/state.ts"];
+const { IN_ARTIFACT, page } = __modules["src/client/state.ts"];
 const { boardHtml } = __modules["src/client/ui/board.ts"];
 const { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } = __modules["src/client/ui/cards.ts"];
-const { $, $$, $app, $roomInfo, confirmClick, enterScreen } = __modules["src/client/ui/dom.ts"];
+const { $, $$, $app, $roomInfo, enterScreen } = __modules["src/client/ui/dom.ts"];
 const { displayName, esc } = __modules["src/client/ui/html.ts"];
+const { toast } = __modules["src/client/ui/toast.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { rulesIfOpen, wireRules } = __modules["src/client/views/rules.ts"];
 const { keysModal, keysShown, wireKeys } = __modules["src/client/views/shortcuts.ts"];
 const { dock, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } = __modules["src/client/views/table/dock.ts"];
+const { historyDrawer } = __modules["src/client/views/table/history.ts"];
+const { railHtml, speedGlyph, speedTitle } = __modules["src/client/views/table/rail.ts"];
 const { openReplay, showReplay } = __modules["src/client/views/table/replay.ts"];
 const { resultsModal } = __modules["src/client/views/table/results.ts"];
 const { reviewOf } = __modules["src/client/views/table/review.ts"];
 const { pl, seat } = __modules["src/client/views/table/seat.ts"];
-const { firstBar, setTips, tipsShown } = __modules["src/client/views/table/tips.ts"];
+const { firstBar, resetTips, setTips, tipsShown, wireZoneTips, zoneTip } = __modules["src/client/views/table/tips.ts"];
                                                                               
                                                               
 
@@ -7355,22 +7795,9 @@ function lastLine(g      ) {
 function valueBoard(g      , me            , canReveal         ) {
   const aim = canReveal && me.hand ? new Set(me.hand) : null;
   return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
-    <div class="zone-head"><h3>Values</h3><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    <div class="zone-head"><h3>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h3><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
     ${boardHtml(g.chart, g.gemTypes, g.valueDisplay, { aim })}
-    <p class="zone-note tip">Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.</p>
   </section>`;
-}
-
-function drawer(g      ) {
-  const rounds                                       = [];
-  for (const l of g.log) {
-    if (!rounds.length || rounds[rounds.length - 1].round !== l.round) rounds.push({ round: l.round, lines: [] });
-    rounds[rounds.length - 1].lines.push(l.text);
-  }
-  return `<aside class="drawer ${drawerOpen ? 'open' : ''}" aria-label="History" ${drawerOpen ? '' : 'aria-hidden="true"'}>
-    <div class="drawer-head"><h2>History</h2><button class="icon ghost" id="closeDrawer" aria-label="Close history">${ICON.close}</button></div>
-    <div class="log">${rounds.reverse().map((r) => `<section><h4>Round ${r.round}</h4>${r.lines.map((t) => `<p>${esc(t)}</p>`).join('')}</section>`).join('')}</div>
-  </aside>`;
 }
 
 let resultsHidden = false;
@@ -7418,40 +7845,29 @@ function renderGame(view                          )       {
   // once won, the auction card leaves the slot (it is the winner's now)
   const onAuction = g.lot && !(g.lastAuction && g.lastAuction.round === g.round) ? g.lot : null;
   const helpable = !!onAuction && onAuction.kind !== 'treasure';
-  const won = g.players.reduce((a, p) => a + Object.values(p.gems).reduce((x, y) => x + y, 0), 0);
-  const pct = Math.round((won / Math.max(1, won + g.gemsLeft)) * 100);
-  $roomInfo.innerHTML = `
-    <div class="game-meta">
-      ${view.local ? '' : `<span class="chip room-chip" title="Room code">${esc(view.code)}</span>`}
-      <span class="round">Round ${g.round}</span>
-      <span class="meter" role="img" aria-label="${g.gemsLeft} gems left to auction"><i style="width:${pct}%"></i></span>
-      <span class="meter-label">${g.gemsLeft} gem${g.gemsLeft === 1 ? '' : 's'} left</span>
-    </div>
-    <div class="tools">
-      <button class="small ghost icon" id="rulesBtn" title="How to play" aria-label="How to play">${ICON.help}<span class="lbl">Rules</span></button>
-      <button class="small ghost icon" id="openDrawer" title="History (H)" aria-label="History" aria-keyshortcuts="H">${ICON.history}<span class="lbl">History</span></button>
-      <button class="small ghost icon" id="speedBtn" title="${watch ? 'Speed of the bots and the animations' : 'Animation speed'} (click to change)" aria-label="${watch ? 'Speed' : 'Animation speed'}: ${speed()}">${ICON.speed}<span class="lbl">${speedLabel()}</span></button>
-      ${view.local ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
-        : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${state.session?.mode === 'host' ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="Leave">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`}
-    </div>`;
+  // the history keeps its scroll through redraws
+  const logEl = document.querySelector('.drawer .log');
+  const logScroll = logEl ? logEl.scrollTop : 0;
+  $roomInfo.innerHTML = railHtml(view, g) + (watch ? '' : firstBar());
   enterScreen(`table:${view.code ?? (watch ? 'watching' : 'local')}`);
-  $app.innerHTML = `${watch ? '' : firstBar()}
+  $app.innerHTML = `
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>
       <section class="zone missions-zone" aria-label="Missions">
-        <div class="zone-head"><h3>Missions</h3></div>
+        <div class="zone-head"><h3>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h3></div>
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
-        <p class="zone-note tip">The first player to collect the gems shown takes the card; it scores at the end.</p>
       </section>
       ${stage(g, onAuction, helpable)}
       ${valueBoard(g, me, canReveal)}
       ${dock(g, me, view, canReveal)}
       <div class="fx-layer"></div>
     </div>
-    ${drawer(g)}
+    ${historyDrawer(g, drawerOpen)}
     ${rulesIfOpen()}
     ${keysShown() ? keysModal() : ''}
     ${g.phase === 'over' && !resultsHidden ? resultsModal(g, view) : ''}`;
+  const newLog = document.querySelector('.drawer .log');
+  if (newLog) newLog.scrollTop = logScroll;
   const refocus = focusId && document.getElementById(focusId);
   if (refocus) {
     refocus.focus({ preventScroll: true });
@@ -7505,10 +7921,20 @@ function renderGame(view                          )       {
   on('hideResults', () => { resultsHidden = true; page.redraw(); });
   $$('[data-replay]').forEach((b) => (b.onclick = () => openReplay(Number(b.dataset.replay))));
   on('showResults', () => { resultsHidden = false; page.redraw(); });
-  on('speedBtn', () => cycleSpeed(document.getElementById('speedBtn')));
+  on('speedBtn', () => {
+    cycleSpeed();
+    const b = document.getElementById('speedBtn');
+    if (b) { b.innerHTML = speedGlyph(); b.title = speedTitle(watch); b.setAttribute('aria-label', `${watch ? 'Speed' : 'Animation speed'}: ${speed()}`); }
+  });
+  on('roomTicket', () => {
+    if (view.local) return;
+    const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
+    navigator.clipboard.writeText(link).then(() => toast(IN_ARTIFACT ? `Room code ${view.code} copied` : 'Invite link copied', 'ok')).catch(() => toast(link, 'ok'));
+  });
   on('tipBtn', () => setTips(!tipsShown()));
   on('tipsYes', () => setTips(true));
   on('tipsNo', () => setTips(false));
+  wireZoneTips();
   wireRules();
   wireKeys();
   const toggleHelp = (open         ) => {
@@ -7527,7 +7953,14 @@ function renderGame(view                          )       {
     $$('[data-follow]').forEach((b) => (b.onclick = () => follow(b.dataset.follow)));
     on('hideHand', () => { const L = playing(); L.peeking = false; L.viewer = null; localStep(); });
     $$('[data-peek]').forEach((b) => (b.onclick = () => { playing().curtain = { id: b.dataset.peek ?? '', peek: true }; renderLocal(); }));
-    on('quitLocal', () => confirmClick($('quitLocal'), quitLocal));
+    // a second click quits; the button says so meanwhile (it is only an icon otherwise)
+    on('quitLocal', () => {
+      const b = $('quitLocal'), l = b.querySelector('.lbl');
+      if (b.classList.contains('armed')) return quitLocal();
+      b.classList.add('armed');
+      if (l) l.textContent = 'Click again to quit';
+      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); if (l) l.textContent = 'Quit'; } }, 3000);
+    });
   } else {
     // the label of the Leave button
     const leaveLabel = (text        ) => { const l = document.querySelector('#leaveGame .lbl'); if (l) l.textContent = text; };
@@ -7550,6 +7983,7 @@ function resetTable() {
   drawerOpen = false;
   resultsHidden = false;
   lotHelpRound = null;
+  resetTips();
   resetBid();
 }
 /** A refused move (every refusal shows an error): the table stops showing it as made. */

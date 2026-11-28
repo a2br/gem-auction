@@ -5,6 +5,7 @@ import { page } from '../../state.ts';
 import { boardHtml, NONE_HELD, PER_TYPE, valueAt } from '../../ui/board.ts';
 import { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } from '../../ui/cards.ts';
 import { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } from '../../ui/dom.ts';
+import { replayRail } from './rail.ts';
 import { displayName, esc, initial, list } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
 import { byColour, judged, netCls, playerIn, reviewCache, reviewOf, signed, worthText } from './review.ts';
@@ -257,9 +258,7 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
     <button class="primary" id="rpNext" ${end ? 'disabled' : ''} aria-label="Next round"><span class="lbl">Next</span>${ICON.arrow}</button>
   </div>`;
 
-  $roomInfo.innerHTML = `
-    <div class="game-meta"><span class="round">Replay</span><span class="meter-label">all cards face up</span></div>
-    <div class="tools"><button class="small ghost icon" id="closeReplay" title="Back to the results (Esc)" aria-label="Close the replay">${ICON.close}<span class="lbl">Close replay</span></button></div>`;
+  $roomInfo.innerHTML = replayRail();
   enterScreen('replay');
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
     ${timeline}
