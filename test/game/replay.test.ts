@@ -162,7 +162,7 @@ test('review: rounds as played, and hindsight that adds up to every final total'
   for (const [n, chart, seed] of cases) {
     const s = botGame(n, chart, seed);
     const rev = E.review(recordOf(s));
-    assert.deepStrictEqual(rev.final, JSON.parse(JSON.stringify({ ...s, log: undefined, record: undefined })));
+    assert.deepStrictEqual(rev.final, JSON.parse(JSON.stringify({ ...s, log: undefined, pastRounds: undefined, record: undefined })));
     assert.strictEqual(rev.rounds.length, s.round);
     rev.rounds.forEach((r, i) => {
       assert.strictEqual(r.round, i + 1);
@@ -191,6 +191,30 @@ test('review: rounds as played, and hindsight that adds up to every final total'
       assert.strictEqual(row.start + nets, sc.total);
     }
   }
+});
+
+test('the history: every finished round, as the review saw it, in every view', () => {
+  for (const [n, chart, seed] of cases.filter((_, i) => i % 4 === 0)) {
+    const s = botGame(n, chart, seed);
+    const rev = E.review(recordOf(s));
+    assert.ok(s.pastRounds);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(s.pastRounds)), rev.rounds.map((r) => JSON.parse(JSON.stringify({ auction: r.auction, claimed: r.claimed }))));
+    for (const id of [null, 'p0']) assert.deepStrictEqual(E.viewFor(s, id).pastRounds, s.pastRounds);
+  }
+  // mid-game: the round in progress is not in it yet, and nothing secret is
+  const mid = E.createGame(seats(3), { seed: 9 });
+  E.applyAction(mid, 'p0', { type: 'bid', amount: 3 });
+  assert.deepStrictEqual(E.viewFor(mid, 'p1').pastRounds, []);
+});
+
+test('games saved before the history existed play on without one', () => {
+  const old = E.createGame(seats(3), { seed: 5 });
+  delete old.pastRounds;
+  const loaded: GameState = JSON.parse(JSON.stringify(old));
+  const rng = E.makeRng(2);
+  while (loaded.phase !== 'over') { const pid = E.waitingOn(loaded)[0]; E.applyAction(loaded, pid, bots.decideFor(loaded, pid, bots.DEFAULT, rng)); }
+  assert.strictEqual(loaded.pastRounds, undefined);
+  assert.strictEqual(E.viewFor(loaded, 'p0').pastRounds, null);
 });
 
 test('review explains tie-breaks: rock-paper-scissors throws and the next-highest bid', () => {
