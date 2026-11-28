@@ -504,7 +504,8 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
       old: (k: string) => rects.get(k) || null,
       cur: (k: string) => { const e = $(k); return e ? e.getBoundingClientRect() : null; },
       live: (k: string) => entry($(k)),
-      name: (id: string) => { const p = N.players.find((x) => x.id === id); return p ? `<b>${T.esc(p.name)}</b>` : '?'; },
+      // (bots are seated as "Ada (bot)"; the table shows the name alone)
+      name: (id: string) => { const p = N.players.find((x) => x.id === id); return p ? `<b>${T.esc(p.name.replace(/ \(bot\)$/, ''))}</b>` : '?'; },
     };
     let t = 0;
     if (!P) t = N.version === 0 && N.round === 1 ? deal({ ...ctx, P: null }) : 0;

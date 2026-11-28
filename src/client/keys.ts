@@ -27,6 +27,9 @@ export const SHEET: [string, [string[], string][]][] = [
     [['Enter'], 'Show my cards, on the “pass the device” screen'],
     [['Esc'], 'Skip the catch-up'],
   ]],
+  ['Watching bots', [
+    [['Space'], 'Pause or go on'],
+  ]],
 ];
 
 /** A keydown event. `key` can be missing (the keydown Chrome sends when it autofills a field). */
@@ -53,6 +56,8 @@ export interface KeyContext {
   explainer: boolean;
   /** Pass and play is replaying what happened since you last had the device. */
   catchup?: boolean;
+  /** A game of bots is being watched, and is not over yet. */
+  watching?: boolean;
   /** The move you can make right now (cards: hand size), or null. */
   move: { kind: 'bid' } | { kind: 'rps' } | { kind: 'reveal'; cards: number } | null;
 }
@@ -69,7 +74,8 @@ export type Command =
   | { cmd: 'bid-focus' }
   | { cmd: 'swallow' }
   | { cmd: 'rps'; arg: Rps }
-  | { cmd: 'reveal'; arg: number };
+  | { cmd: 'reveal'; arg: number }
+  | { cmd: 'watch-pause' };
 
 // Commands that may fire again while the key is held down. Everything else
 // (a reveal, a bid, the curtain) needs a fresh press, so holding a key never
@@ -132,6 +138,8 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
   if (move === 'rps' && rps) return { cmd: 'rps', arg: rps };
   if (m && m.kind === 'reveal' && /^[1-9]$/.test(k) && Number(k) <= m.cards) return { cmd: 'reveal', arg: Number(k) - 1 };
 
+  // (on a button, Space is the button's)
+  if (k === ' ' && ctx.watching && !ctx.focus) return { cmd: 'watch-pause' };
   if (k === 'h') return { cmd: 'toggle', arg: 'drawer' };
   if (k === '?') return { cmd: 'toggle', arg: 'keys' };
   return null;

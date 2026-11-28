@@ -7,21 +7,28 @@
 //   /ABCD     room ABCD (its invite page for a browser not seated there)
 //   /device   setting up a game on this device
 //   /local    that game
+//   /watch    setting up a game of bots to watch
+//   /watching that game
+// (Four letters are a room code, so no screen has a name that long.)
 // The single-file build and the Claude artifact can't count on a server
 // answering every path (a file, a static host, a frame), so there the address
 // keeps the page's own path and says the rest in the query and the hash:
-// ?room=ABCD, #device, #local. The older forms (?room=ABCD and #device) are
-// read everywhere, so links shared before keep working.
+// ?room=ABCD, #device, #local, #watch, #watching. The older forms (?room=ABCD
+// and #device) are read everywhere, so links shared before keep working.
 import { isCode } from './seats.ts';
 
-/** What a tab shows when it shows no room: the home page, the setup for a game on this device, or that game. */
-export type Screen = 'main' | 'device' | 'local';
+/**
+ * What a tab shows when it shows no room: the home page, the setup for a game
+ * on this device or that game, the setup for a game of bots to watch or that game.
+ */
+export type Screen = 'main' | 'device' | 'local' | 'watch' | 'watching';
 /** A room (room set, screen 'main'), or one of the screens. */
 export interface Place { room: string | null; screen: Screen }
 /** The parts of a page's location that name a place. */
 export interface Address { pathname: string; search: string; hash: string }
 
-const screenNamed = (s: string): Screen | null => (s === 'device' || s === 'local' ? s : null);
+const SCREENS: Screen[] = ['device', 'local', 'watch', 'watching'];
+const screenNamed = (s: string): Screen | null => SCREENS.find((x) => x === s) ?? null;
 
 /**
  * Where an address points. Anything unknown is the home page; room codes are
