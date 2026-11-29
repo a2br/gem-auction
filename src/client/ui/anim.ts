@@ -115,6 +115,20 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     track(el.animate([{ opacity: 0 }, { opacity: getComputedStyle(el).opacity }], { ...timing, easing: 'ease-out' }));
   }
 
+  // Your prompt comes in once the table has shown what led to it. Until then
+  // the dock says the table is moving (.dock.prompt-due, style.css) instead
+  // of standing empty in its "your move" frame.
+  function promptAfter(t: number) {
+    const prompt = $('prompt');
+    enter(t, prompt, 0.4, 'translateY(8px)');
+    const dock = prompt && prompt.closest('.dock');
+    if (!dock) return;
+    dock.classList.add('prompt-due');
+    const done = () => dock.classList.remove('prompt-due');
+    cleanups.push(done);
+    at(t, done);
+  }
+
   // Number in `el` counts from `from` to `to` starting at time t. It keeps
   // the width of its final text meanwhile: "0" growing into "20" would
   // otherwise widen its column and shift cards that are flying to their
@@ -426,6 +440,10 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
       if (!ref || !layer) return;
       if (curBanner) curBanner.remove();
       const r = ref.getBoundingClientRect();
+      // It sits on the auction's bottom edge, over the last-round line: that
+      // line steps aside while a caption is up, rather than show through it.
+      const last = $('last');
+      if (last) { last.style.visibility = 'hidden'; cleanups.push(() => { last.style.visibility = ''; }); }
       const b = div('fx-banner');
       b.innerHTML = html;
       layer.appendChild(b);
@@ -438,7 +456,10 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
         { opacity: 1, transform: base, offset: 0.12 },
         { opacity: 1, transform: base, offset: 0.86 },
         { opacity: 0, transform: `${base} translateY(-6px)` },
-      ], { duration: ms(dur), easing: 'ease-out', fill: 'both' })).onfinish = () => b.remove();
+      ], { duration: ms(dur), easing: 'ease-out', fill: 'both' })).onfinish = () => {
+        b.remove();
+        if (curBanner === b && last) last.style.visibility = '';
+      };
     });
   }
 
@@ -582,7 +603,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     else if (N.round > P.round) t = newLot(t, c);
     // the prompt waits for the table only when it asks for something new
     // (not when someone else just placed a bid: the bid box stays put)
-    if (t && (N.phase !== P.phase || N.round !== P.round)) enter(t, $('prompt'), 0.4, 'translateY(8px)');
+    if (t && (N.phase !== P.phase || N.round !== P.round)) promptAfter(t);
     return t;
   }
 
@@ -798,7 +819,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     N.missions.forEach((m, i) => enter(t + i * 0.14, $(`m:${m.id}`), 0.4, 'translateY(-24px) scale(.8)'));
     t += N.missions.length * 0.14 + 0.4;
     t = newLot(t, { ...c, P: null });
-    enter(t, $('prompt'), 0.4, 'translateY(8px)');
+    promptAfter(t);
     return t;
   }
 

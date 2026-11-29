@@ -36,7 +36,8 @@ import type { AnyView, GameView, Spot } from '../../state.ts';
 
 let drawerOpen = false;
 
-function stage(g: View, onAuction: Lot | null, helpable: boolean) {
+// first: the first-game offer of tips, in the auction's header (tips.ts firstBar)
+function stage(g: View, onAuction: Lot | null, helpable: boolean, first: string) {
   const n = g.players.length;
   const inBids = g.players.filter((p) => p.hasBid).length;
   const treasure = !!onAuction && onAuction.kind === 'treasure';
@@ -46,7 +47,7 @@ function stage(g: View, onAuction: Lot | null, helpable: boolean) {
     ? `<span class="bid-count" title="${inBids} of ${n} sealed bids in"><span class="pips">${g.players.map((p) => `<i class="${p.hasBid ? 'on' : ''}"></i>`).join('')}</span>${inBids}/${n} bids</span>`
     : g.phase === 'rps' ? '<span class="bid-count hot">Tie</span>' : '';
   return `<section class="zone stage" data-k="market" aria-label="Auction">
-    <div class="zone-head"><h2>${g.phase === 'over' ? 'Game over' : 'Auction'}</h2>${status}</div>
+    <div class="zone-head"><h2>${g.phase === 'over' ? 'Game over' : 'Auction'}</h2>${first}${status}</div>
     <div class="stage-row" data-k="mid">
       ${deck(g.auctionDeckCount, 'aucback', 'Auction deck', 'aucdeck')}
       <div class="lot-slot ${g.phase === 'bidding' ? 'live' : ''}">
@@ -129,7 +130,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   // the history keeps its scroll through redraws
   const logEl = document.querySelector('.drawer .log');
   const logScroll = logEl ? logEl.scrollTop : 0;
-  $roomInfo.innerHTML = railHtml(view, g) + (watch ? '' : firstBar());
+  $roomInfo.innerHTML = railHtml(view, g);
   enterScreen(`table:${view.code ?? (watch ? 'watching' : 'local')}`);
   $app.innerHTML = `
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
@@ -139,7 +140,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
         <div class="zone-head"><h2>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h2></div>
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
       </section>
-      ${stage(g, onAuction, helpable)}
+      ${stage(g, onAuction, helpable, watch ? '' : firstBar())}
       ${valueBoard(g, me, canReveal)}
       ${dock(g, me, view, canReveal)}
       <div class="fx-layer" aria-hidden="true" inert></div>
