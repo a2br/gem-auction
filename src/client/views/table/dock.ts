@@ -14,6 +14,9 @@ import type { OwnPlayerView, PlayerView, View } from '../../../game/types.ts';
 import type { AnyView, GameView } from '../../state.ts';
 
 // What is typed in the bid box, kept across redraws (for the round and seat in bidDraftRound).
+// rock, paper, scissors: the keys that throw them (keys.ts), left to right like the buttons
+const RPS_KEYS = ['ArrowLeft', 'ArrowDown', 'ArrowRight'];
+const RPS_CAPS = ['←', '↓', '→'];
 let bidDraft = '';
 let bidDraftRound = '';
 export const setBidDraft = (v: string) => { bidDraft = v; };
@@ -62,7 +65,7 @@ function promptBar(g: GameView, me: PlayerView) {
       return `<div class="prompt active"><div class="prompt-main">
           <div class="prompt-title"><span class="your-move">Tie</span> with ${list(others)} at ${bid}${g.rps.round > 1 ? ` · again` : ''}${tipBtn()}</div>
           ${tip('First-round ties are settled by rock-paper-scissors. The winner pays their bid.')}</div>
-        <div class="rps">${RPS_CHOICES.map((c) => `<button class="rps-btn" data-rps="${c}" aria-keyshortcuts="${c[0].toUpperCase()}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span>${keycap(c[0].toUpperCase())}</button>`).join('')}</div></div>`;
+        <div class="rps">${RPS_CHOICES.map((c, i) => `<button class="rps-btn" data-rps="${c}" aria-keyshortcuts="${RPS_KEYS[i]} ${c[0].toUpperCase()}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span>${keycap(RPS_CAPS[i])}</button>`).join('')}</div></div>`;
     }
     return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">Tie: ${list(g.rps.tied.map(name))} at ${bid}
       <span class="muted">· ${g.rps.myChoice ? `you chose ${EMO[g.rps.myChoice]}` : 'rock-paper-scissors'}</span></div></div></div>`;

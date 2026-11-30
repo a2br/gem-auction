@@ -71,7 +71,18 @@ test('a move already sent (or no move) leaves the keys alone', () => {
   assert.strictEqual(press('1', {}), null);
 });
 
-test('tie: R, P and S pick rock, paper and scissors, in either case', () => {
+test('tie: ← ↓ → pick rock, paper and scissors, like the buttons left to right', () => {
+  assert.deepStrictEqual(press('ArrowLeft', RPS), { cmd: 'rps', arg: 'rock' });
+  assert.deepStrictEqual(press('ArrowDown', RPS), { cmd: 'rps', arg: 'paper' });
+  assert.deepStrictEqual(press('ArrowRight', RPS), { cmd: 'rps', arg: 'scissors' });
+  assert.deepStrictEqual(press('ArrowLeft', { ...RPS, focus: 'button' }), { cmd: 'rps', arg: 'rock' }, 'also with a throw focused');
+  assert.strictEqual(press('ArrowDown', RPS, { repeat: true }), null, 'a held arrow throws once');
+  assert.strictEqual(press('ArrowUp', RPS), null);
+  assert.strictEqual(press('ArrowLeft', {}), null, 'no tie: the arrows scroll the page');
+  assert.deepStrictEqual(press('ArrowDown', BID), { cmd: 'bid-step', arg: -1 }, 'while bidding, ↓ is one less');
+});
+
+test('tie: R, P and S still work, in either case', () => {
   assert.deepStrictEqual(press('r', RPS), { cmd: 'rps', arg: 'rock' });
   assert.deepStrictEqual(press('P', RPS, { shift: true }), { cmd: 'rps', arg: 'paper' });
   assert.deepStrictEqual(press('s', RPS), { cmd: 'rps', arg: 'scissors' });
@@ -87,6 +98,27 @@ test('reveal: 1 to N pick a card from the left, nothing past the hand', () => {
   assert.strictEqual(press('1', reveal(3), { repeat: true }), null, 'a held key reveals once');
   // AZERTY: digits need Shift, and still arrive as e.key '1'
   assert.deepStrictEqual(press('1', reveal(3), { shift: true }), { cmd: 'reveal', arg: 0 });
+});
+
+// AZERTY's top row types & é " ' ( without Shift; e.code still names the digit.
+const azerty = (key: string, code: string, ctx: Partial<KeyContext>, mods: Partial<KeyPress> = {}) => press(key, ctx, { code, ...mods });
+
+test('AZERTY: the top row bids and reveals without Shift', () => {
+  assert.deepStrictEqual(azerty('&', 'Digit1', reveal(3)), { cmd: 'reveal', arg: 0 });
+  assert.deepStrictEqual(azerty('"', 'Digit3', reveal(3)), { cmd: 'reveal', arg: 2 });
+  assert.strictEqual(azerty("'", 'Digit4', reveal(3)), null, 'nothing past the hand');
+  assert.strictEqual(azerty('à', 'Digit0', reveal(3)), null);
+  assert.deepStrictEqual(azerty('é', 'Digit2', BID), { cmd: 'bid-type', arg: '2' });
+  assert.deepStrictEqual(azerty('é', 'Digit2', FRESH), { cmd: 'bid-type', arg: '2' }, 'a box that took focus by itself starts a new bid');
+  // in the box: the box would refuse é, so the digit is added for it
+  assert.deepStrictEqual(azerty('é', 'Digit2', IN_BOX), { cmd: 'bid-type', arg: '2', append: true });
+  assert.strictEqual(azerty('2', 'Digit2', IN_BOX, { shift: true }), null, 'with Shift it types 2 itself');
+  // the 6 key types − there: it is 6 (− on the keypad still steps)
+  assert.deepStrictEqual(azerty('-', 'Digit6', BID), { cmd: 'bid-type', arg: '6' });
+  assert.deepStrictEqual(azerty('-', 'NumpadSubtract', BID), { cmd: 'bid-step', arg: -1 });
+  // QWERTY: Shift+1 is !, not 1
+  assert.strictEqual(azerty('!', 'Digit1', reveal(3), { shift: true }), null);
+  assert.strictEqual(azerty('&', 'Digit1', {}), null, 'no move, no key');
 });
 
 test('table keys: H history, ? shortcuts, also from the bid box', () => {
@@ -171,10 +203,11 @@ test('pass-the-device screen: Enter or Space once it has been seen, Esc cancels 
   assert.deepStrictEqual(press('Escape', up(false, true)), { cmd: 'curtain-cancel' });
   assert.strictEqual(press('Escape', up(true)), null, 'a turn can\'t be cancelled, only a peek');
   // it covers the table: no table key works under it
-  for (const k of ['h', '?', '1', 'r', 'ArrowUp']) assert.strictEqual(press(k, { ...up(true), ...BID, ...RPS }), null, k);
+  for (const k of ['h', '?', '1', 'r', 'ArrowUp', 'ArrowLeft']) assert.strictEqual(press(k, { ...up(true), ...BID, ...RPS }), null, k);
 });
 
 test('the shortcut list covers every key resolve() knows', () => {
   const listed = SHEET.flatMap(([, rows]) => rows.flatMap(([keys]) => keys)).join(' ');
-  for (const k of ['0–9', '↑', '↓', 'Enter', 'R', 'P', 'S', '1–5', 'H', '?', 'Esc']) assert.ok(listed.includes(k), k);
+  for (const k of ['0–9', '↑', '↓', '+', '−', 'Enter', 'Space', '←', '→', '1–5', 'H', '?', 'Esc', 'Home', 'End']) assert.ok(listed.includes(k), k);
+  assert.ok(SHEET.some(([, rows]) => rows.some(([, what]) => what.includes('R, P, S'))), 'R, P, S are mentioned');
 });

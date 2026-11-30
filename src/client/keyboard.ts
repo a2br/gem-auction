@@ -53,6 +53,21 @@ function closeLayer(what: Extract<Command, { cmd: 'close' }>['arg']) {
   if (btn) btn.click();
 }
 
+// Whether the bid box's text is all selected, so a digit added for it
+// (bid-type with append) replaces it, as typing would. A number box does not
+// say where its caret is, so this follows what selects it: Tab into it and
+// Enter (bid-focus). A click, typing, or a redraw (which puts the caret at
+// the end: table.ts) leaves the caret instead.
+let bidSelected = false;
+let tabAt = -Infinity;
+function trackBidSelection() {
+  const isBid = (e: Event) => e.target instanceof Element && e.target.id === 'bid';
+  document.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabAt = performance.now(); }, true);
+  document.addEventListener('focusin', (e) => { if (isBid(e)) bidSelected = performance.now() - tabAt < 200; });
+  document.addEventListener('pointerdown', (e) => { if (isBid(e)) bidSelected = false; }, true);
+  document.addEventListener('input', (e) => { if (isBid(e)) bidSelected = false; });
+}
+
 function runKey(c: Command) {
   const click = (el: Element | null | undefined) => { if (el instanceof HTMLElement && !('disabled' in el && el.disabled)) el.click(); };
   const box = document.getElementById('bid');
@@ -64,9 +79,13 @@ function runKey(c: Command) {
     case 'reveal': return click($app.querySelectorAll('.fan.pick [data-reveal]')[c.arg]);
     case 'bid-submit': return click(document.getElementById('bidBtn'));
     // focus first: setting the value afterwards leaves the caret at its end
-    case 'bid-type': if (bid) { bid.focus(); setBidDraft(c.arg); bid.value = c.arg; touchBid(); } return;
-    case 'bid-step': if (bid) { bid.focus(); stepBid(c.arg); } return;
-    case 'bid-focus': if (bid) { bid.focus(); bid.select(); touchBid(); } return;
+    case 'bid-type': if (bid) {
+      bid.focus();
+      const v = c.append && !bidSelected ? String(Number(bid.value + c.arg)) : c.arg; // Number: no leading 0
+      setBidDraft(v); bid.value = v; touchBid(); bidSelected = false;
+    } return;
+    case 'bid-step': if (bid) { bid.focus(); stepBid(c.arg); bidSelected = false; } return;
+    case 'bid-focus': if (bid) { bid.focus(); bid.select(); touchBid(); bidSelected = true; } return;
     case 'blur': { const a = document.activeElement; if (a instanceof HTMLElement || a instanceof SVGElement) a.blur(); return; }
     case 'close': return closeLayer(c.arg);
     case 'watch-pause': return click(document.getElementById('watchPause'));
@@ -79,11 +98,12 @@ function runKey(c: Command) {
 
 // Every key press goes through keys.ts; in the replay, the arrows step through it.
 export function listenToKeys() {
+  trackBidSelection();
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     // a held Enter must not press a move it lands on (a gem to reveal, a throw)
     if (e.repeat && e.key === 'Enter' && e.target instanceof Element && e.target.closest('[data-reveal], [data-rps]')) { e.preventDefault(); return; }
-    const c = Keys.resolve({ key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat }, keyContext());
+    const c = Keys.resolve({ key: e.key, code: e.code, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat }, keyContext());
     if (!c) return;
     e.preventDefault();
     runKey(c);
