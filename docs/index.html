@@ -1946,15 +1946,18 @@ __modules["src/client/keys.ts"] = (function () {
 
                                             
 
-const RPS                               = { r: 'rock', p: 'paper', s: 'scissors' };
+// ← ↓ → follow the buttons, left to right, and sit together on every layout;
+// R, P, S still work for those used to them.
+const RPS                               = { ArrowLeft: 'rock', ArrowDown: 'paper', ArrowRight: 'scissors', r: 'rock', p: 'paper', s: 'scissors' };
 
 /** Sections of [keys, what they do]. */
 const SHEET                                   = [
   ['Your move', [
     [['0–9'], 'Type your bid'],
     [['↑', '↓'], 'One more, one less (with Shift: 5)'],
+    [['+', '−'], 'One more, one less'],
     [['Enter'], 'Place your bid'],
-    [['R', 'P', 'S'], 'Rock, paper or scissors, on a tie'],
+    [['←', '↓', '→'], 'Rock, paper or scissors, on a tie (R, P, S work too)'],
     [['1–5'], 'Reveal that gem from your hand, counted from the left'],
   ]],
   ['Table', [
@@ -1963,16 +1966,27 @@ const SHEET                                   = [
     [['Esc'], 'Close what is open (also the replay)'],
   ]],
   ['Pass and play', [
-    [['Enter'], 'Show my cards, on the “pass the device” screen'],
+    [['Enter', 'Space'], 'Show my cards, on the “pass the device” screen'],
     [['Esc'], 'Skip the catch-up'],
   ]],
   ['Watching bots', [
     [['Space'], 'Pause or go on'],
   ]],
+  ['Replay', [
+    [['←', '→'], 'Previous or next round'],
+    [['Home', 'End'], 'The start, the end of the game'],
+  ]],
+  ['Lobby', [
+    [['↑', '↓'], 'On a player’s grip: move them up or down the table'],
+  ]],
 ];
 
-/** A keydown event. `key` can be missing (the keydown Chrome sends when it autofills a field). */
-                                                                                                                                  
+/**
+ * A keydown event. `key` can be missing (the keydown Chrome sends when it
+ * autofills a field). `code` is the key's place on the keyboard (Digit1…),
+ * whatever it types.
+ */
+                                                                                                                                                 
 
 /** The topmost dialog; other: one with no key of its own. */
                                                            
@@ -2015,7 +2029,8 @@ const SHEET                                   = [
                                                                                 
                    
                                              
-                                    
+                                                                                                               
+                                                   
                                     
                          
                         
@@ -2039,6 +2054,12 @@ function command(ev          , ctx            )                 {
   if (ev.ctrl || ev.meta || ev.alt) return null; // browser and system shortcuts
   if (!ev.key) return null; // e.g. the keydown Chrome sends when it autofills a field
   const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+  // The digit a key stands for: the one it types, or else the one printed on
+  // it. On AZERTY the top row types & é " ' ( without Shift: those keys still
+  // bid and reveal (so there, the 6 key is 6, not −; − on the keypad still steps).
+  const code = /^Digit[0-9]$/.exec(ev.code ?? '');
+  const typed = /^[0-9]$/.test(k);
+  const digit = typed ? k : code && !ev.shift ? code[0].slice(5) : null;
 
   // The pass-the-device screen covers the table: only its own buttons.
   if (ctx.curtain) {
@@ -2073,8 +2094,9 @@ function command(ev          , ctx            )                 {
   const move = m ? m.kind : null;
   const inBox = focus === 'bid';
   if (move === 'bid') {
-    // Typing a number starts a new bid; in the box, digits are the box's.
-    if (/^[0-9]$/.test(k)) return inBox ? null : { cmd: 'bid-type', arg: k };
+    // Typing a number starts a new bid; in the box, digits are the box's,
+    // but one it would refuse (AZERTY without Shift) is added for it.
+    if (digit) return !inBox ? { cmd: 'bid-type', arg: digit } : typed ? null : { cmd: 'bid-type', arg: digit, append: true };
     if (k === 'ArrowUp') return { cmd: 'bid-step', arg: ev.shift ? 5 : 1 };
     if (k === 'ArrowDown') return { cmd: 'bid-step', arg: ev.shift ? -5 : -1 };
     if (k === '+' || k === '=') return { cmd: 'bid-step', arg: 1 };
@@ -2087,7 +2109,7 @@ function command(ev          , ctx            )                 {
   }
   const rps = RPS[k];
   if (move === 'rps' && rps) return { cmd: 'rps', arg: rps };
-  if (m && m.kind === 'reveal' && /^[1-9]$/.test(k) && Number(k) <= m.cards) return { cmd: 'reveal', arg: Number(k) - 1 };
+  if (m && m.kind === 'reveal' && digit && digit !== '0' && Number(digit) <= m.cards) return { cmd: 'reveal', arg: Number(digit) - 1 };
 
   // (on a button, Space is the button's)
   if (k === ' ' && ctx.watching && !ctx.focus) return { cmd: 'watch-pause' };
@@ -5558,6 +5580,9 @@ const { tip, tipBtn, zoneTip } = __modules["src/client/views/table/tips.ts"];
                                                         
 
 // What is typed in the bid box, kept across redraws (for the round and seat in bidDraftRound).
+// rock, paper, scissors: the keys that throw them (keys.ts), left to right like the buttons
+const RPS_KEYS = ['ArrowLeft', 'ArrowDown', 'ArrowRight'];
+const RPS_CAPS = ['←', '↓', '→'];
 let bidDraft = '';
 let bidDraftRound = '';
 const setBidDraft = (v        ) => { bidDraft = v; showBidAmount(v); };
@@ -5613,7 +5638,7 @@ function promptBar(g          , me            ) {
       return `<div class="prompt active"><div class="prompt-main">
           <div class="prompt-title"><span class="your-move">Tie</span> with ${list(others)} at ${bid}${g.rps.round > 1 ? ` · again` : ''}${tipBtn()}</div>
           ${tip('First-round ties are settled by rock-paper-scissors. The winner pays their bid.')}</div>
-        <div class="rps">${RPS_CHOICES.map((c) => `<button class="rps-btn" data-rps="${c}" aria-keyshortcuts="${c[0].toUpperCase()}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span>${keycap(c[0].toUpperCase())}</button>`).join('')}</div></div>`;
+        <div class="rps">${RPS_CHOICES.map((c, i) => `<button class="rps-btn" data-rps="${c}" aria-keyshortcuts="${RPS_KEYS[i]} ${c[0].toUpperCase()}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span>${keycap(RPS_CAPS[i])}</button>`).join('')}</div></div>`;
     }
     return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">Tie: ${list(g.rps.tied.map(name))} at ${bid}
       <span class="muted">· ${g.rps.myChoice ? `you chose ${EMO[g.rps.myChoice]}` : 'rock-paper-scissors'}</span></div></div></div>`;
@@ -6715,6 +6740,21 @@ function closeLayer(what                                           ) {
   if (btn) btn.click();
 }
 
+// Whether the bid box's text is all selected, so a digit added for it
+// (bid-type with append) replaces it, as typing would. A number box does not
+// say where its caret is, so this follows what selects it: Tab into it and
+// Enter (bid-focus). A click, typing, or a redraw (which puts the caret at
+// the end: table.ts) leaves the caret instead.
+let bidSelected = false;
+let tabAt = -Infinity;
+function trackBidSelection() {
+  const isBid = (e       ) => e.target instanceof Element && e.target.id === 'bid';
+  document.addEventListener('keydown', (e) => { if (e.key === 'Tab') tabAt = performance.now(); }, true);
+  document.addEventListener('focusin', (e) => { if (isBid(e)) bidSelected = performance.now() - tabAt < 200; });
+  document.addEventListener('pointerdown', (e) => { if (isBid(e)) bidSelected = false; }, true);
+  document.addEventListener('input', (e) => { if (isBid(e)) bidSelected = false; });
+}
+
 function runKey(c         ) {
   const click = (el                            ) => { if (el instanceof HTMLElement && !('disabled' in el && el.disabled)) el.click(); };
   const box = document.getElementById('bid');
@@ -6726,9 +6766,13 @@ function runKey(c         ) {
     case 'reveal': return click($app.querySelectorAll('.fan.pick [data-reveal]')[c.arg]);
     case 'bid-submit': return click(document.getElementById('bidBtn'));
     // focus first: setting the value afterwards leaves the caret at its end
-    case 'bid-type': if (bid) { bid.focus(); setBidDraft(c.arg); bid.value = c.arg; touchBid(); } return;
-    case 'bid-step': if (bid) { bid.focus(); stepBid(c.arg); } return;
-    case 'bid-focus': if (bid) { bid.focus(); bid.select(); touchBid(); } return;
+    case 'bid-type': if (bid) {
+      bid.focus();
+      const v = c.append && !bidSelected ? String(Number(bid.value + c.arg)) : c.arg; // Number: no leading 0
+      setBidDraft(v); bid.value = v; touchBid(); bidSelected = false;
+    } return;
+    case 'bid-step': if (bid) { bid.focus(); stepBid(c.arg); bidSelected = false; } return;
+    case 'bid-focus': if (bid) { bid.focus(); bid.select(); touchBid(); bidSelected = true; } return;
     case 'blur': { const a = document.activeElement; if (a instanceof HTMLElement || a instanceof SVGElement) a.blur(); return; }
     case 'close': return closeLayer(c.arg);
     case 'watch-pause': return click(document.getElementById('watchPause'));
@@ -6741,11 +6785,12 @@ function runKey(c         ) {
 
 // Every key press goes through keys.ts; in the replay, the arrows step through it.
 function listenToKeys() {
+  trackBidSelection();
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing) return;
     // a held Enter must not press a move it lands on (a gem to reveal, a throw)
     if (e.repeat && e.key === 'Enter' && e.target instanceof Element && e.target.closest('[data-reveal], [data-rps]')) { e.preventDefault(); return; }
-    const c = Keys.resolve({ key: e.key, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat }, keyContext());
+    const c = Keys.resolve({ key: e.key, code: e.code, shift: e.shiftKey, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, repeat: e.repeat }, keyContext());
     if (!c) return;
     e.preventDefault();
     runKey(c);
