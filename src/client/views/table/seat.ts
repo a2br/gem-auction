@@ -91,3 +91,38 @@ export function seat(g: View, p: PlayerView, kind: string | null | undefined, fo
     </div>
   </div>`;
 }
+
+// On wide screens an opponent's seat is one line, what they own between the
+// name and the hand, and that line is cut where it ends. So a collection too
+// long for it first drops the words on its loan and investment chips (their
+// look and sign still say which, the title too); still too long, every seat
+// takes two rows, what they own under the name line; and as a last resort
+// that row wraps. Nothing is ever cut off. Measured after every redraw (before
+// the table moves: cards fly to where the chips are) and after a resize.
+// Once in two rows the seats stay so for the rest of the game, as long as the
+// window is no wider: collections only grow, and the line also holds what
+// comes and goes ("Revealing…", the bids), which would have them jump between
+// one row and two. Where seats already wrap (phones, tablets) nothing
+// overflows, so nothing changes.
+const fit = { game: '', round: 0, stackedAt: 0 }; // stackedAt: the window's width when the seats took two rows
+export function fitSeats(game = fit.game, round = fit.round) {
+  if (game !== fit.game || round < fit.round) fit.stackedAt = 0;
+  Object.assign(fit, { game, round });
+  const opps = document.querySelector<HTMLElement>('.table > .opps');
+  if (!opps) return;
+  const colls = Array.from(opps.querySelectorAll<HTMLElement>('.seat-coll'));
+  const over = (c: HTMLElement) => c.scrollWidth > c.clientWidth + 1;
+  const tighten = () => colls.forEach((c) => c.classList.toggle('tight', over(c)));
+  colls.forEach((c) => c.classList.remove('tight', 'wrap'));
+  const stay = fit.stackedAt > 0 && innerWidth <= fit.stackedAt;
+  if (!stay) {
+    opps.classList.remove('stacked');
+    tighten();
+    if (!colls.some(over)) { fit.stackedAt = 0; return; }
+    colls.forEach((c) => c.classList.remove('tight'));
+    fit.stackedAt = innerWidth;
+  }
+  opps.classList.add('stacked');
+  tighten();
+  colls.forEach((c) => c.classList.toggle('wrap', over(c)));
+}

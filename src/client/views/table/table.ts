@@ -29,7 +29,7 @@ import { openReplay, showReplay } from './replay.ts';
 import { scoreboard } from './results.ts';
 import type { FinalTab } from './results.ts';
 import { reviewOf } from './review.ts';
-import { pl, seat } from './seat.ts';
+import { fitSeats, pl, seat } from './seat.ts';
 import { resetSpeech, speakTable } from './speech.ts';
 import { firstBar, resetTips, setTips, tipsShown, wireZoneTips, zoneTip } from './tips.ts';
 import type { Gem, Lot, PlayerView, Rps, View } from '../../../game/types.ts';
@@ -139,7 +139,8 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const logEl = document.querySelector('.drawer .log');
   const logScroll = logEl ? logEl.scrollTop : 0;
   $roomInfo.innerHTML = railHtml(view, g);
-  enterScreen(`table:${view.code ?? (watch ? 'watching' : 'local')}`);
+  const screenKey = `table:${view.code ?? (watch ? 'watching' : 'local')}`;
+  enterScreen(screenKey);
   $app.innerHTML = `
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
       <h1 class="sr-only">${watch ? 'Watching bots' : 'Gem Auction'}, round ${g.round}</h1>
@@ -156,6 +157,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
     ${historyDrawer(g, drawerOpen)}
     ${rulesIfOpen()}
     ${keysShown() ? keysModal() : ''}`;
+  fitSeats(screenKey, g.round);
   const newLog = document.querySelector('.drawer .log');
   if (newLog) newLog.scrollTop = logScroll;
   const refocus = restoreFocus(focusAt);

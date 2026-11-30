@@ -545,9 +545,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .gchip { position: relative; display: inline-flex; }
 .pcard.tile { --w: 24px; height: 30px; border-radius: 5px; --frame: inset 0 0 0 1px rgba(255,255,255,.07), 0 1px 3px rgba(0,0,0,.45); }
 .pcard.tile .gem { width: 19px; height: 19px; filter: drop-shadow(0 0 2px color-mix(in srgb, var(--gc) 55%, transparent)); }
-.gchip .badge-n { position: absolute; right: -9px; bottom: -6px; z-index: 2; padding: 1px 5px; border-radius: 99px; font: 800 11px/1.25 var(--font); font-variant-numeric: tabular-nums; background: var(--ink-1); color: var(--text); border: 1px solid var(--line-2); }
-.gchip .badge-n::before { content: '×'; font-weight: 600; opacity: .7; }
-.gchip:has(.badge-n) { margin-right: 8px; }
+:is(.gchip, .lchip) .badge-n { position: absolute; right: -9px; bottom: -6px; z-index: 2; padding: 1px 5px; border-radius: 99px; font: 800 11px/1.25 var(--font); font-variant-numeric: tabular-nums; background: var(--ink-1); color: var(--text); border: 1px solid var(--line-2); }
+:is(.gchip, .lchip) .badge-n::before { content: '×'; font-weight: 600; opacity: .7; }
+:is(.gchip, .lchip):has(.badge-n) { margin-right: 8px; }
+.pcard.lchip:has(> .badge-n) .lrow { margin-right: 8px; } /* the count's badge stays clear of the number */
 .pcard.lchip, .pcard.mchip { --w: auto; width: auto; height: 30px; flex-direction: row; gap: 5px; padding: 0 8px; border-radius: 7px; border: 1px solid rgba(0,0,0,.55); font-size: 12px; white-space: nowrap; }
 .pcard.lchip { color: var(--parch-ink); background: linear-gradient(170deg, var(--parch), var(--parch-2)); --frame: inset 0 0 0 2px var(--frame-green), inset 0 0 0 2.8px rgba(214,170,100,.75), 0 1px 3px rgba(0,0,0,.4); }
 .pcard.lchip .lrow { display: inline-flex; align-items: baseline; gap: 5px; line-height: 1; }
@@ -1082,7 +1083,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .seat-coll { gap: 4px 5px; min-height: 22px; }
   .seat-coll .pcard.tile { --w: 18px; height: 22px; }
   .seat-coll .pcard.tile .gem { width: 13px; height: 13px; }
-  .seat-coll .gchip .badge-n { font-size: 10px; right: -8px; bottom: -5px; padding: 0 4px; }
+  .seat-coll :is(.gchip, .lchip) .badge-n { font-size: 10px; right: -8px; bottom: -5px; padding: 0 4px; }
   .seat-coll .pcard.lchip, .seat-coll .pcard.mchip { height: 22px; padding: 0 5px; font-size: 11px; }
   .seat-coll .pcard.lchip .k, .seat-coll .pcard.lchip .lk { display: none; }
   .seat-zone .seat-coll .empty-zone { font-size: 11.5px; }
@@ -1626,6 +1627,18 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   /* the bot's level: on hover over the name, and read out */
   .opps .seat-name .tag, .rp-seats .seat-name .tag:not(.you) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   :is(.opps, .rp-seats) .seat-zone .pcard.lchip .lk { display: none; } /* "7 locked": in the chip's title */
+  /* a collection too long for its line (fitSeats in seat.ts): loans and
+     investments by their sign alone; still too long, every seat two rows,
+     what they own under the name line (as the narrow seats below); and as a
+     last resort that row wraps, room left for the ×2 badges between rows */
+  .opps .seat-coll.tight { column-gap: 4px; }
+  .opps .seat-coll.tight .pcard.lchip { padding: 0 6px; }
+  .opps .seat-coll.tight .pcard.lchip .k { display: none; }
+  .opps.stacked .seat-zone { flex-wrap: wrap; row-gap: 6px; }
+  .opps.stacked .seat-name { flex: 1; }
+  .opps.stacked .seat-coll { order: 10; flex: 1 0 100%; min-height: 30px; padding: 0; }
+  .opps.stacked .seat-coll:empty::before { content: 'Nothing yet'; font-size: 12.5px; color: var(--text-3); }
+  .opps .seat-coll.wrap { flex-wrap: wrap; row-gap: 9px; overflow: visible; }
   .n2 .opps { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; }
   /* The replay's seats show every hand face up and say who won, so they
      need more room than an opponent's: a seat takes one line where it is
@@ -4425,12 +4438,14 @@ function create(T                                                               
     if (lot.kind === 'treasure') {
       fly(t, bank, $(`seat:${w}`), { html: T.lotCard(lot), vanish: true, hold: true, hideTarget: false, dur: 0.8 });
     } else {
-      fly(t, bank, $(`lc:${w}:${lot.id}`), { html: T.lotCard(lot), hold: true, dur: 0.85 });
+      // a player's loans are one chip, their investments another: a second
+      // one lands on the chip already there, which stays in view meanwhile
+      fly(t, bank, $(`lc:${w}:${lot.kind}`), { html: T.lotCard(lot), hold: true, dur: 0.85, hideTarget: !c.old(`lc:${w}:${lot.kind}`) });
     }
     const delta = nw.coins - pw.coins;
     if (delta && coinsEl) {
       const n = Math.min(6, Math.max(2, Math.round(Math.abs(delta) / 3)));
-      const sink = lot.kind === 'invest' ? $(`lc:${w}:${lot.id}`) : bank;
+      const sink = lot.kind === 'invest' ? $(`lc:${w}:invest`) : bank;
       if (delta < 0) coinRain(t + 0.3, coinsEl, sink, n); else coinRain(t + 0.3, bank, coinsEl, n);
       count(t + 0.4, coinsEl.querySelector('b'), pw.coins, nw.coins, 0.7);
     }
@@ -4820,15 +4835,26 @@ function missionCard(m         , me                   ) {
     <div class="req" aria-hidden="true">${missionGems(m)}</div>${note ? `<div class="req-note" aria-hidden="true">${note}</div>` : ''}<div class="reward" aria-hidden="true"><b>${m.reward}</b><span>coins</span></div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems" aria-hidden="true">${have}/${size}</div>` : ''}</div>`;
 }
 
-// Won gems as a chip per colour (a tile + count), then loans, investments, missions.
-// A loan's or investment's words and number share one baseline (.lrow).
+// Won gems as a chip per colour (a tile + count), then the loans as one chip
+// (what they cost in all) and the investments as one (their bonuses and the
+// coins locked on them, added up), each with a count like the gems', then the
+// missions. Loans and investments stay apart: one is a debt, the other coins
+// put aside. A loan's or investment's words and number share one baseline (.lrow).
 // (The replay draws players of a game state, which have the same collections.)
+const countBadge = (n        ) => (n > 1 ? `<span class="badge-n" aria-hidden="true">${n}</span>` : '');
 function collection(g      , p                                                                    ) {
   const chips = g.gemTypes.filter((t) => p.gems[t]).map((t) => `
-    <div class="gchip" data-k="cg:${p.id}:${t}" title="${p.gems[t]} ${t}"><span class="sr-only">${p.gems[t]} ${t}</span>${gemCard(t, 'tile', 'aria-hidden="true"')}${p.gems[t] > 1 ? `<span class="badge-n" aria-hidden="true">${p.gems[t]}</span>` : ''}</div>`).join('');
+    <div class="gchip" data-k="cg:${p.id}:${t}" title="${p.gems[t]} ${t}"><span class="sr-only">${p.gems[t]} ${t}</span>${gemCard(t, 'tile', 'aria-hidden="true"')}${countBadge(p.gems[t])}</div>`).join('');
+  const sum = (xs          ) => xs.reduce((a, b) => a + b, 0);
+  const nL = p.loans.length, nI = p.invests.length;
+  const owed = sum(p.loans.map((l) => l.amount));
+  const bonus = sum(p.invests.map((i) => i.amount)), locked = sum(p.invests.map((i) => i.locked));
+  const loanSaid = nL > 1 ? `${nL} loans (${p.loans.map((l) => l.amount).join(' + ')}): repay ${owed} at the end` : `Loan: repay ${owed} at the end`;
+  const investSaid = nI > 1 ? `${nI} investments (${p.invests.map((i) => `+${i.amount}`).join(', ')}): ${locked} coins locked, returned with +${bonus} at the end`
+    : `Investment: ${locked} coins locked, returned with +${bonus} at the end`;
   const others = [
-    ...p.loans.map((l) => `<div class="pcard lchip loan" data-k="lc:${p.id}:${l.id}" title="Loan: repay ${l.amount} at the end"><span class="lrow"><span class="k">Loan</span><b>−${l.amount}</b></span><span class="sr-only">, repay ${l.amount} at the end</span></div>`),
-    ...p.invests.map((i) => `<div class="pcard lchip invest" data-k="lc:${p.id}:${i.id}" title="Investment: ${i.locked} coins locked, returned with +${i.amount} at the end"><span class="lrow"><span class="k">Invest</span><b>+${i.amount}</b><span class="lk">${i.locked} locked</span></span><span class="sr-only">, returned with ${i.amount} more at the end</span></div>`),
+    nL ? `<div class="pcard lchip loan" data-k="lc:${p.id}:loan" title="${loanSaid}"><span class="lrow"><span class="k">Loan</span><b>−${owed}</b></span>${countBadge(nL)}<span class="sr-only">${nL > 1 ? `, ${nL} loans of ${p.loans.map((l) => l.amount).join(' and ')}` : ''}, repay ${owed} at the end</span></div>` : '',
+    nI ? `<div class="pcard lchip invest" data-k="lc:${p.id}:invest" title="${investSaid}"><span class="lrow"><span class="k">Invest</span><b>+${bonus}</b><span class="lk">${locked} locked</span></span>${countBadge(nI)}<span class="sr-only">${nI > 1 ? `, ${nI} investments` : ''}, returned with ${bonus} more at the end</span></div>` : '',
     ...p.missions.map((m) => `<div class="pcard mchip" data-k="m:${m.id}" title="Mission done (${missionText(m)}): +${m.reward} at the end"><span class="sr-only">Mission done (${missionText(m)}): </span>${ICON.star}<b>+${m.reward}</b><span class="sr-only"> at the end</span></div>`),
   ].join('');
   return chips + others;
@@ -5929,7 +5955,42 @@ function seat(g      , p            , kind                           , follow = 
   </div>`;
 }
 
-return { EMO, RPS_CHOICES, pl, isOwn, ordinal, ranks, finalScore, seatTag, bidSlot, crown, seat };
+// On wide screens an opponent's seat is one line, what they own between the
+// name and the hand, and that line is cut where it ends. So a collection too
+// long for it first drops the words on its loan and investment chips (their
+// look and sign still say which, the title too); still too long, every seat
+// takes two rows, what they own under the name line; and as a last resort
+// that row wraps. Nothing is ever cut off. Measured after every redraw (before
+// the table moves: cards fly to where the chips are) and after a resize.
+// Once in two rows the seats stay so for the rest of the game, as long as the
+// window is no wider: collections only grow, and the line also holds what
+// comes and goes ("Revealing…", the bids), which would have them jump between
+// one row and two. Where seats already wrap (phones, tablets) nothing
+// overflows, so nothing changes.
+const fit = { game: '', round: 0, stackedAt: 0 }; // stackedAt: the window's width when the seats took two rows
+function fitSeats(game = fit.game, round = fit.round) {
+  if (game !== fit.game || round < fit.round) fit.stackedAt = 0;
+  Object.assign(fit, { game, round });
+  const opps = document.querySelector             ('.table > .opps');
+  if (!opps) return;
+  const colls = Array.from(opps.querySelectorAll             ('.seat-coll'));
+  const over = (c             ) => c.scrollWidth > c.clientWidth + 1;
+  const tighten = () => colls.forEach((c) => c.classList.toggle('tight', over(c)));
+  colls.forEach((c) => c.classList.remove('tight', 'wrap'));
+  const stay = fit.stackedAt > 0 && innerWidth <= fit.stackedAt;
+  if (!stay) {
+    opps.classList.remove('stacked');
+    tighten();
+    if (!colls.some(over)) { fit.stackedAt = 0; return; }
+    colls.forEach((c) => c.classList.remove('tight'));
+    fit.stackedAt = innerWidth;
+  }
+  opps.classList.add('stacked');
+  tighten();
+  colls.forEach((c) => c.classList.toggle('wrap', over(c)));
+}
+
+return { EMO, RPS_CHOICES, pl, isOwn, ordinal, ranks, finalScore, seatTag, bidSlot, crown, seat, fitSeats };
 })();
 __modules["src/client/views/table/results.ts"] = (function () {
 // The results of a finished game, with its insights.
@@ -8841,7 +8902,7 @@ const { openReplay, showReplay } = __modules["src/client/views/table/replay.ts"]
 const { scoreboard } = __modules["src/client/views/table/results.ts"];
                                              
 const { reviewOf } = __modules["src/client/views/table/review.ts"];
-const { pl, seat } = __modules["src/client/views/table/seat.ts"];
+const { fitSeats, pl, seat } = __modules["src/client/views/table/seat.ts"];
 const { resetSpeech, speakTable } = __modules["src/client/views/table/speech.ts"];
 const { firstBar, resetTips, setTips, tipsShown, wireZoneTips, zoneTip } = __modules["src/client/views/table/tips.ts"];
                                                                               
@@ -8951,7 +9012,8 @@ function renderGame(view                          )       {
   const logEl = document.querySelector('.drawer .log');
   const logScroll = logEl ? logEl.scrollTop : 0;
   $roomInfo.innerHTML = railHtml(view, g);
-  enterScreen(`table:${view.code ?? (watch ? 'watching' : 'local')}`);
+  const screenKey = `table:${view.code ?? (watch ? 'watching' : 'local')}`;
+  enterScreen(screenKey);
   $app.innerHTML = `
     <div class="table n${opps.length} phase-${g.phase} ${spot ? `spot-${spot}` : ''} ${tipsShown() ? 'tips-on' : ''}">
       <h1 class="sr-only">${watch ? 'Watching bots' : 'Gem Auction'}, round ${g.round}</h1>
@@ -8968,6 +9030,7 @@ function renderGame(view                          )       {
     ${historyDrawer(g, drawerOpen)}
     ${rulesIfOpen()}
     ${keysShown() ? keysModal() : ''}`;
+  fitSeats(screenKey, g.round);
   const newLog = document.querySelector('.drawer .log');
   if (newLog) newLog.scrollTop = logScroll;
   const refocus = restoreFocus(focusAt);
@@ -9216,6 +9279,7 @@ const { refreshGames, renderGames, renderHome } = __modules["src/client/views/ho
 const { lobbyInfo, renderLobby, resetLobby } = __modules["src/client/views/lobby.ts"];
 const { keysShown, setKeys } = __modules["src/client/views/shortcuts.ts"];
 const { forgetReplay, repinReplaySoon } = __modules["src/client/views/table/replay.ts"];
+const { fitSeats } = __modules["src/client/views/table/seat.ts"];
 const { forgetPendingMove, renderGame, resetTable } = __modules["src/client/views/table/table.ts"];
 const { renderConnecting, renderHostedElsewhere } = __modules["src/client/views/waiting.ts"];
 
@@ -9348,6 +9412,9 @@ window.addEventListener('storage', (e) => {
 listenToKeys();
 keepFocusInDialogs();
 window.addEventListener('resize', repinReplaySoon);
+// opponents' collections fit their seats again (seat.ts), also once the fonts are in
+window.addEventListener('resize', () => fitSeats());
+document.fonts.ready.then(() => fitSeats()).catch(() => {});
 
 document.addEventListener('visibilitychange', () => pump());
 
