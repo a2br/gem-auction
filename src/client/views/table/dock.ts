@@ -32,6 +32,17 @@ export const bidIsFresh = () => bidFresh;
 /** A new table: the bid box starts empty, and takes focus when it appears. */
 export function resetBid() { bidDraft = ''; bidFocusDue = true; bidFresh = false; }
 
+// Your hand face down, to show your screen around when each player is on a
+// device at the same table: the hand turns over, and so does a bid you have
+// placed. Kept for the tab (also across games), until turned back up.
+let handDown = false;
+let handTurned = false; // just turned: the next draw shows the cards turning over
+export const handHidden = () => handDown;
+export function flipHand() { handDown = !handDown; handTurned = true; }
+/** Your hand can be turned face down now (it is yours, face up, and secret). */
+export const canHide = (g: View, me: PlayerView, view: AnyView) =>
+  isOwn(me) && !me.endReveal && g.phase !== 'over' && !watching() && !view.catchup && !(view.local && playing().peeking);
+
 // What to do now. Your own moves (bid, rock-paper-scissors, reveal) are gold;
 // the "?" adds a one-line explanation (kept on once turned on).
 function promptBar(g: GameView, me: PlayerView) {
@@ -44,8 +55,9 @@ function promptBar(g: GameView, me: PlayerView) {
       : lot.kind === 'loan' ? `loan ${lot.amount}` : `invest +${lot.amount}`;
     if (g.myBid !== null) {
       const left = g.waitingOn.map(name);
+      const amount = handDown ? '<b class="num masked" title="Hidden: turn your hand up to see it">••</b><span class="sr-only">(hidden)</span>' : `<b class="num">${g.myBid}</b>`;
       return `<div class="prompt done"><div class="prompt-main">
-        <div class="prompt-title">You bid <b class="num">${g.myBid}</b> <span class="muted">· ${left.length ? `waiting for ${list(left)}` : 'revealing bids'}</span></div></div></div>`;
+        <div class="prompt-title">You bid ${amount} <span class="muted">· ${left.length ? `waiting for ${list(left)}` : 'revealing bids'}</span></div></div></div>`;
     }
     if (bidDraftRound !== `${g.round}:${me.id}`) { bidDraft = '0'; bidDraftRound = `${g.round}:${me.id}`; }
     const prev = g.prevWinner ? name(g.prevWinner) : null;
@@ -108,6 +120,13 @@ function hiddenHand(g: View, me: PlayerView, view: AnyView) {
   return `<div class="fan" data-k="hand:${me.id}">${backs || '<span class="empty-zone">Empty</span>'}</div>${peek}`;
 }
 
+// Your own hand, turned face down: the cards are one button that turns them up.
+function downHand(me: PlayerView, canReveal: boolean) {
+  if (!me.handCount) return `<div class="fan" data-k="hand:${me.id}"><span class="empty-zone">Empty</span></div>`;
+  const backs = Array.from({ length: me.handCount }, (_, i) => backCard('md', `data-k="hc:${me.id}:${i}" style="--i:${i - (me.handCount - 1) / 2}"`)).join('');
+  return `<button class="fan face-down ${handTurned ? 'turning' : ''} ${canReveal ? 'nudge' : ''}" id="handUp" data-k="hand:${me.id}" aria-label="Your hand is face down: show it${canReveal ? ', to reveal a gem' : ''}" aria-keyshortcuts="F">${backs}<span class="show-tag">${ICON.eye}<span>Show</span>${keycap('F')}</span></button>`;
+}
+
 // Your hand. When you must reveal, each card is a button that says what it
 // would do to its colour's value.
 function handFan(g: View, me: OwnPlayerView, canReveal: boolean) {
@@ -121,7 +140,7 @@ function handFan(g: View, me: OwnPlayerView, canReveal: boolean) {
     const what = next === null ? `all ${PER_TYPE} ${h} would be revealed, so nobody can hold ${h}` : `${h} goes from ${now} to ${next} each`;
     return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect" aria-hidden="true"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
   }).join('');
-  return `<div class="fan ${canReveal ? 'pick' : ''}" data-k="hand:${me.id}">${cards}</div>`;
+  return `<div class="fan ${canReveal ? 'pick' : ''} ${handTurned ? 'turning' : ''}" data-k="hand:${me.id}">${cards}</div>`;
 }
 
 function publicBar(g: View) {
@@ -157,6 +176,13 @@ function catchUpBar(r: { step: number; total: number }) {
 }
 
 export function dock(g: GameView, me: PlayerView, view: AnyView, canReveal: boolean) {
+  const hide = canHide(g, me, view);
+  const down = hide && handDown;
+  const ownHand = me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>`
+    : !isOwn(me) ? hiddenHand(g, me, view) : down ? downHand(me, canReveal) : handFan(g, me, canReveal);
+  handTurned = false;
+  // the button that turns it face down (face down, the cards turn it up; pass and play has its own Hide while peeking)
+  const flip = hide && !down ? `<button class="small ghost flip-hand" id="flipHand" aria-keyshortcuts="F" title="Turn your hand face down, to show your screen (F)">${ICON.eyeOff}<span>Hide</span></button>` : '';
   const mine = view.catchup || (view.local && !view.private) ? false
     : (g.phase === 'bidding' && g.myBid === null) || (g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(me.id));
   const watch = watching();
@@ -174,9 +200,9 @@ export function dock(g: GameView, me: PlayerView, view: AnyView, canReveal: bool
         ${me.locked ? `<div class="muted small">+ ${me.locked} locked<span class="sr-only"> in investments</span></div>` : ''}
         <div class="purse-bid">${bidSlot(g, me)}</div>
       </div>
-      <div class="hand-zone ${canReveal ? 'pick' : ''}">
-        <div class="zone-head">${watch ? `<h2 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h2>` : `<h2><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : '<span class="sr-only">Your </span>Hand'}<span class="sr-only"> (secret)</span></span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h2>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
-        ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : !isOwn(me) ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
+      <div class="hand-zone ${canReveal && !down ? 'pick' : ''} ${down ? 'down' : ''}">
+        <div class="zone-head">${watch ? `<h2 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h2>` : `<h2><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : '<span class="sr-only">Your </span>Hand'}<span class="sr-only"> (secret)</span></span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h2>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : flip}</div>
+        ${ownHand}
       </div>
       <div class="coll-zone">
         <div class="zone-head"><h2><span class="sr-only">${watch || multi ? `${who}’s` : 'Your'} </span>Collection</h2></div>

@@ -21,8 +21,8 @@ import { displayName, esc } from '../../ui/html.ts';
 import { toast } from '../../ui/toast.ts';
 import { ICON } from '../../ui/icons.ts';
 import { rulesIfOpen, wireRules } from '../rules.ts';
-import { keysModal, keysShown, wireKeys } from '../shortcuts.ts';
-import { dock, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } from './dock.ts';
+import { keysModal, keysShown, setSheet, wireKeys } from '../shortcuts.ts';
+import { canHide, dock, flipHand, handHidden, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } from './dock.ts';
 import { historyDrawer } from './history.ts';
 import { railHtml, speedGlyph, speedTitle } from './rail.ts';
 import { openReplay, showReplay } from './replay.ts';
@@ -119,7 +119,13 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
   const myRps = privateView && g.phase === 'rps' && !!g.rps && g.rps.tied.includes(me.id) && !g.rps.myChoice;
   const myBid = privateView && g.phase === 'bidding' && g.myBid === null;
+  // your hand turned face down (dock.ts): its colours stay off the value board too
+  const down = canHide(g, me, view) && handHidden();
   const spot: Spot = canReveal ? 'reveal' : myRps ? 'rps' : '';
+  // the "?" sheet lists what works here
+  const L = view.local ? playing() : null;
+  setSheet({ on: watching() ? 'watch' : 'table', over: g.phase === 'over', ties: !g.prevWinner || g.phase === 'rps',
+    hide: canHide(g, me, view), pass: !!L && L.humans.length > 1 });
   // several games can be open in tabs: name the room in the title
   const watch = watching();
   document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}${watch ? 'Watching bots · ' : view.local ? 'On this device · ' : `${view.code} · `}Gem Auction`;
@@ -141,7 +147,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
       </section>
       ${stage(g, onAuction, helpable, watch ? '' : firstBar())}
-      ${valueBoard(g, me, canReveal)}
+      ${valueBoard(g, me, canReveal && !down)}
       ${dock(g, me, view, canReveal)}
       <div class="fx-layer" aria-hidden="true" inert></div>
     </div>
@@ -164,7 +170,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   takeBidFocus();
   // your reveal or your tie: focus goes to its first choice if nothing has
   // it, so the keyboard and a screen reader start there
-  const choice = spot && document.querySelector(spot === 'reveal' ? '.fan.pick [data-reveal]' : '.dock [data-rps]');
+  const choice = spot && document.querySelector(spot === 'reveal' ? (down ? '#handUp' : '.fan.pick [data-reveal]') : '.dock [data-rps]');
   const idle = !document.activeElement || document.activeElement === document.body;
   if (choice instanceof HTMLElement && idle && !document.querySelector('.modal, .curtain')) choice.focus({ preventScroll: true });
   speakTable(g, myBid ? 'bid' : myRps ? 'rps' : canReveal ? 'reveal' : null);
@@ -229,6 +235,18 @@ export function renderGame(view: AnyView & { game: View }): Spot {
     const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
     navigator.clipboard.writeText(link).then(() => toast(IN_ARTIFACT ? `Room code ${view.code} copied` : 'Invite link copied', 'ok')).catch(() => toast(link, 'ok'));
   });
+  // turning your hand over (its button and the face-down cards swap): focus
+  // follows, to the first card to reveal if you must, else to the other button
+  const turnHand = () => {
+    const had = document.activeElement?.id;
+    flipHand();
+    page.redraw();
+    const next = had === 'handUp' ? document.querySelector('.fan.pick [data-reveal]') ?? document.getElementById('flipHand')
+      : had === 'flipHand' ? document.getElementById('handUp') : null;
+    if (next instanceof HTMLElement) next.focus({ preventScroll: true });
+  };
+  on('flipHand', turnHand);
+  on('handUp', turnHand);
   on('tipBtn', () => setTips(!tipsShown()));
   on('tipsYes', () => setTips(true));
   on('tipsNo', () => setTips(false));

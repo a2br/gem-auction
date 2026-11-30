@@ -679,6 +679,22 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 /* nothing won yet: say so rather than show an empty box under its title */
 .coll-zone .seat-coll:empty::before { content: 'Nothing yet'; font-size: 13px; color: var(--text-3); font-style: italic; }
 .peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+/* your hand turned face down, to show the screen around: the backs are one button that turns it up */
+.flip-hand { margin: -6px -8px -6px 0; }
+.flip-hand .ic { width: 15px; height: 15px; }
+button.fan.face-down { position: relative; width: 100%; gap: 0; background: none; border: 0; border-radius: 10px; color: var(--text-2); font: inherit; cursor: pointer; }
+button.fan.face-down:hover:not(:disabled) { background: rgba(255,255,255,.04); }
+button.fan.face-down:active:not(:disabled) { transform: none; }
+.fan.face-down .show-tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border-radius: 999px; background: var(--ink-1); box-shadow: 0 0 0 1px var(--line-2), 0 4px 12px rgba(0,0,0,.4); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.fan.face-down .show-tag .ic { width: 15px; height: 15px; }
+.fan.face-down:hover .show-tag, .fan.face-down:focus-visible .show-tag { color: var(--text); box-shadow: 0 0 0 1.5px var(--gold), 0 4px 12px rgba(0,0,0,.4); }
+/* face down while you must reveal: the tag asks to be turned up */
+.fan.face-down.nudge .show-tag { color: var(--gold-2); box-shadow: 0 0 0 1.5px var(--gold), 0 0 18px rgba(242,184,75,.4); }
+.prompt-title .masked { letter-spacing: .12em; color: var(--text-3); }
+/* turned over just now */
+.fan.turning { animation: turn-over .3s var(--ease-out); }
+@keyframes turn-over { from { scale: 0 1; } }
 
 /* prompt: what to do now */
 .dock-prompt { display: flex; min-width: 0; }
@@ -1178,7 +1194,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .your-move, .fan.pick .pcard, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
+  .your-move, .fan.pick .pcard, .fan.turning, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
   .seat-list.sorting .seat-row { transition: none !important; }
 }
 
@@ -1942,7 +1958,8 @@ __modules["src/client/keys.ts"] = (function () {
 // resolve() says what a key press means given what is on screen; keyboard.ts
 // builds that context from the page and carries the command out, mostly by
 // clicking the same buttons a mouse would. No DOM here, so the mapping is
-// tested on its own (test/client/keys.test.ts). SHEET is the list the "?" key shows.
+// tested on its own (test/client/keys.test.ts). sheet() is the list the "?" key
+// shows, for where it is pressed.
 
                                             
 
@@ -1950,36 +1967,60 @@ __modules["src/client/keys.ts"] = (function () {
 // R, P, S still work for those used to them.
 const RPS                               = { ArrowLeft: 'rock', ArrowDown: 'paper', ArrowRight: 'scissors', r: 'rock', p: 'paper', s: 'scissors' };
 
-/** Sections of [keys, what they do]. */
-const SHEET                                   = [
-  ['Your move', [
-    [['0–9'], 'Type your bid'],
-    [['↑', '↓'], 'One more, one less (with Shift: 5)'],
-    [['+', '−'], 'One more, one less'],
-    [['Enter'], 'Place your bid'],
-    [['←', '↓', '→'], 'Rock, paper or scissors, on a tie (R, P, S work too)'],
-    [['1–5'], 'Reveal that gem from your hand, counted from the left'],
-  ]],
-  ['Table', [
+/** Where the "?" sheet is opened, so it lists only the keys that work there. */
+                               
+                                                                                                         
+                                   
+                                                 
+                 
+                                                                                             
+                 
+                                           
+                 
+                                                                                                  
+                 
+ 
+                              
+const when = (c                     , row     )        => (c ? [row] : []);
+
+/** The sheet's sections of [keys, what they do], for where it is opened. */
+function sheet(at              )                    {
+  const help      = [['?'], 'These shortcuts'];
+  if (at.on === 'replay') {
+    return [['Replay', [
+      [['←', '→'], 'Previous or next round'],
+      [['Home', 'End'], 'The start, the end of the game'],
+      [['Esc'], 'Back to the table'],
+      help,
+    ]]];
+  }
+  const out                    = [];
+  const playing = at.on === 'table' && !at.over;
+  if (playing) {
+    out.push(['Your move', [
+      [['0–9'], 'Type your bid'],
+      [['↑', '↓'], 'One more, one less (with Shift: 5)'],
+      [['+', '−'], 'One more, one less'],
+      [['Enter'], 'Place your bid'],
+      ...when(at.ties, [['←', '↓', '→'], 'Rock, paper or scissors, on a tie (R, P, S work too)']),
+      [['1–5'], 'Reveal that gem from your hand, counted from the left'],
+    ]]);
+  }
+  if (at.on === 'watch' && !at.over) out.push(['Watching bots', [[['Space'], 'Pause or go on']]]);
+  out.push(['Table', [
     [['H'], 'History'],
-    [['?'], 'These shortcuts'],
-    [['Esc'], 'Close what is open (also the replay)'],
-  ]],
-  ['Pass and play', [
-    [['Enter', 'Space'], 'Show my cards, on the “pass the device” screen'],
-    [['Esc'], 'Skip the catch-up'],
-  ]],
-  ['Watching bots', [
-    [['Space'], 'Pause or go on'],
-  ]],
-  ['Replay', [
-    [['←', '→'], 'Previous or next round'],
-    [['Home', 'End'], 'The start, the end of the game'],
-  ]],
-  ['Lobby', [
-    [['↑', '↓'], 'On a player’s grip: move them up or down the table'],
-  ]],
-];
+    ...when(playing && at.hide, [['F'], 'Turn your hand face down, to show your screen; again to turn it up']),
+    help,
+    [['Esc'], at.over ? 'Close the results, the history' : 'Close what is open'],
+  ]]);
+  if (playing && at.pass) {
+    out.push(['Pass and play', [
+      [['Enter', 'Space'], 'Show my cards, on the “pass the device” screen'],
+      [['Esc'], 'Skip the catch-up'],
+    ]]);
+  }
+  return out;
+}
 
 /**
  * A keydown event. `key` can be missing (the keydown Chrome sends when it
@@ -2011,6 +2052,8 @@ const SHEET                                   = [
                       
                                                                          
                    
+                                                                                
+                 
                                     
                   
                                                
@@ -2037,7 +2080,8 @@ const SHEET                                   = [
                       
                             
                                   
-                           
+                          
+                    
 
 // Commands that may fire again while the key is held down. Everything else
 // (a reveal, a bid, the curtain) needs a fresh press, so holding a key never
@@ -2082,13 +2126,15 @@ function command(ev          , ctx            )                 {
     if (focus === 'bid') return { cmd: 'blur' };
     return null;
   }
-  if (!ctx.table || focus === 'field') return null;
+  if ((!ctx.table && !ctx.replay) || focus === 'field') return null;
 
   // A dialog is open: only its own key, which closes it.
   if (ctx.modal) {
     if (k === '?' && ctx.modal === 'keys') return { cmd: 'toggle', arg: 'keys' };
     return null;
   }
+  // the replay steps with its own keys (keyboard.ts); here, only the sheet
+  if (!ctx.table) return k === '?' ? { cmd: 'toggle', arg: 'keys' } : null;
 
   const m = ctx.move;
   const move = m ? m.kind : null;
@@ -2114,11 +2160,12 @@ function command(ev          , ctx            )                 {
   // (on a button, Space is the button's)
   if (k === ' ' && ctx.watching && !ctx.focus) return { cmd: 'watch-pause' };
   if (k === 'h') return { cmd: 'toggle', arg: 'drawer' };
+  if (k === 'f' && ctx.flip) return { cmd: 'flip' };
   if (k === '?') return { cmd: 'toggle', arg: 'keys' };
   return null;
 }
 
-return { SHEET, resolve };
+return { sheet, resolve };
 })();
 __modules["src/game/config.ts"] = (function () {
 // Game data, as on the printed copy of the game (edition 2). Choices this
@@ -4428,6 +4475,7 @@ const ICON = {
   arrow: ic('<path d="M5 12h14M13 6l6 6-6 6"/>'),
   down: ic('<path d="M12 4v16M6 14l6 6 6-6"/>'),
   eye: ic('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff: ic('<path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.8 3.6M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>'),
   star: ic('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', true),
   left: ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   play: ic('<path d="M7 4.5v15l12.5-7.5z"/>', true),
@@ -5598,6 +5646,17 @@ const bidIsFresh = () => bidFresh;
 /** A new table: the bid box starts empty, and takes focus when it appears. */
 function resetBid() { bidDraft = ''; bidFocusDue = true; bidFresh = false; }
 
+// Your hand face down, to show your screen around when each player is on a
+// device at the same table: the hand turns over, and so does a bid you have
+// placed. Kept for the tab (also across games), until turned back up.
+let handDown = false;
+let handTurned = false; // just turned: the next draw shows the cards turning over
+const handHidden = () => handDown;
+function flipHand() { handDown = !handDown; handTurned = true; }
+/** Your hand can be turned face down now (it is yours, face up, and secret). */
+const canHide = (g      , me            , view         ) =>
+  isOwn(me) && !me.endReveal && g.phase !== 'over' && !watching() && !view.catchup && !(view.local && playing().peeking);
+
 // What to do now. Your own moves (bid, rock-paper-scissors, reveal) are gold;
 // the "?" adds a one-line explanation (kept on once turned on).
 function promptBar(g          , me            ) {
@@ -5610,8 +5669,9 @@ function promptBar(g          , me            ) {
       : lot.kind === 'loan' ? `loan ${lot.amount}` : `invest +${lot.amount}`;
     if (g.myBid !== null) {
       const left = g.waitingOn.map(name);
+      const amount = handDown ? '<b class="num masked" title="Hidden: turn your hand up to see it">••</b><span class="sr-only">(hidden)</span>' : `<b class="num">${g.myBid}</b>`;
       return `<div class="prompt done"><div class="prompt-main">
-        <div class="prompt-title">You bid <b class="num">${g.myBid}</b> <span class="muted">· ${left.length ? `waiting for ${list(left)}` : 'revealing bids'}</span></div></div></div>`;
+        <div class="prompt-title">You bid ${amount} <span class="muted">· ${left.length ? `waiting for ${list(left)}` : 'revealing bids'}</span></div></div></div>`;
     }
     if (bidDraftRound !== `${g.round}:${me.id}`) { bidDraft = '0'; bidDraftRound = `${g.round}:${me.id}`; }
     const prev = g.prevWinner ? name(g.prevWinner) : null;
@@ -5674,6 +5734,13 @@ function hiddenHand(g      , me            , view         ) {
   return `<div class="fan" data-k="hand:${me.id}">${backs || '<span class="empty-zone">Empty</span>'}</div>${peek}`;
 }
 
+// Your own hand, turned face down: the cards are one button that turns them up.
+function downHand(me            , canReveal         ) {
+  if (!me.handCount) return `<div class="fan" data-k="hand:${me.id}"><span class="empty-zone">Empty</span></div>`;
+  const backs = Array.from({ length: me.handCount }, (_, i) => backCard('md', `data-k="hc:${me.id}:${i}" style="--i:${i - (me.handCount - 1) / 2}"`)).join('');
+  return `<button class="fan face-down ${handTurned ? 'turning' : ''} ${canReveal ? 'nudge' : ''}" id="handUp" data-k="hand:${me.id}" aria-label="Your hand is face down: show it${canReveal ? ', to reveal a gem' : ''}" aria-keyshortcuts="F">${backs}<span class="show-tag">${ICON.eye}<span>Show</span>${keycap('F')}</span></button>`;
+}
+
 // Your hand. When you must reveal, each card is a button that says what it
 // would do to its colour's value.
 function handFan(g      , me               , canReveal         ) {
@@ -5687,7 +5754,7 @@ function handFan(g      , me               , canReveal         ) {
     const what = next === null ? `all ${PER_TYPE} ${h} would be revealed, so nobody can hold ${h}` : `${h} goes from ${now} to ${next} each`;
     return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect" aria-hidden="true"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
   }).join('');
-  return `<div class="fan ${canReveal ? 'pick' : ''}" data-k="hand:${me.id}">${cards}</div>`;
+  return `<div class="fan ${canReveal ? 'pick' : ''} ${handTurned ? 'turning' : ''}" data-k="hand:${me.id}">${cards}</div>`;
 }
 
 function publicBar(g      ) {
@@ -5723,6 +5790,13 @@ function catchUpBar(r                                 ) {
 }
 
 function dock(g          , me            , view         , canReveal         ) {
+  const hide = canHide(g, me, view);
+  const down = hide && handDown;
+  const ownHand = me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>`
+    : !isOwn(me) ? hiddenHand(g, me, view) : down ? downHand(me, canReveal) : handFan(g, me, canReveal);
+  handTurned = false;
+  // the button that turns it face down (face down, the cards turn it up; pass and play has its own Hide while peeking)
+  const flip = hide && !down ? `<button class="small ghost flip-hand" id="flipHand" aria-keyshortcuts="F" title="Turn your hand face down, to show your screen (F)">${ICON.eyeOff}<span>Hide</span></button>` : '';
   const mine = view.catchup || (view.local && !view.private) ? false
     : (g.phase === 'bidding' && g.myBid === null) || (g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(me.id));
   const watch = watching();
@@ -5740,9 +5814,9 @@ function dock(g          , me            , view         , canReveal         ) {
         ${me.locked ? `<div class="muted small">+ ${me.locked} locked<span class="sr-only"> in investments</span></div>` : ''}
         <div class="purse-bid">${bidSlot(g, me)}</div>
       </div>
-      <div class="hand-zone ${canReveal ? 'pick' : ''}">
-        <div class="zone-head">${watch ? `<h2 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h2>` : `<h2><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : '<span class="sr-only">Your </span>Hand'}<span class="sr-only"> (secret)</span></span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h2>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
-        ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : !isOwn(me) ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
+      <div class="hand-zone ${canReveal && !down ? 'pick' : ''} ${down ? 'down' : ''}">
+        <div class="zone-head">${watch ? `<h2 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h2>` : `<h2><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : '<span class="sr-only">Your </span>Hand'}<span class="sr-only"> (secret)</span></span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h2>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : flip}</div>
+        ${ownHand}
       </div>
       <div class="coll-zone">
         <div class="zone-head"><h2><span class="sr-only">${watch || multi ? `${who}’s` : 'Your'} </span>Collection</h2></div>
@@ -5784,7 +5858,7 @@ function stepBid(delta        ) {
   showBidAmount(bidDraft);
 }
 
-return { setBidDraft, bidIsFresh, resetBid, dock, takeBidFocus, touchBid, stepBid };
+return { setBidDraft, bidIsFresh, resetBid, handHidden, flipHand, canHide, dock, takeBidFocus, touchBid, stepBid };
 })();
 __modules["src/client/views/rules.ts"] = (function () {
 // How to play: the illustrated steps (home page and rules sheet), the rules
@@ -5869,7 +5943,7 @@ const rulesTool = () => `<div class="tools"><button class="small ghost icon" id=
 return { howSteps, rulesModal, rulesIfOpen, closeRules, wireRules, rulesTool };
 })();
 __modules["src/client/views/shortcuts.ts"] = (function () {
-// The keyboard shortcuts sheet (?).
+// The keyboard shortcuts sheet (?): the keys that work where it is opened.
 
 const Keys = __modules["src/client/keys.ts"];
 const { $, $app } = __modules["src/client/ui/dom.ts"];
@@ -5880,8 +5954,11 @@ const { takeBidFocus } = __modules["src/client/views/table/dock.ts"];
 let keysOpen = false;
 const keysShown = () => keysOpen;
 let keysReturn                = null; // id of what had focus before the shortcuts opened
+// Where the sheet opens: each drawing of the table or the replay says (setSheet).
+let sheetAt                    = { on: 'table' };
+function setSheet(at                   ) { sheetAt = at; }
 function keysModal() {
-  const groups = Keys.SHEET.map(([title, rows]) => `<section class="keys-group"><h3>${esc(title)}</h3>
+  const groups = Keys.sheet(sheetAt).map(([title, rows]) => `<section class="keys-group"><h3>${esc(title)}</h3>
     <dl class="keys-list">${rows.map(([ks, what]) => `<dt>${ks.map((k) => `<kbd class="keycap">${esc(k)}</kbd>`).join('')}</dt><dd>${esc(what)}</dd>`).join('')}</dl></section>`).join('');
   return `<div class="modal" id="keysModal" role="dialog" aria-modal="true" aria-labelledby="keysTitle"><div class="modal-card keys-card">
     <div class="modal-head"><h2 id="keysTitle">Keyboard shortcuts</h2><button class="icon ghost" id="closeKeys" aria-label="Close">${ICON.close}</button></div>
@@ -5910,7 +5987,7 @@ function setKeys(open         ) {
   }
 }
 
-return { keysShown, keysModal, wireKeys, setKeys };
+return { keysShown, setSheet, keysModal, wireKeys, setKeys };
 })();
 __modules["src/client/ui/status.ts"] = (function () {
 // The connection status bar ("Reconnecting…"), shown while it has something to say.
@@ -6384,6 +6461,7 @@ const { boardHtml, NONE_HELD, PER_TYPE, valueAt } = __modules["src/client/ui/boa
 const { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } = __modules["src/client/ui/cards.ts"];
 const { announce, spoken } = __modules["src/client/ui/announce.ts"];
 const { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } = __modules["src/client/ui/dom.ts"];
+const { keysModal, keysShown, setSheet, wireKeys } = __modules["src/client/views/shortcuts.ts"];
 const { replayRail } = __modules["src/client/views/table/rail.ts"];
 const { displayName, esc, initial, list } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
@@ -6638,6 +6716,7 @@ function renderReplay(view         , g      , rev        , rp                   
     <button class="primary" id="rpNext" ${end ? 'disabled' : ''} aria-label="Next round"><span class="lbl">Next</span>${ICON.arrow}</button>
   </div>`;
 
+  setSheet({ on: 'replay' });
   $roomInfo.innerHTML = replayRail();
   enterScreen('replay');
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
@@ -6648,7 +6727,9 @@ function renderReplay(view         , g      , rev        , rp                   
     ${stage}
     ${values}
     ${nav}
-  </div>`;
+  </div>
+  ${keysShown() ? keysModal() : ''}`;
+  wireKeys();
 
   rpRepin = () => pinReplay(view, g, rev, rp.key);
   rpRepin();
@@ -6724,6 +6805,7 @@ function keyContext()             {
     explainer: !!$app.querySelector('#lotExplain:not(.hidden)'),
     catchup: !!document.getElementById('skipCatchUp'),
     watching: !!document.getElementById('watchPause'),
+    flip: !!document.querySelector('#flipHand, #handUp'),
     move: !prompt || prompt.classList.contains('sent') ? null
       : document.getElementById('bidBtn') ? { kind: 'bid' }
         : prompt.querySelector('[data-rps]') ? { kind: 'rps' }
@@ -6776,6 +6858,7 @@ function runKey(c         ) {
     case 'blur': { const a = document.activeElement; if (a instanceof HTMLElement || a instanceof SVGElement) a.blur(); return; }
     case 'close': return closeLayer(c.arg);
     case 'watch-pause': return click(document.getElementById('watchPause'));
+    case 'flip': return click(document.querySelector('#flipHand, #handUp'));
     case 'toggle':
       if (c.arg === 'drawer') return click(document.getElementById('openDrawer'));
       return setKeys(!keysShown());
@@ -6800,7 +6883,7 @@ function listenToKeys() {
   document.addEventListener('keydown', (e) => {
     if (!replayOpen() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]')) return;
-    if (document.getElementById('rulesModal')) return;
+    if (document.getElementById('rulesModal') || document.getElementById('keysModal')) return;
     const n = reviewCache.rev ? reviewCache.rev.rounds.length : 0;
     if (e.key === 'ArrowLeft') stepReplay(-1);
     else if (e.key === 'ArrowRight') stepReplay(1);
@@ -8299,8 +8382,8 @@ const { displayName, esc } = __modules["src/client/ui/html.ts"];
 const { toast } = __modules["src/client/ui/toast.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { rulesIfOpen, wireRules } = __modules["src/client/views/rules.ts"];
-const { keysModal, keysShown, wireKeys } = __modules["src/client/views/shortcuts.ts"];
-const { dock, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } = __modules["src/client/views/table/dock.ts"];
+const { keysModal, keysShown, setSheet, wireKeys } = __modules["src/client/views/shortcuts.ts"];
+const { canHide, dock, flipHand, handHidden, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } = __modules["src/client/views/table/dock.ts"];
 const { historyDrawer } = __modules["src/client/views/table/history.ts"];
 const { railHtml, speedGlyph, speedTitle } = __modules["src/client/views/table/rail.ts"];
 const { openReplay, showReplay } = __modules["src/client/views/table/replay.ts"];
@@ -8397,7 +8480,13 @@ function renderGame(view                          )       {
   const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
   const myRps = privateView && g.phase === 'rps' && !!g.rps && g.rps.tied.includes(me.id) && !g.rps.myChoice;
   const myBid = privateView && g.phase === 'bidding' && g.myBid === null;
+  // your hand turned face down (dock.ts): its colours stay off the value board too
+  const down = canHide(g, me, view) && handHidden();
   const spot       = canReveal ? 'reveal' : myRps ? 'rps' : '';
+  // the "?" sheet lists what works here
+  const L = view.local ? playing() : null;
+  setSheet({ on: watching() ? 'watch' : 'table', over: g.phase === 'over', ties: !g.prevWinner || g.phase === 'rps',
+    hide: canHide(g, me, view), pass: !!L && L.humans.length > 1 });
   // several games can be open in tabs: name the room in the title
   const watch = watching();
   document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}${watch ? 'Watching bots · ' : view.local ? 'On this device · ' : `${view.code} · `}Gem Auction`;
@@ -8419,7 +8508,7 @@ function renderGame(view                          )       {
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
       </section>
       ${stage(g, onAuction, helpable, watch ? '' : firstBar())}
-      ${valueBoard(g, me, canReveal)}
+      ${valueBoard(g, me, canReveal && !down)}
       ${dock(g, me, view, canReveal)}
       <div class="fx-layer" aria-hidden="true" inert></div>
     </div>
@@ -8442,7 +8531,7 @@ function renderGame(view                          )       {
   takeBidFocus();
   // your reveal or your tie: focus goes to its first choice if nothing has
   // it, so the keyboard and a screen reader start there
-  const choice = spot && document.querySelector(spot === 'reveal' ? '.fan.pick [data-reveal]' : '.dock [data-rps]');
+  const choice = spot && document.querySelector(spot === 'reveal' ? (down ? '#handUp' : '.fan.pick [data-reveal]') : '.dock [data-rps]');
   const idle = !document.activeElement || document.activeElement === document.body;
   if (choice instanceof HTMLElement && idle && !document.querySelector('.modal, .curtain')) choice.focus({ preventScroll: true });
   speakTable(g, myBid ? 'bid' : myRps ? 'rps' : canReveal ? 'reveal' : null);
@@ -8507,6 +8596,18 @@ function renderGame(view                          )       {
     const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
     navigator.clipboard.writeText(link).then(() => toast(IN_ARTIFACT ? `Room code ${view.code} copied` : 'Invite link copied', 'ok')).catch(() => toast(link, 'ok'));
   });
+  // turning your hand over (its button and the face-down cards swap): focus
+  // follows, to the first card to reveal if you must, else to the other button
+  const turnHand = () => {
+    const had = document.activeElement?.id;
+    flipHand();
+    page.redraw();
+    const next = had === 'handUp' ? document.querySelector('.fan.pick [data-reveal]') ?? document.getElementById('flipHand')
+      : had === 'flipHand' ? document.getElementById('handUp') : null;
+    if (next instanceof HTMLElement) next.focus({ preventScroll: true });
+  };
+  on('flipHand', turnHand);
+  on('handUp', turnHand);
   on('tipBtn', () => setTips(!tipsShown()));
   on('tipsYes', () => setTips(true));
   on('tipsNo', () => setTips(false));
