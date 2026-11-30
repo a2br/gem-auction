@@ -119,7 +119,8 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
   const myRps = privateView && g.phase === 'rps' && !!g.rps && g.rps.tied.includes(me.id) && !g.rps.myChoice;
   const myBid = privateView && g.phase === 'bidding' && g.myBid === null;
-  // your hand turned face down (dock.ts): its colours stay off the value board too
+  // hiding (dock.ts): the value board does not aim at your hand's colours, nor
+  // the missions count the gems you have
   const down = canHide(g, me, view) && handHidden();
   const spot: Spot = canReveal ? 'reveal' : myRps ? 'rps' : '';
   // the "?" sheet lists what works here
@@ -144,7 +145,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>
       <section class="zone missions-zone" aria-label="Missions">
         <div class="zone-head"><h2>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h2></div>
-        <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
+        <div class="mission-grid">${g.missions.map((m) => missionCard(m, down ? null : me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
       </section>
       ${stage(g, onAuction, helpable, watch ? '' : firstBar())}
       ${valueBoard(g, me, canReveal && !down)}
