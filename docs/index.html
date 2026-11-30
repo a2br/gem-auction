@@ -149,54 +149,61 @@ a.brand:hover { background: rgba(255,255,255,.06); }
 /* In a game the bar is a rail of table pieces (rail.ts), not a site header:
    the logo alone as a token (home), the room's ticket, the game's track
    across the middle, and a tray of tools. Every piece is --piece tall, so
-   their tops and bottoms line up. */
+   their tops and bottoms line up. It stays in the background: no panels, the
+   page's own night showing through, muted text; the table is what to look at. */
 .topbar:has(.rail) {
   --piece: 40px; gap: 10px; padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
-  background: linear-gradient(180deg, rgba(10,15,21,.97), rgba(10,15,21,.82)); border-bottom-color: transparent;
+  background: rgba(10,15,21,.6); border-bottom-color: rgba(39,53,72,.45);
 }
 .topbar:has(.rail) #roomInfo { gap: inherit; }
 .topbar:has(.rail) .brand-name { display: none; }
-.topbar:has(.rail) a.brand { flex-shrink: 0; margin: 0; padding: 0; width: var(--piece); height: var(--piece); justify-content: center; border-radius: 11px; background: var(--ink-2); border: 1px solid var(--line); }
-.topbar:has(.rail) a.brand:hover { border-color: var(--line-2); background: var(--ink-3); }
+.topbar:has(.rail) a.brand { flex-shrink: 0; margin: 0; padding: 0; width: var(--piece); height: var(--piece); justify-content: center; border-radius: 11px; opacity: .8; transition: background .15s, opacity .15s; }
+.topbar:has(.rail) a.brand:hover { background: rgba(255,255,255,.06); opacity: 1; }
 .rail { flex: 1 1 0; display: flex; align-items: center; gap: 10px; min-width: 0; height: var(--piece, 40px); }
 /* the room's code on a ticket stub (notched on both sides); a click copies the invite link */
 .ticket {
   flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: var(--piece, 40px); min-height: 0; padding: 0 14px; border: 0; border-radius: 6px;
-  font: 700 13px/1 var(--mono); letter-spacing: .16em; color: var(--parch-ink); background: linear-gradient(170deg, var(--parch), var(--parch-2));
+  font: 700 13px/1 var(--mono); letter-spacing: .16em; color: var(--text-2); background: var(--ink-3);
   -webkit-mask: radial-gradient(circle 5px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat;
   mask: radial-gradient(circle 5px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat;
 }
-button.ticket:hover:not(:disabled) { background: var(--parch-2); border: 0; }
+button.ticket:hover:not(:disabled) { background: var(--ink-4); color: var(--text); border: 0; }
 .ticket.watch { font: 700 11px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; }
 .ticket .ic { width: 15px; height: 15px; }
-.plaque { display: inline-flex; align-items: center; gap: 7px; height: 100%; padding: 0 14px; border-radius: 11px; background: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
+.plaque { display: inline-flex; align-items: center; gap: 7px; height: 100%; padding: 0 14px; border-radius: 11px; background: var(--ink-3); white-space: nowrap; }
 .plaque .k { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
-.plaque b { font: 650 14.5px/1 var(--font); color: var(--text); }
+.plaque b { font: 650 14.5px/1 var(--font); color: var(--text-2); }
 .rail-note { color: var(--text-3); font-size: 13px; white-space: nowrap; }
 /* the game's track: the round, a bar of one segment per gem (won ones fill it
    from the left in their colours), the gems left */
-.track { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-radius: 11px; background: var(--ink-2); border: 1px solid var(--line); }
+.track { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px; padding: 0 16px; }
 .track-round, .track-left { flex-shrink: 0; white-space: nowrap; line-height: 1; }
 .track-round { display: flex; align-items: center; gap: 6px; }
-.track-round b { font: 650 14.5px/1 var(--font); color: var(--text); }
-.track-round .num, .track.over .track-round b { color: var(--gold-2); }
-.track-round .ic { width: 16px; height: 16px; color: var(--gold); }
+.track-round b { font: 600 14px/1 var(--font); color: var(--text-3); }
+.track-round .num, .track.over .track-round b { color: var(--text-2); }
+.track-round .ic { width: 16px; height: 16px; color: var(--text-3); }
 .track-left { font-size: 13px; color: var(--text-3); }
-.track-left b { font: 700 14.5px/1 var(--font); color: var(--text); margin-right: 4px; }
-.segs { flex: 1; min-width: 24px; display: flex; gap: 3px; height: 8px; }
-.segs .seg { flex: 1; min-width: 0; border-radius: 2px; background: #2c3a4f; }
+.track-left b { font: 600 14px/1 var(--font); color: var(--text-2); margin-right: 4px; }
+.segs { flex: 1; min-width: 24px; display: flex; gap: 3px; height: 6px; }
+.segs .seg { flex: 1; min-width: 0; border-radius: 2px; background: #202c3d; }
+.segs .seg.won { opacity: .85; }
 .segs .seg.won.g-blue { background: var(--blue); } .segs .seg.won.g-green { background: var(--green); } .segs .seg.won.g-pink { background: var(--pink); }
 .segs .seg.won.g-purple { background: var(--purple); } .segs .seg.won.g-yellow { background: var(--yellow); }
-.segs .seg.up { background: var(--gold-2); opacity: .55; animation: seg-up 1.6s ease-in-out infinite; }
-@keyframes seg-up { 50% { opacity: .2; } }
+/* the gems up for auction: their colours would land out of order (won gems
+   are sorted by colour), so they breathe in a neutral grey, not in gold */
+.segs .seg.up { background: #4a5b73; animation: seg-up 2.4s ease-in-out infinite; }
+@keyframes seg-up { 50% { background: #2a374a; } }
 @media (prefers-reduced-motion: reduce) { .segs .seg.up { animation: none; } }
 /* the tray: icon tools; Leave/Quit spell themselves out when armed */
-.tray { flex-shrink: 0; box-sizing: border-box; height: var(--piece, 40px); align-items: center; gap: 2px; padding: 0 3px; border-radius: 11px; background: var(--ink-2); border: 1px solid var(--line); }
+.tray { flex-shrink: 0; box-sizing: border-box; height: var(--piece, 40px); align-items: center; gap: 2px; padding: 0 3px; }
+.tray button.ghost:not(.armed):not(:hover) { color: var(--text-3); }
+.tray .spd[data-s] g { stroke: var(--text-3); }
+.tray .spd[data-s="slow"] g:nth-of-type(1), .tray .spd[data-s="normal"] g:nth-of-type(-n+2), .tray .spd[data-s="fast"] g { stroke: var(--text-2); }
 .tools.tray button.icon { width: calc(var(--piece, 40px) - 8px); height: calc(var(--piece, 40px) - 8px); min-height: 0; padding: 0; border-radius: 8px; }
 .tray .lbl { display: none; }
 .tools.tray button.armed, .tray #closeReplay { width: auto; padding: 0 11px; white-space: nowrap; }
 .tray #closeReplay .lbl { display: inline; }
-.tray-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--line-2); }
+.tray-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--line); }
 /* animation speed: as many chevrons lit as the animations are quick, struck through when off */
 .spd { width: 22px; height: 16px; fill: none; stroke: var(--text-3); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .spd g { opacity: .5; }
