@@ -675,6 +675,22 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 /* nothing won yet: say so rather than show an empty box under its title */
 .coll-zone .seat-coll:empty::before { content: 'Nothing yet'; font-size: 13px; color: var(--text-3); font-style: italic; }
 .peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+/* your hand turned face down, to show the screen around: the backs are one button that turns it up */
+.flip-hand { margin: -6px -8px -6px 0; }
+.flip-hand .ic { width: 15px; height: 15px; }
+button.fan.face-down { position: relative; width: 100%; gap: 0; background: none; border: 0; border-radius: 10px; color: var(--text-2); font: inherit; cursor: pointer; }
+button.fan.face-down:hover:not(:disabled) { background: rgba(255,255,255,.04); }
+button.fan.face-down:active:not(:disabled) { transform: none; }
+.fan.face-down .show-tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border-radius: 999px; background: var(--ink-1); box-shadow: 0 0 0 1px var(--line-2), 0 4px 12px rgba(0,0,0,.4); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.fan.face-down .show-tag .ic { width: 15px; height: 15px; }
+.fan.face-down:hover .show-tag, .fan.face-down:focus-visible .show-tag { color: var(--text); box-shadow: 0 0 0 1.5px var(--gold), 0 4px 12px rgba(0,0,0,.4); }
+/* face down while you must reveal: the tag asks to be turned up */
+.fan.face-down.nudge .show-tag { color: var(--gold-2); box-shadow: 0 0 0 1.5px var(--gold), 0 0 18px rgba(242,184,75,.4); }
+.prompt-title .masked { letter-spacing: .12em; color: var(--text-3); }
+/* turned over just now */
+.fan.turning { animation: turn-over .3s var(--ease-out); }
+@keyframes turn-over { from { scale: 0 1; } }
 
 /* prompt: what to do now */
 .dock-prompt { display: flex; min-width: 0; }
@@ -1174,7 +1190,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .your-move, .fan.pick .pcard, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
+  .your-move, .fan.pick .pcard, .fan.turning, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
   .seat-list.sorting .seat-row { transition: none !important; }
 }
 
