@@ -735,9 +735,8 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     if (i < 0) i = Math.max(0, pw.handCount - 1);
     banner(t, `${c.name(w)} reveals a <b class="c-${gm}">${gm}</b> gem to the value display`, 2.2);
     const st = stack(`vd:${gm}`, P.valueDisplay[gm], Infinity, valueCounter(c, gm));
-    const n = P.valueDisplay[gm] + 1;
     fly(t + 0.35, handCard(c, w, i), st.next(),
-      { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: () => { st.land(); T.sound('bell', { gem: gm, n }); } });
+      { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: st.land });
     moveMark(t + 1.35, c, gm);
     return t + 1.8;
   }
