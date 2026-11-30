@@ -24,18 +24,24 @@ export const setBidDraft = (v: string) => { bidDraft = v; showBidAmount(v); };
 const amountOf = (v: string) => String(Math.max(0, parseInt(v || '0', 10) || 0));
 function showBidAmount(v: string) {
   const b = document.querySelector('#bidBtn .bid-amt');
-  if (b) b.textContent = amountOf(v);
+  if (b) b.textContent = masking ? MASK : amountOf(v);
 }
+const MASK = '••';
+const masked = (title: string) => `<b class="num masked" title="${title}">${MASK}</b><span class="sr-only">(hidden)</span>`;
 let bidFocusDue = true; // the bid box has appeared and has not taken focus yet (takeBidFocus)
 let bidFresh = false; // it took focus by itself and has not been touched since
 export const bidIsFresh = () => bidFresh;
 /** A new table: the bid box starts empty, and takes focus when it appears. */
 export function resetBid() { bidDraft = ''; bidFocusDue = true; bidFresh = false; }
 
-// Your hand face down, to show your screen around when each player is on a
-// device at the same table: the hand turns over, and so does a bid you have
-// placed. Kept for the tab (also across games), until turned back up.
+// Hiding, to show your screen around when each player is on a device at the
+// same table: everything only you can see goes. Your hand turns face down;
+// your bid (typed or placed) and your rock-paper-scissors pick show as ••;
+// the missions drop how many of their gems you have, and the value board the
+// colours you could reveal (table.ts). Kept for the tab (also across games),
+// until turned back up.
 let handDown = false;
+let masking = false; // hidden in what is drawn now (handDown, where hiding applies)
 let handTurned = false; // just turned: the next draw shows the cards turning over
 export const handHidden = () => handDown;
 export function flipHand() { handDown = !handDown; handTurned = true; }
@@ -55,7 +61,7 @@ function promptBar(g: GameView, me: PlayerView) {
       : lot.kind === 'loan' ? `loan ${lot.amount}` : `invest +${lot.amount}`;
     if (g.myBid !== null) {
       const left = g.waitingOn.map(name);
-      const amount = handDown ? '<b class="num masked" title="Hidden: turn your hand up to see it">••</b><span class="sr-only">(hidden)</span>' : `<b class="num">${g.myBid}</b>`;
+      const amount = masking ? masked('Hidden: show your hand to see it') : `<b class="num">${g.myBid}</b>`;
       return `<div class="prompt done"><div class="prompt-main">
         <div class="prompt-title">You bid ${amount} <span class="muted">· ${left.length ? `waiting for ${list(left)}` : 'revealing bids'}</span></div></div></div>`;
     }
@@ -68,12 +74,12 @@ function promptBar(g: GameView, me: PlayerView) {
         ${tip(`Sealed bids, revealed together. Highest bid wins and pays. ${prev ? `Ties go to the player closest clockwise after ${prev}.` : 'A tie this round is settled by rock-paper-scissors.'}`)}
       </div>
       <div class="bidrow">
-        <div class="bidbox">
+        <div class="bidbox ${masking ? 'masked' : ''}">
           <button class="stepbtn" data-step="-1" aria-label="One less">−</button>
-          <input id="bid" type="number" inputmode="numeric" min="0" max="${me.bidCap}" value="${esc(bidDraft)}" aria-label="Your bid, 0 to ${me.bidCap}" title="Type your bid, ↑ ↓ to change it, Enter to bid">
+          ${masking ? `<span class="bid-mask" aria-hidden="true">${MASK}</span>` : ''}<input id="bid" type="number" inputmode="numeric" min="0" max="${me.bidCap}" value="${esc(bidDraft)}" aria-label="Your bid, 0 to ${me.bidCap}" title="Type your bid, ↑ ↓ to change it, Enter to bid">
           <button class="stepbtn" data-step="1" aria-label="One more">+</button>
         </div>
-        <button class="primary" id="bidBtn">Bid <b class="bid-amt num" aria-hidden="true">${amountOf(bidDraft)}</b>${keycap('↵')}</button>
+        <button class="primary" id="bidBtn">Bid <b class="bid-amt num" aria-hidden="true">${masking ? MASK : amountOf(bidDraft)}</b>${keycap('↵')}</button>
       </div>
     </div>`;
   }
@@ -87,7 +93,7 @@ function promptBar(g: GameView, me: PlayerView) {
         <div class="rps">${RPS_CHOICES.map((c, i) => `<button class="rps-btn" data-rps="${c}" aria-keyshortcuts="${RPS_KEYS[i]} ${c[0].toUpperCase()}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span>${keycap(RPS_CAPS[i])}</button>`).join('')}</div></div>`;
     }
     return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">Tie: ${list(g.rps.tied.map(name))} at ${bid}
-      <span class="muted">· ${g.rps.myChoice ? `you chose ${EMO[g.rps.myChoice]}` : 'rock-paper-scissors'}</span></div></div></div>`;
+      <span class="muted">· ${g.rps.myChoice ? `you chose ${masking ? masked('Hidden: show your hand to see it') : EMO[g.rps.myChoice]}` : 'rock-paper-scissors'}</span></div></div></div>`;
   }
   if (g.phase === 'reveal' && g.pendingReveal) {
     const la = g.lastAuction;
@@ -124,7 +130,7 @@ function hiddenHand(g: View, me: PlayerView, view: AnyView) {
 function downHand(me: PlayerView, canReveal: boolean) {
   if (!me.handCount) return `<div class="fan" data-k="hand:${me.id}"><span class="empty-zone">Empty</span></div>`;
   const backs = Array.from({ length: me.handCount }, (_, i) => backCard('md', `data-k="hc:${me.id}:${i}" style="--i:${i - (me.handCount - 1) / 2}"`)).join('');
-  return `<button class="fan face-down ${handTurned ? 'turning' : ''} ${canReveal ? 'nudge' : ''}" id="handUp" data-k="hand:${me.id}" aria-label="Your hand is face down: show it${canReveal ? ', to reveal a gem' : ''}" aria-keyshortcuts="F">${backs}<span class="show-tag">${ICON.eye}<span>Show</span>${keycap('F')}</span></button>`;
+  return `<button class="fan face-down ${handTurned ? 'turning' : ''} ${canReveal ? 'nudge' : ''}" id="handUp" data-k="hand:${me.id}" aria-label="Your hand is hidden: show it${canReveal ? ', to reveal a gem' : ''}" aria-keyshortcuts="F">${backs}<span class="show-tag">${ICON.eye}<span>Show</span>${keycap('F')}</span></button>`;
 }
 
 // Your hand. When you must reveal, each card is a button that says what it
@@ -178,11 +184,12 @@ function catchUpBar(r: { step: number; total: number }) {
 export function dock(g: GameView, me: PlayerView, view: AnyView, canReveal: boolean) {
   const hide = canHide(g, me, view);
   const down = hide && handDown;
+  masking = down;
   const ownHand = me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>`
     : !isOwn(me) ? hiddenHand(g, me, view) : down ? downHand(me, canReveal) : handFan(g, me, canReveal);
   handTurned = false;
   // the button that turns it face down (face down, the cards turn it up; pass and play has its own Hide while peeking)
-  const flip = hide && !down ? `<button class="small ghost flip-hand" id="flipHand" aria-keyshortcuts="F" title="Turn your hand face down, to show your screen (F)">${ICON.eyeOff}<span>Hide</span></button>` : '';
+  const flip = hide && !down ? `<button class="small ghost flip-hand" id="flipHand" aria-keyshortcuts="F" title="Hide your hand, your bid and your progress on the missions, to show your screen (F)">${ICON.eyeOff}<span>Hide</span></button>` : '';
   const mine = view.catchup || (view.local && !view.private) ? false
     : (g.phase === 'bidding' && g.myBid === null) || (g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(me.id));
   const watch = watching();

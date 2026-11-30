@@ -687,7 +687,7 @@ button.fan.face-down:active:not(:disabled) { transform: none; }
 .fan.face-down:hover .show-tag, .fan.face-down:focus-visible .show-tag { color: var(--text); box-shadow: 0 0 0 1.5px var(--gold), 0 4px 12px rgba(0,0,0,.4); }
 /* face down while you must reveal: the tag asks to be turned up */
 .fan.face-down.nudge .show-tag { color: var(--gold-2); box-shadow: 0 0 0 1.5px var(--gold), 0 0 18px rgba(242,184,75,.4); }
-.prompt-title .masked { letter-spacing: .12em; color: var(--text-3); }
+.masked { letter-spacing: .12em; color: var(--text-3); }
 /* turned over just now */
 .fan.turning { animation: turn-over .3s var(--ease-out); }
 @keyframes turn-over { from { scale: 0 1; } }
@@ -711,6 +711,10 @@ button.fan.face-down:active:not(:disabled) { transform: none; }
 .bidbox input::-webkit-outer-spin-button, .bidbox input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .bidbox input:focus { box-shadow: none; }
 .bidbox:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+/* hidden (dock.ts): you still type, but the number shows as •• */
+.bidbox.masked { position: relative; }
+.bidbox.masked input { color: transparent; caret-color: var(--text); }
+.bid-mask { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 700 22px/1 var(--font); letter-spacing: .12em; color: var(--text-3); pointer-events: none; }
 .stepbtn { width: 44px; height: 44px; min-height: 0; padding: 0; font-size: 22px; border-radius: 9px; background: var(--ink-3); border-color: transparent; }
 #bidBtn { min-height: 50px; padding: 0 24px; font-size: 16px; border-radius: 12px; }
 .bid-cap { font-size: 13px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
