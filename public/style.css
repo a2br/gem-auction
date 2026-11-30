@@ -1,6 +1,8 @@
 /* Gem Auction: "auction house at night".
-   Ink-navy surfaces, ivory card stock, jewel gems (shape + colour), brass gold
-   for money and for whatever you must do now. System fonts only. */
+   Ink-navy surfaces; the cards drawn after the printed ones: cut gems on
+   night-blue stock, auction cards on parchment in a green frame, burgundy
+   missions, parchment value charts. Brass gold for money and for whatever you
+   must do now. System fonts only. */
 :root {
   color-scheme: dark;
   --bg: #0a0f15;
@@ -19,11 +21,12 @@
   --gold-soft: rgba(242, 184, 75, .14);
   --good: #4cc98f;
   --bad: #f07272;
-  --ivory: #f8f3e8;
-  --ivory-2: #ebe2cf;
-  --card-ink: #2d261a;
+  /* printed-card stock */
+  --night: #0c1823; --night-2: #060c13;
+  --parch: #f6e4bf; --parch-2: #ebcd95; --parch-3: #d4a462; --parch-ink: #3a2713;
+  --frame-green: #1d3d2b; --burgundy: #6c1a29; --burgundy-2: #3a0a14; --brass-line: rgba(226,186,118,.5);
   /* gems: spaced in lightness too (yellow > pink > green > blue > purple) */
-  --blue: #3d7cf0; --green: #1ea463; --pink: #ff74b1; --purple: #8a4fe0; --yellow: #f7c544;
+  --blue: #2b9fe0; --green: #20b062; --pink: #f4508f; --purple: #8a52ea; --yellow: #f7bd3a;
   --r-sm: 8px; --r: 12px; --r-lg: 18px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
@@ -150,11 +153,11 @@ a.brand:hover { background: rgba(255,255,255,.06); }
 /* the room's code on a ticket stub (notched on both sides); a click copies the invite link */
 .ticket {
   flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: var(--piece, 40px); min-height: 0; padding: 0 14px; border: 0; border-radius: 6px;
-  font: 700 13px/1 var(--mono); letter-spacing: .16em; color: var(--card-ink); background: linear-gradient(170deg, var(--ivory), var(--ivory-2));
+  font: 700 13px/1 var(--mono); letter-spacing: .16em; color: var(--parch-ink); background: linear-gradient(170deg, var(--parch), var(--parch-2));
   -webkit-mask: radial-gradient(circle 5px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat;
   mask: radial-gradient(circle 5px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat;
 }
-button.ticket:hover:not(:disabled) { background: var(--ivory-2); border: 0; }
+button.ticket:hover:not(:disabled) { background: var(--parch-2); border: 0; }
 .ticket.watch { font: 700 11px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; }
 .ticket .ic { width: 15px; height: 15px; }
 .plaque { display: inline-flex; align-items: center; gap: 7px; height: 100%; padding: 0 14px; border-radius: 11px; background: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
@@ -203,45 +206,65 @@ main { min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(
 .gname { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
 .gname .gem { width: 1.1em; height: 1.1em; }
 
-/* ---------- cards ---------- */
+/* ---------- cards ----------
+   A card's own frame is --frame (inset shadows and its drop shadow), so a
+   highlight can add a ring to it: box-shadow: var(--frame), 0 0 0 3px gold.
+   Gem cards (the default) are night-blue with the gem glowing in its colour
+   (--gc, set by g-<colour>). */
 .pcard {
   --w: 60px; width: var(--w); height: calc(var(--w) * 1.4); border-radius: calc(var(--w) * .12);
   position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  color: var(--card-ink); background: linear-gradient(170deg, var(--ivory) 0%, var(--ivory-2) 100%);
-  border: 1px solid rgba(60,40,10,.35);
-  box-shadow: inset 0 0 0 calc(var(--w) * .045) var(--ivory), inset 0 0 0 calc(var(--w) * .06) rgba(150,115,50,.28), 0 2px 5px rgba(0,0,0,.35);
+  --gc: #8fa3bd;
+  color: var(--text); background: radial-gradient(circle at 50% 47%, color-mix(in srgb, var(--gc) 38%, transparent) 0, transparent 64%), linear-gradient(165deg, var(--night), var(--night-2));
+  border: 1px solid rgba(0,0,0,.6);
+  --frame: inset 0 0 0 calc(var(--w) * .04) rgba(255,255,255,.035), inset 0 1px 0 calc(var(--w) * .04) rgba(255,255,255,.07), 0 2px 6px rgba(0,0,0,.5);
+  box-shadow: var(--frame);
   padding: 0; font: inherit;
 }
+.g-blue { --gc: var(--blue); } .g-green { --gc: var(--green); } .g-pink { --gc: var(--pink); } .g-purple { --gc: var(--purple); } .g-yellow { --gc: var(--yellow); }
 .pcard.hero { --w: 64px; }
 .pcard.lg { --w: 86px; }
 .pcard.md { --w: 58px; }
 .pcard.sm { --w: 42px; }
-.pcard.xs { --w: 16px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
-.pcard .gem { width: calc(var(--w) * .52); height: calc(var(--w) * .52); filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
-.pcard.xs .gem { width: 11px; height: 11px; }
+.pcard.xs { --w: 16px; border-radius: 3px; --frame: 0 1px 2px rgba(0,0,0,.4); }
+.pcard .gem { width: calc(var(--w) * .64); height: calc(var(--w) * .64); filter: drop-shadow(0 0 calc(var(--w) * .07) color-mix(in srgb, var(--gc) 60%, transparent)) drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.pcard.xs .gem { width: 12px; height: 12px; filter: none; }
 .pcard.slot-empty { background: rgba(255,255,255,.025); border: 1.5px dashed rgba(255,255,255,.16); box-shadow: none; }
-/* card backs: white-bordered, lattice, a gem mark in the middle */
+/* card backs: a fine lattice in a hairline frame, a gem mark in the middle;
+   gem cards night-blue and brass, auction cards green and parchment */
 .pcard.back {
-  background-color: #1d2d52; border: calc(var(--w) * .06 + 1px) solid var(--ivory);
-  background-image: repeating-linear-gradient(45deg, rgba(242,184,75,.22) 0 1.5px, transparent 1.5px 7px), repeating-linear-gradient(-45deg, rgba(242,184,75,.22) 0 1.5px, transparent 1.5px 7px);
-  box-shadow: 0 2px 5px rgba(0,0,0,.4);
+  --line-c: rgba(242,184,75,.17); --mark: linear-gradient(160deg, var(--gold-2), var(--gold) 55%, #a8721c);
+  background-color: #10202f;
+  background-image: repeating-linear-gradient(45deg, var(--line-c) 0 1px, transparent 1px 6px), repeating-linear-gradient(-45deg, var(--line-c) 0 1px, transparent 1px 6px);
+  --frame: inset 0 0 0 calc(var(--w) * .07) #0a1520, inset 0 0 0 calc(var(--w) * .085) rgba(242,184,75,.55), 0 2px 5px rgba(0,0,0,.45);
 }
-.pcard.back::after { content: ''; width: 34%; height: 24%; background: var(--gold); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); opacity: .9; }
-.pcard.back.aucback { background-color: #5c1f2c; }
-.pcard.back.xs { border-width: 1.5px; background-image: none; }
-.pcard.back.xs::after { width: 50%; height: 30%; }
-/* auction cards */
-.pcard.lot { color: #fff; border: 0; text-align: center; gap: calc(var(--w) * .05); padding: calc(var(--w) * .1) 4px; overflow: visible;
-  box-shadow: inset 0 0 0 calc(var(--w) * .035) rgba(255,255,255,.75), inset 0 0 0 calc(var(--w) * .055) rgba(0,0,0,.25), 0 4px 12px rgba(0,0,0,.45); }
-.pcard.lot .kind { font-size: max(8px, calc(var(--w) * .14)); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-2); }
-.pcard.lot .amt { font: 700 calc(var(--w) * .4)/1 var(--serif); font-variant-numeric: tabular-nums; }
-.pcard.lot .amt-label { font-size: max(7px, calc(var(--w) * .115)); line-height: 1.15; opacity: .85; padding: 0 2px; }
+.pcard.back::after { content: ''; width: 36%; height: 26%; background: var(--mark); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); box-shadow: 0 0 0 2px #0a1520; }
+.pcard.back.aucback { --line-c: rgba(236,205,149,.16); --mark: linear-gradient(160deg, var(--parch), var(--parch-3)); background-color: #1d3a2a;
+  --frame: inset 0 0 0 calc(var(--w) * .07) #132a1e, inset 0 0 0 calc(var(--w) * .085) rgba(236,205,149,.6), 0 2px 5px rgba(0,0,0,.45); }
+.pcard.back.xs { background-image: none; --frame: inset 0 0 0 1px rgba(242,184,75,.5), 0 1px 2px rgba(0,0,0,.4); }
+.pcard.back.xs::after { width: 50%; height: 30%; box-shadow: none; }
+/* auction cards: parchment, darker at the edges, in a green frame */
+.pcard.lot { container-type: inline-size; color: var(--parch-ink); border: 1px solid rgba(0,0,0,.55); text-align: center; gap: 0; padding: calc(var(--w) * .1) 3px calc(var(--w) * .09); overflow: visible; justify-content: space-between;
+  background: radial-gradient(ellipse 80% 65% at 50% 42%, var(--parch) 0%, var(--parch-2) 62%, var(--parch-3) 100%);
+  --frame: inset 0 0 0 calc(var(--w) * .05) var(--frame-green), inset 0 0 0 calc(var(--w) * .065) rgba(214,170,100,.75), inset 0 0 calc(var(--w) * .2) rgba(120,66,14,.4), 0 4px 12px rgba(0,0,0,.45); }
+.pcard.lot .kind { font: 600 max(7px, calc(var(--w) * .125))/1.1 var(--serif); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.pcard.lot .lot-ic { width: calc(var(--w) * .36); height: calc(var(--w) * .36); opacity: .9; }
+.pcard.lot .rule { display: flex; align-items: center; gap: calc(var(--w) * .04); font: 600 max(6px, calc(var(--w) * .075))/1 var(--serif); letter-spacing: .12em; text-transform: uppercase; opacity: .75; margin-bottom: calc(var(--w) * -.04); }
+.pcard.lot .rule::before, .pcard.lot .rule::after { content: ''; width: calc(var(--w) * .12); height: 1px; background: currentColor; }
+.pcard.lot .amt { font: 700 calc(var(--w) * .3)/1 var(--serif); font-variant-numeric: tabular-nums; }
+.pcard.lot .amt-label { font: 600 max(6px, calc(var(--w) * .072))/1.1 var(--serif); letter-spacing: .08em; text-transform: uppercase; opacity: .8; padding: 0 2px; white-space: nowrap; }
 .pcard.lot .pips { display: flex; gap: calc(var(--w) * .06); margin: calc(var(--w) * .06) 0; }
-.pcard.lot .pips i { width: calc(var(--w) * .26); height: calc(var(--w) * .26); background: linear-gradient(135deg, var(--gold-2), var(--gold)); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-.pcard.lot.sm .amt-label { display: none; }
-.pcard.treasure { background: radial-gradient(circle at 50% 30%, #3a3577, #1d1d48 75%); }
-.pcard.loan { background: radial-gradient(circle at 50% 30%, #8a2d3c, #4a1520 75%); }
-.pcard.invest { background: radial-gradient(circle at 50% 30%, #18756b, #0b3f3a 75%); }
+.pcard.lot .pips i { width: calc(var(--w) * .26); height: calc(var(--w) * .26); background: var(--parch-ink); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+/* smaller cards: no word over the number; then no drawing, no unit */
+@container (max-width: 64px) {
+  .pcard.lot .rule { display: none; }
+  .pcard.lot .lot-ic { width: 46cqw; height: 46cqw; }
+}
+@container (max-width: 42px) {
+  .pcard.lot .lot-ic, .pcard.lot .amt-label { display: none; }
+  .pcard.lot .amt { font-size: 40cqw; }
+  .pcard.lot .kind { letter-spacing: 0; }
+}
 .pcard.lot-empty { --w: 86px; }
 .stage .pcard.lg, .stage .pcard.lot-empty { --w: clamp(80px, 10.5vh, 108px); }
 .stage .deck, .stage .deck .pcard { --w: clamp(48px, 6.4vh, 62px); }
@@ -378,17 +401,21 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 
 /* value chart picker (lobby and local setup) */
 .chart-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.chart-opt { position: relative; display: grid; gap: 6px; padding: 10px 10px 8px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--ink-1); cursor: pointer; transition: border-color .15s, background .15s; }
+.chart-opt { position: relative; display: grid; gap: 6px; padding: 10px 10px 8px; border-radius: 10px; border: 1px solid rgba(0,0,0,.55); cursor: pointer; transition: box-shadow .15s, opacity .15s, filter .15s;
+  color: var(--parch-ink); background: radial-gradient(ellipse 85% 75% at 50% 40%, var(--parch) 0%, var(--parch-2) 70%, var(--parch-3) 100%);
+  --frame: inset 0 0 0 3px #e9b9a0, inset 0 0 12px rgba(120,66,14,.35); box-shadow: var(--frame); opacity: .62; filter: saturate(.7); }
+.chart-opt:hover { opacity: .85; }
 .chart-opt.readonly { cursor: default; opacity: .65; }
 .chart-opt input { position: absolute; opacity: 0; pointer-events: none; }
 .chart-opt:has(input:focus-visible) { outline: 2px solid var(--gold-2); outline-offset: 2px; }
-.chart-opt.on, .chart-opt:has(input:checked) { border-color: var(--gold); background: var(--gold-soft); opacity: 1; }
-.chart-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-opt.on, .chart-opt:has(input:checked) { box-shadow: var(--frame), 0 0 0 2px var(--gold), 0 0 20px rgba(242,184,75,.3); opacity: 1; filter: none; }
+.chart-name { font: 13px/1.2 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-name b { font-weight: 700; }
 .chart-name .tag { display: none; }
-.chart-nums { font-size: 10.5px; line-height: 1.3; color: var(--text-3); font-variant-numeric: tabular-nums; word-spacing: 1px; }
-.bars { display: flex; align-items: flex-end; gap: 2px; height: 34px; }
-.bars i { flex: 1; background: var(--text-3); border-radius: 2px 2px 0 0; min-height: 2px; }
-.chart-opt.on .bars i, .chart-opt:has(input:checked) .bars i { background: var(--gold); }
+.chart-nums { font: 10.5px/1.3 var(--serif); color: #6d4f2a; font-variant-numeric: tabular-nums; word-spacing: 1px; }
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 34px; border-bottom: 1px solid rgba(80,50,20,.45); }
+.bars i { flex: 1; background: rgba(110,72,30,.35); border-radius: 2px 2px 0 0; min-height: 2px; }
+.chart-opt.on .bars i, .chart-opt:has(input:checked) .bars i { background: linear-gradient(180deg, #6b4520, #4a2e12); }
 
 /* ---------- lobby ---------- */
 .lobby { max-width: 680px; margin: 0 auto; padding: 32px 18px 60px; }
@@ -500,34 +527,45 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 
 /* collection chips */
 .gchip { position: relative; display: inline-flex; }
-.pcard.tile { --w: 24px; height: 30px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--ivory), inset 0 0 0 2.2px rgba(150,115,50,.28), 0 1px 3px rgba(0,0,0,.35); }
-.pcard.tile .gem { width: 17px; height: 17px; }
+.pcard.tile { --w: 24px; height: 30px; border-radius: 5px; --frame: inset 0 0 0 1px rgba(255,255,255,.07), 0 1px 3px rgba(0,0,0,.45); }
+.pcard.tile .gem { width: 19px; height: 19px; filter: drop-shadow(0 0 2px color-mix(in srgb, var(--gc) 55%, transparent)); }
 .gchip .badge-n { position: absolute; right: -9px; bottom: -6px; z-index: 2; padding: 1px 5px; border-radius: 99px; font: 800 11px/1.25 var(--font); font-variant-numeric: tabular-nums; background: var(--ink-1); color: var(--text); border: 1px solid var(--line-2); }
 .gchip .badge-n::before { content: '×'; font-weight: 600; opacity: .7; }
 .gchip:has(.badge-n) { margin-right: 8px; }
-.pcard.lchip, .pcard.mchip { --w: auto; width: auto; height: 30px; flex-direction: row; gap: 5px; padding: 0 8px; border-radius: 7px; border: 0; color: #fff; font-size: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.35); white-space: nowrap; }
-.pcard.lchip .k { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
-.pcard.lchip b { font-variant-numeric: tabular-nums; }
-.pcard.lchip .lk { font-size: 11px; opacity: .8; }
-.pcard.lchip.loan { background: #6a2230; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
-.pcard.lchip.invest { background: #105a52; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
-.pcard.mchip { background: linear-gradient(170deg, var(--ivory), var(--ivory-2)); color: var(--card-ink); }
-.pcard.mchip .ic { width: 14px; height: 14px; color: #b9801d; }
+.pcard.lchip, .pcard.mchip { --w: auto; width: auto; height: 30px; flex-direction: row; gap: 5px; padding: 0 8px; border-radius: 7px; border: 1px solid rgba(0,0,0,.55); font-size: 12px; white-space: nowrap; }
+.pcard.lchip { color: var(--parch-ink); background: linear-gradient(170deg, var(--parch), var(--parch-2)); --frame: inset 0 0 0 2px var(--frame-green), inset 0 0 0 2.8px rgba(214,170,100,.75), 0 1px 3px rgba(0,0,0,.4); }
+.pcard.lchip .lrow { display: inline-flex; align-items: baseline; gap: 5px; line-height: 1; }
+.pcard.lchip .k { font: 600 9.5px/1 var(--serif); letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.pcard.lchip b { font: 700 13px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.pcard.lchip .lk { font: 11px/1 var(--serif); opacity: .75; }
+.pcard.mchip { color: #f3e3c6; background: radial-gradient(ellipse at 50% 35%, var(--burgundy), var(--burgundy-2)); --frame: inset 0 0 0 2px var(--burgundy-2), inset 0 0 0 2.8px var(--brass-line), 0 1px 3px rgba(0,0,0,.4); }
+.pcard.mchip b { font: 700 13px/1 var(--serif); }
+.pcard.mchip .ic { width: 14px; height: 14px; color: var(--gold); }
 
 /* missions */
 .missions-zone { grid-area: missions; }
 .mission-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pcard.mission { --w: auto; width: auto; height: auto; min-height: 92px; padding: 10px 6px 8px; justify-content: space-between; gap: 6px; border-radius: 10px;
-  box-shadow: inset 0 0 0 3px var(--ivory), inset 0 0 0 4px rgba(150,115,50,.28), 0 2px 5px rgba(0,0,0,.35); }
+/* burgundy, as printed: name, line drawing, gems, coins */
+.pcard.mission { container-type: inline-size; --w: auto; width: auto; height: auto; min-height: 92px; padding: 9px 6px 8px; justify-content: space-between; gap: 4px; border-radius: 10px;
+  color: #f3e3c6; background: radial-gradient(ellipse 90% 70% at 50% 38%, #7a2131 0%, var(--burgundy) 45%, var(--burgundy-2) 100%);
+  --frame: inset 0 0 0 3px var(--burgundy-2), inset 0 0 0 4px var(--brass-line), inset 0 0 18px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.45); }
+.pcard.mission .mname { font: 600 10px/1 var(--serif); letter-spacing: .14em; text-transform: uppercase; color: #e8c88f; }
+.pcard.mission .orn { width: 40px; height: 16px; color: #d9b072; opacity: .85; margin-bottom: -1px; }
 .pcard.mission .req { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
-.pcard.mission .req .gem { width: 20px; height: 20px; }
-.pcard.mission .reward { font: 700 19px/1 var(--serif); color: #8a5d10; font-variant-numeric: tabular-nums; }
+.pcard.mission .req .gem { width: 21px; height: 21px; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.5)); }
+.pcard.mission .reward { display: flex; flex-direction: column; align-items: center; gap: 1px; color: #f6e2b8; }
+.pcard.mission .reward b { font: 700 19px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.pcard.mission .reward span { font: 600 7.5px/1 var(--serif); letter-spacing: .14em; text-transform: uppercase; opacity: .75; }
+@container (max-width: 74px) {
+  .pcard.mission .orn, .pcard.mission .reward span { display: none; }
+  .pcard.mission .mname { font-size: 8.5px; letter-spacing: .06em; }
+}
 .pcard.mission .prog { position: absolute; top: -8px; right: -6px; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: var(--good); color: #062014; }
 /* any colours (the printed cards' ? slots): the gems of one colour grouped on a tint */
 .pcard.mission.any .req { gap: 2px; align-items: center; }
-.pcard.mission .anyg { display: inline-flex; gap: 1px; padding: 2px; border-radius: 6px; background: rgba(150,115,50,.18); }
-.pcard.mission .slot { display: grid; place-items: center; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px dashed rgba(120,88,30,.6); border-radius: 5px; font: normal 700 10px/1 system-ui, sans-serif; color: rgba(120,88,30,.85); }
-.pcard.mission .req-note { margin-top: -3px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5d10; }
+.pcard.mission .anyg { display: inline-flex; gap: 1px; padding: 2px; border-radius: 6px; background: rgba(0,0,0,.25); }
+.pcard.mission .slot { display: grid; place-items: center; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px dashed rgba(232,200,143,.6); border-radius: 5px; font: normal 700 10px/1 var(--serif); color: #e8c88f; }
+.pcard.mission .req-note { margin-top: -2px; font: 600 8.5px/1.1 var(--serif); letter-spacing: .1em; text-transform: uppercase; color: #e8c88f; opacity: .85; }
 
 /* the auction */
 .stage { grid-area: stage; display: flex; flex-direction: column; }
@@ -536,7 +574,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
    padding keeps their room. */
 .stage-row { --label-gap: 8px; --label-h: 16px; flex: 1; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 0 calc(4px + var(--label-gap) + var(--label-h)); }
 .lot-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.lot-slot.live .pcard.lot { box-shadow: inset 0 0 0 3px rgba(255,255,255,.75), inset 0 0 0 4.7px rgba(0,0,0,.25), 0 0 0 3px var(--gold), 0 0 30px rgba(242,184,75,.35); }
+.lot-slot.live .pcard.lot { box-shadow: var(--frame), 0 0 0 3px var(--gold), 0 0 30px rgba(242,184,75,.35); }
 .lot-wrap { position: relative; }
 .stage-arrow { color: var(--gold); display: inline-flex; }
 .stage-arrow.off { visibility: hidden; }
@@ -544,7 +582,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .offer { display: flex; gap: 12px; }
 .offer.idle { opacity: .6; }
 .offer-slot { position: relative; display: flex; flex-direction: column; align-items: center; }
-.offer-slot.stake .pcard { box-shadow: inset 0 0 0 4px var(--ivory), inset 0 0 0 5px rgba(150,115,50,.28), 0 0 0 3px var(--gold), 0 0 22px rgba(242,184,75,.3); }
+.offer-slot.stake .pcard { box-shadow: var(--frame), 0 0 0 3px var(--gold), 0 0 22px rgba(242,184,75,.3); }
 .slot-label { position: absolute; top: calc(100% + var(--label-gap)); left: 50%; transform: translateX(-50%); line-height: var(--label-h);
   font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
 .offer-slot.stake .slot-label { color: var(--gold-2); }
@@ -573,19 +611,21 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .vgem { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .vgem > .gem { width: 24px; height: 24px; }
 .vname { display: grid; font-size: 13px; font-weight: 600; text-transform: capitalize; line-height: 1.15; }
-.vtrack { display: flex; align-items: center; gap: 3px; }
+/* tracks and the chart's columns stand at the right, in line with each other
+   next to the values; the space between them and the names stays empty */
+.vtrack { display: flex; align-items: center; justify-content: flex-end; gap: 3px; }
 .vcells { display: flex; gap: 3px; }
 .vslot, .vzero { position: relative; width: 26px; height: 32px; border-radius: 6px; flex-shrink: 0; }
 .vslot { border: 1.5px dashed rgba(255,255,255,.14); }
 .vzero { border: 0; } /* as wide as a step: the chart's columns line up below */
-.pcard.vslot { --w: 26px; height: 32px; border: 1px solid rgba(60,40,10,.35); border-radius: 6px; box-shadow: inset 0 0 0 2px var(--ivory), inset 0 0 0 2.8px rgba(150,115,50,.25), 0 1px 3px rgba(0,0,0,.35); }
-.pcard.vslot .gem { width: 17px; height: 17px; }
+.pcard.vslot { --w: 26px; height: 32px; border: 1px solid rgba(0,0,0,.6); border-radius: 6px; --frame: inset 0 0 0 1px rgba(255,255,255,.07), 0 1px 3px rgba(0,0,0,.45); }
+.pcard.vslot .gem { width: 19px; height: 19px; filter: drop-shadow(0 0 2px color-mix(in srgb, var(--gc) 55%, transparent)); }
 .vslot::after, .vzero::after { content: attr(data-v); position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); font-size: 10.5px; font-weight: 600; color: #67768d; font-variant-numeric: tabular-nums; }
 /* the chart below has every value, in line with the steps: a track labels
    only where its colour stands and the step a reveal would take it to */
 .vrow:not(.vplot) .vslot:not(.cur):not(.next):not(.fin)::after, .vrow:not(.vplot) .vzero:not(.cur)::after { visibility: hidden; }
 .vslot.cur::after, .vzero.cur::after { color: var(--text); font-weight: 800; }
-.pcard.vslot.cur { box-shadow: inset 0 0 0 2px var(--ivory), 0 0 0 2px var(--text-2), 0 1px 3px rgba(0,0,0,.35); }
+.pcard.vslot.cur { box-shadow: var(--frame), 0 0 0 2px var(--text-2); }
 .vslot.next { border-color: rgba(255,255,255,.3); }
 .vslot.next::after { color: var(--text-3); }
 .vval { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
@@ -720,8 +760,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .hand-zone.pick { background: var(--gold-soft) !important; box-shadow: inset 0 0 0 1.5px var(--gold); }
 .fan.pick { gap: 12px; padding-bottom: 20px; }
 .fan.pick .pcard + .pcard { margin-left: 0; }
-.fan.pick .pcard { cursor: pointer; transform: none; box-shadow: inset 0 0 0 calc(var(--w) * .045) var(--ivory), 0 0 0 3px var(--gold), 0 8px 18px rgba(0,0,0,.45); animation: lift 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * .15s + .3s); }
-.fan.pick .pcard:hover, .fan.pick .pcard:focus-visible { animation: none; transform: translateY(-12px) scale(1.06); box-shadow: inset 0 0 0 calc(var(--w) * .045) var(--ivory), 0 0 0 3px var(--gold-2), 0 0 26px rgba(242,184,75,.55); outline: none; }
+.fan.pick .pcard { cursor: pointer; transform: none; box-shadow: var(--frame), 0 0 0 3px var(--gold), 0 8px 18px rgba(0,0,0,.45); animation: lift 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * .15s + .3s); }
+.fan.pick .pcard:hover, .fan.pick .pcard:focus-visible { animation: none; transform: translateY(-12px) scale(1.06); box-shadow: var(--frame), 0 0 0 3px var(--gold-2), 0 0 26px rgba(242,184,75,.55); outline: none; }
 @keyframes lift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 .pcard .effect { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); padding: 2px 7px; border-radius: 99px; background: var(--ink-1); border: 1px solid var(--gold); color: var(--gold-2); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .sent { pointer-events: none; opacity: .55; transition: opacity .15s; }
@@ -781,10 +821,10 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .hx-main { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 13.5px; color: var(--text-2); }
 .hx-what { min-width: 0; flex: 1; }
 .hx-what b { color: var(--text); }
-.hx-lot { --w: 18px; padding: 0; gap: 0; flex-shrink: 0; }
-.hx-lot b { font: 700 9px/1 var(--font); color: #fff; }
+.pcard.hx-lot { --w: 18px; padding: 0; gap: 0; flex-shrink: 0; justify-content: center; border-radius: 3px; --frame: inset 0 0 0 1.5px var(--frame-green), 0 1px 2px rgba(0,0,0,.4); }
+.hx-lot b { font: 700 9px/1 var(--serif); color: var(--parch-ink); }
 .pcard.hx-lot .pips { flex-direction: column; gap: 2px; margin: 0; }
-.pcard.hx-lot .pips i { width: 6px; height: 6px; }
+.pcard.hx-lot .pips i { width: 6px; height: 6px; background: var(--parch-ink); }
 .hx-gems { display: inline-flex; gap: 1px; vertical-align: -3px; }
 .hx-gems .gem { width: 15px; height: 15px; }
 .hx-coin { display: inline-flex; align-items: center; gap: 3px; vertical-align: -1px; }
@@ -1131,18 +1171,22 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
    steps above, as tall as the coins per gem. Each colour's gem stands on the
    column it is at now; the occupied columns are gold. */
 .chart-tag { font-size: 12px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
-.vrow.vplot { --bar-max: 40px; align-items: end; padding: 8px 0 0; margin-top: 2px; border-top: 1px solid rgba(255,255,255,.06); }
-.vp-axis { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px; line-height: 1.15; color: var(--text-3); padding: 2px 0 1px; }
-.vp-cols { display: flex; gap: 3px; align-items: flex-end; }
+/* the printed value chart in the dark: a faint parchment tint, parchment ink
+   (the side padding is taken back by the margins, so the columns stay in
+   line with the steps above) */
+.vrow.vplot { --bar-max: 40px; align-items: end; padding: 8px 10px 2px; margin: 4px -10px 0; border-radius: 10px; color: #cdb68e;
+  background: linear-gradient(180deg, rgba(235,205,149,.075), rgba(235,205,149,.035)); box-shadow: inset 0 0 0 1px rgba(226,186,118,.2); }
+.vp-axis { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; font: 600 10px/1.15 var(--serif); letter-spacing: .04em; text-transform: uppercase; color: #9c8665; padding: 2px 0 3px; }
+.vp-cols { display: flex; gap: 3px; align-items: flex-end; justify-content: flex-end; }
 .vp-col { width: 26px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: calc(var(--bar-max) + 62px); }
 .vp-marks { display: flex; flex-wrap: wrap-reverse; justify-content: center; align-content: flex-start; gap: 1px 2px; width: 100%; margin-bottom: 1px; }
 .vp-mark { display: inline-flex; }
-.vp-mark .gem { width: 11px; height: 11px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
-.vp-v { font-size: 10.5px; font-weight: 700; line-height: 1.25; color: #7d8ca2; font-variant-numeric: tabular-nums; }
-.vp-bar { display: block; width: 100%; height: calc(var(--h) * var(--bar-max)); min-height: 2px; border-radius: 4px 4px 0 0; background: #2c3b51; }
-.vp-n { width: calc(100% + 3px); text-align: center; font-size: 10px; font-weight: 600; line-height: 1.5; color: var(--text-3); border-top: 1px solid var(--line-2); font-variant-numeric: tabular-nums; }
-.vp-col.occ .vp-bar { background: linear-gradient(180deg, #dfe6f0, #9aa8bc); }
-.vp-col.occ .vp-v { color: var(--text); }
+.vp-mark .gem { width: 12px; height: 12px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+.vp-v { font: 700 11px/1.25 var(--serif); color: #9c8665; font-variant-numeric: tabular-nums; }
+.vp-bar { display: block; width: 100%; height: calc(var(--h) * var(--bar-max)); min-height: 2px; border-radius: 3px 3px 0 0; background: rgba(235,205,149,.13); }
+.vp-n { width: calc(100% + 3px); text-align: center; font: 600 10px/1.5 var(--serif); color: #9c8665; border-top: 1px solid rgba(226,186,118,.3); font-variant-numeric: tabular-nums; }
+.vp-col.occ .vp-bar { background: linear-gradient(180deg, var(--parch-2), var(--parch-3)); }
+.vp-col.occ .vp-v { color: var(--parch); }
 .vp-col.aim .vp-bar, .vp-col.rp-next .vp-bar { outline: 2px dashed var(--gold); outline-offset: 1px; }
 .vp-col.aim .vp-v, .vp-col.rp-next .vp-v { margin-bottom: 3px; }
 .vp-col.aim .vp-v, .vp-col.rp-next .vp-v { color: var(--gold-2); }
@@ -1248,7 +1292,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .rp-bid.won .num { color: var(--gold-2); }
 .rp-throws { display: grid; gap: 2px; margin-top: 4px; }
 .rp-mission { position: relative; display: grid; }
-.rp-mission.claimed .pcard.mission { box-shadow: inset 0 0 0 3px var(--ivory), 0 0 0 3px var(--gold), 0 0 18px rgba(242,184,75,.4); }
+.rp-mission.claimed .pcard.mission { box-shadow: var(--frame), 0 0 0 3px var(--gold), 0 0 18px rgba(242,184,75,.4); }
 .rp-claim { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); z-index: 2; padding: 1px 7px; border-radius: 99px; background: var(--gold); color: var(--gold-ink); font-size: 11px; font-weight: 800; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .rp-legend { font-size: 12px; color: var(--text-3); margin-top: 10px; line-height: 1.45; }
 /* Parts kept at the height of their tallest round (pinReplay) start at the top
