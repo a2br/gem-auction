@@ -1558,25 +1558,66 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 .after .vp-col .vp-v { font-size: 12px; }
 .after .vp-col .vp-n { display: none; }
 
-/* ---- dock: you | what to do | hand | collection, each in its own box ---- */
-.after .dock { grid-template-columns: auto minmax(330px, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 14px; }
+/* ---- dock: a poker client's bottom bar. Your seat | collection | hand |
+   the action panel at the right edge; four boxes of one kind ---- */
+.after .dock { grid-template-columns: 184px minmax(0, 1fr) minmax(0, 1fr) minmax(380px, 420px); gap: 10px; padding: 10px; align-items: stretch; }
 .after .dock-me { display: contents; }
-.after .dock > .dock-prompt { grid-row: auto; grid-column: auto; }
-.after .dock.prompt-due::before { grid-row: 1; grid-column: 2; }
-.after .purse { display: grid; grid-template-columns: auto auto; column-gap: 12px; row-gap: 6px; align-content: center; justify-items: start; min-width: 0; padding: 10px 14px; }
+.after .dock > .purse, .after .dock-me > div { background: rgba(0,0,0,.18); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.after .dock > .purse { order: 1; }
+.after .dock-me > .coll-zone { order: 2; }
+.after .dock-me > .hand-zone { order: 3; }
+.after .dock > .dock-prompt { order: 4; grid-row: auto; grid-column: auto; }
+.after .dock.prompt-due::before { grid-row: 1; grid-column: 4; }
+.after .zone-head h2 { font-size: 11px; }
+.after .dock-me .zone-head { margin-bottom: 0; }
+
+/* your seat: name; coins and the bid chip on one line; what is locked */
+.after .purse { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; row-gap: 8px; }
 .after .purse-name { grid-column: 1 / -1; font-size: 14px; }
+.after .purse .coins.big { gap: 9px; }
+.after .purse .coins.big .coin { width: 26px; height: 26px; margin-bottom: 5px; }
 .after .purse .coins.big b { font-size: 28px; }
-.after .purse .locked { grid-column: 1; margin-top: -2px; }
 .after .purse-bid { grid-column: 2; grid-row: 2; }
-.after .prompt { padding: 10px 14px; gap: 10px; }
-.after .prompt-title { font-size: 16px; gap: 4px 8px; }
-.after .prompt:not(.active) .prompt-title { font-size: 15px; font-weight: 600; }
-.after .bidbox input { width: 64px; min-height: 40px; font-size: 22px; }
-.after .stepbtn { width: 40px; height: 40px; }
-.after #bidBtn { min-height: 46px; padding: 0 20px; }
-.after .fan { padding-top: 12px; }
+.after .purse .locked { grid-column: 1 / -1; margin-top: -4px; font-size: 12.5px; }
+
+.after .fan { padding-top: 10px; min-height: 92px; }
 .after .coll-zone { display: flex; flex-direction: column; }
 .after .coll-zone .seat-coll { flex: 1; align-content: center; }
+.after .coll-zone .seat-coll:empty::before { content: '–'; font-style: normal; }
+
+/* the action panel: header line, controls, one button that says what it does */
+.after .dock-prompt .prompt { padding: 12px 14px; }
+.after .act { flex: 1; display: grid; gap: 10px; align-content: center; padding: 10px 14px 12px; border-radius: 12px;
+  background: linear-gradient(180deg, rgba(242,184,75,.15), rgba(242,184,75,.05)); border: 1px solid rgba(242,184,75,.5); }
+.after .act-head { display: flex; align-items: center; gap: 10px; min-height: 22px; }
+.after .act-k { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-2); white-space: nowrap; }
+.after .act-what { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; }
+.after .act-what .gname { font-weight: 650; }
+.after .act-max { margin-left: auto; font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
+.after .act-max b { color: var(--text-2); }
+.after .act-amount { display: flex; align-items: center; gap: 14px; }
+.after .act .bidbox { padding: 2px; border-radius: 10px; }
+.after .act .bidbox input { width: 54px; min-height: 36px; font-size: 22px; }
+.after .act .stepbtn { width: 34px; height: 34px; font-size: 19px; border-radius: 8px; }
+.after .act-range { flex: 1; display: flex; align-items: center; padding: 0 4px; }
+.after .act-scale { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.after .act-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 0; padding: 0; border: 0; border-radius: 99px; min-height: 0;
+  background: linear-gradient(90deg, var(--gold) 0 var(--p, 0%), rgba(255,255,255,.16) var(--p, 0%)); cursor: pointer; }
+.after .act-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--gold-2); border: 3px solid var(--gold-ink); box-shadow: 0 0 0 1px var(--gold); }
+.after .act-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--gold-2); border: 3px solid var(--gold-ink); }
+.after .act-foot { display: flex; align-items: center; gap: 6px; }
+.after .act-presets { display: flex; gap: 6px; }
+.after .act-presets button { min-height: 34px; min-width: 46px; padding: 0 10px; font-size: 13px; font-weight: 700; border-radius: 8px; background: var(--ink-3); border-color: var(--line-2); color: var(--text-2); }
+.after .act-presets button.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
+.after .act-go { margin-left: auto; min-height: 40px !important; padding: 0 16px 0 20px !important; border-radius: 10px !important; font-size: 15px; gap: 8px; }
+.after .act-go b { font: 700 19px/1 var(--serif); min-width: 1ch; }
+/* reveal: the panel points at your hand, next to it */
+.after .act-ask { display: flex; align-items: center; gap: 14px; }
+.after .act-arrow { width: 34px; height: 34px; flex-shrink: 0; color: var(--gold-2); animation: nudge-back 1.1s ease-in-out infinite; }
+@keyframes nudge-back { 50% { transform: translateX(-5px); } }
+.after .act-reveal .act-head .tip-btn { margin-left: auto; }
+.after .act-ask b { display: block; font-size: 17px; }
+.after .act-ask span { font-size: 13px; color: var(--text-2); }
 
 /* ---- home ---- */
 .after .start-card { gap: 10px; padding: 14px; }
@@ -1681,18 +1722,68 @@ function afterTable() {
     $('.values .vrows', table).prepend(plot);
   }
 
-  // 4. Dock: you (name, coins, bid) first, then what to do now, hand,
-  //    collection. Each keeps its own box.
+  // 4. Dock, laid out like a poker client's bottom bar: your seat (name,
+  //    coins, bid chip) | hand | collection | the action panel at the right.
   const dock = $('.dock', table);
   if (dock) {
     const me = $('.dock-me', dock), purse = $('.purse', me), prompt = $('.dock-prompt', dock);
     dock.prepend(purse);
-    purse.after(prompt);
-    const title = $('.prompt-title', prompt);
-    if (title) title.innerHTML = title.innerHTML.replace('Reveal a gem from your hand', 'Reveal a gem');
+    dock.append(prompt);
     const locked = $('.purse .muted.small', dock);
     if (locked) locked.classList.add('locked');
+    actionPanel(prompt);
   }
+}
+
+// The action panel: one shape for every move. A header line (what this move
+// is about), the controls, and one big button that says what it will do.
+function actionPanel(prompt) {
+  const bid = $('#bid', prompt);
+  const title = $('.prompt-title', prompt);
+  if (bid && title) {
+    const max = Number(bid.max);
+    const t = title.cloneNode(true);
+    $$('.your-move, .tip-btn', t).forEach((e) => e.remove());
+    const what = t.innerHTML.trim();
+    const tip = $('.step-tip', prompt)?.outerHTML || '';
+    prompt.innerHTML = `<div class="act">
+      <div class="act-head"><span class="act-k">Your bid</span><span class="act-what">${what}</span><span class="act-max">max <b class="num">${max}</b></span><button class="tip-btn" title="Explain" aria-label="Explain this step">?</button></div>
+      ${tip}
+      <div class="act-amount">
+        <div class="bidbox"><button class="stepbtn" data-step="-1" aria-label="One less">−</button><input id="bid" type="number" inputmode="numeric" min="0" max="${max}" value="0" aria-label="Your bid, 0 to ${max}"><button class="stepbtn" data-step="1" aria-label="One more">+</button></div>
+        <div class="act-range"><input type="range" class="act-slider" min="0" max="${max}" value="0" aria-label="Your bid"></div>
+      </div>
+      <div class="act-foot">
+        <div class="act-presets" role="group" aria-label="Quick amounts"><button data-set="0">0</button><button data-set="half">½</button><button data-set="max">Max</button></div>
+        <button class="primary act-go" id="bidBtn">Bid <b class="num">0</b><kbd class="keycap hint" aria-hidden="true">↵</kbd></button>
+      </div>
+    </div>`;
+    wireBid(prompt, max);
+    return;
+  }
+  const reveal = $('.prompt.reveal', prompt);
+  if (reveal && title) {
+    const won = $('.your-move', title)?.textContent || 'You won';
+    prompt.innerHTML = `<div class="act act-reveal">
+      <div class="act-head"><span class="act-k">${won.replace('You won for', 'Won for')}</span><button class="tip-btn" title="Explain" aria-label="Explain this step">?</button></div>
+      <div class="act-ask"><svg class="act-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Reveal a gem</b><span>from your hand</span></div></div>
+    </div>`;
+  }
+}
+
+function wireBid(root, max) {
+  const box = $('#bid', root), range = $('.act-slider', root), go = $('#bidBtn b', root);
+  const set = (v) => {
+    v = Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
+    box.value = range.value = v; go.textContent = v;
+    range.style.setProperty('--p', max ? `${(v / max) * 100}%` : '0%');
+    $$('[data-set]', root).forEach((b) => b.classList.toggle('on', String(v) === String(b.dataset.set === 'half' ? Math.round(max / 2) : b.dataset.set === 'max' ? max : 0)));
+  };
+  $$('[data-step]', root).forEach((b) => (b.onclick = () => set(Number(box.value) + Number(b.dataset.step))));
+  $$('[data-set]', root).forEach((b) => (b.onclick = () => set(b.dataset.set === 'half' ? max / 2 : b.dataset.set === 'max' ? max : 0)));
+  range.oninput = () => set(range.value);
+  box.oninput = () => set(box.value);
+  set(0);
 }
 
 function afterHome() {
@@ -1731,7 +1822,7 @@ function afterLobby() {
 window.applyAfter = () => { afterTable(); afterHome(); afterLobby(); };
 
 const q = new URLSearchParams(location.search);
-let snap = q.get('s') || 'bidlate', mode = q.get('m') || 'after', fill = q.get('f') || 'around';
+let snap = q.get('s') || 'bidlate', mode = q.get('m') || 'after', fill = q.get('f') || 'inside';
 if (q.has('shot')) document.documentElement.classList.add('shot');
 function show() {
   const s = SNAPS[snap];
