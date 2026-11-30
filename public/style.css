@@ -1177,25 +1177,25 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
    steps above, as tall as the coins per gem. Each colour's gem stands on the
    column it is at now; the occupied columns are gold. */
 .chart-tag { font-size: 12px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
-/* drawn on parchment, as the printed value chart (the side padding is taken
-   back by the margins, so the columns stay in line with the steps above) */
-.vrow.vplot { --bar-max: 40px; align-items: end; padding: 8px 10px 2px; margin: 4px -10px 0; border-radius: 10px; color: var(--parch-ink);
-  background: radial-gradient(ellipse 85% 75% at 50% 40%, var(--parch) 0%, var(--parch-2) 70%, var(--parch-3) 100%);
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,.45), inset 0 0 0 3px #e9b9a0, inset 0 0 14px rgba(120,66,14,.35); }
-.vp-axis { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; font: 600 10px/1.15 var(--serif); letter-spacing: .04em; text-transform: uppercase; color: #6d4f2a; padding: 2px 0 3px; }
+/* the printed value chart in the dark: a faint parchment tint, parchment ink
+   (the side padding is taken back by the margins, so the columns stay in
+   line with the steps above) */
+.vrow.vplot { --bar-max: 40px; align-items: end; padding: 8px 10px 2px; margin: 4px -10px 0; border-radius: 10px; color: #cdb68e;
+  background: linear-gradient(180deg, rgba(235,205,149,.075), rgba(235,205,149,.035)); box-shadow: inset 0 0 0 1px rgba(226,186,118,.2); }
+.vp-axis { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; font: 600 10px/1.15 var(--serif); letter-spacing: .04em; text-transform: uppercase; color: #9c8665; padding: 2px 0 3px; }
 .vp-cols { display: flex; gap: 3px; align-items: flex-end; }
 .vp-col { width: 26px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: calc(var(--bar-max) + 62px); }
 .vp-marks { display: flex; flex-wrap: wrap-reverse; justify-content: center; align-content: flex-start; gap: 1px 2px; width: 100%; margin-bottom: 1px; }
 .vp-mark { display: inline-flex; }
 .vp-mark .gem { width: 12px; height: 12px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
-.vp-v { font: 700 11px/1.25 var(--serif); color: #7a5a33; font-variant-numeric: tabular-nums; }
-.vp-bar { display: block; width: 100%; height: calc(var(--h) * var(--bar-max)); min-height: 2px; border-radius: 3px 3px 0 0; background: rgba(110,72,30,.22); }
-.vp-n { width: calc(100% + 3px); text-align: center; font: 600 10px/1.5 var(--serif); color: #7a5a33; border-top: 1px solid rgba(80,50,20,.45); font-variant-numeric: tabular-nums; }
-.vp-col.occ .vp-bar { background: linear-gradient(180deg, #6b4520, #4a2e12); }
-.vp-col.occ .vp-v { color: var(--parch-ink); }
-.vp-col.aim .vp-bar, .vp-col.rp-next .vp-bar { outline: 2px dashed #b07408; outline-offset: 1px; }
+.vp-v { font: 700 11px/1.25 var(--serif); color: #9c8665; font-variant-numeric: tabular-nums; }
+.vp-bar { display: block; width: 100%; height: calc(var(--h) * var(--bar-max)); min-height: 2px; border-radius: 3px 3px 0 0; background: rgba(235,205,149,.13); }
+.vp-n { width: calc(100% + 3px); text-align: center; font: 600 10px/1.5 var(--serif); color: #9c8665; border-top: 1px solid rgba(226,186,118,.3); font-variant-numeric: tabular-nums; }
+.vp-col.occ .vp-bar { background: linear-gradient(180deg, var(--parch-2), var(--parch-3)); }
+.vp-col.occ .vp-v { color: var(--parch); }
+.vp-col.aim .vp-bar, .vp-col.rp-next .vp-bar { outline: 2px dashed var(--gold); outline-offset: 1px; }
 .vp-col.aim .vp-v, .vp-col.rp-next .vp-v { margin-bottom: 3px; }
-.vp-col.aim .vp-v, .vp-col.rp-next .vp-v { color: #9a5f00; }
+.vp-col.aim .vp-v, .vp-col.rp-next .vp-v { color: var(--gold-2); }
 .vp-note { font-size: 12px; color: var(--text-2); margin-top: 6px; }
 /* all six of a colour revealed: the sixth gem stands where the value would be */
 .vslot.sixth { position: absolute; right: 10px; top: 4px; }
