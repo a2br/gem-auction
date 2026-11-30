@@ -37,6 +37,7 @@ function keyContext(): KeyContext {
     explainer: !!$app.querySelector('#lotExplain:not(.hidden)'),
     catchup: !!document.getElementById('skipCatchUp'),
     watching: !!document.getElementById('watchPause'),
+    flip: !!document.querySelector('#flipHand, #handUp'),
     move: !prompt || prompt.classList.contains('sent') ? null
       : document.getElementById('bidBtn') ? { kind: 'bid' }
         : prompt.querySelector('[data-rps]') ? { kind: 'rps' }
@@ -89,6 +90,8 @@ function runKey(c: Command) {
     case 'blur': { const a = document.activeElement; if (a instanceof HTMLElement || a instanceof SVGElement) a.blur(); return; }
     case 'close': return closeLayer(c.arg);
     case 'watch-pause': return click(document.getElementById('watchPause'));
+    case 'sound': return click(document.getElementById('soundBtn'));
+    case 'flip': return click(document.querySelector('#flipHand, #handUp'));
     case 'toggle':
       if (c.arg === 'drawer') return click(document.getElementById('openDrawer'));
       return setKeys(!keysShown());
@@ -113,7 +116,7 @@ export function listenToKeys() {
   document.addEventListener('keydown', (e) => {
     if (!replayOpen() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]')) return;
-    if (document.getElementById('rulesModal')) return;
+    if (document.getElementById('rulesModal') || document.getElementById('keysModal')) return;
     const n = reviewCache.rev ? reviewCache.rev.rounds.length : 0;
     if (e.key === 'ArrowLeft') stepReplay(-1);
     else if (e.key === 'ArrowRight') stepReplay(1);

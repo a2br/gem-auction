@@ -675,6 +675,22 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 /* nothing won yet: say so rather than show an empty box under its title */
 .coll-zone .seat-coll:empty::before { content: 'Nothing yet'; font-size: 13px; color: var(--text-3); font-style: italic; }
 .peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+/* your hand turned face down, to show the screen around: the backs are one button that turns it up */
+.flip-hand { margin: -6px -8px -6px 0; }
+.flip-hand .ic { width: 15px; height: 15px; }
+button.fan.face-down { position: relative; width: 100%; gap: 0; background: none; border: 0; border-radius: 10px; color: var(--text-2); font: inherit; cursor: pointer; }
+button.fan.face-down:hover:not(:disabled) { background: rgba(255,255,255,.04); }
+button.fan.face-down:active:not(:disabled) { transform: none; }
+.fan.face-down .show-tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border-radius: 999px; background: var(--ink-1); box-shadow: 0 0 0 1px var(--line-2), 0 4px 12px rgba(0,0,0,.4); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.fan.face-down .show-tag .ic { width: 15px; height: 15px; }
+.fan.face-down:hover .show-tag, .fan.face-down:focus-visible .show-tag { color: var(--text); box-shadow: 0 0 0 1.5px var(--gold), 0 4px 12px rgba(0,0,0,.4); }
+/* face down while you must reveal: the tag asks to be turned up */
+.fan.face-down.nudge .show-tag { color: var(--gold-2); box-shadow: 0 0 0 1.5px var(--gold), 0 0 18px rgba(242,184,75,.4); }
+.masked { letter-spacing: .12em; color: var(--text-3); }
+/* turned over just now */
+.fan.turning { animation: turn-over .3s var(--ease-out); }
+@keyframes turn-over { from { scale: 0 1; } }
 
 /* prompt: what to do now */
 .dock-prompt { display: flex; min-width: 0; }
@@ -695,6 +711,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .bidbox input::-webkit-outer-spin-button, .bidbox input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .bidbox input:focus { box-shadow: none; }
 .bidbox:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+/* hidden (dock.ts): you still type, but the number shows as •• */
+.bidbox.masked { position: relative; }
+.bidbox.masked input { color: transparent; caret-color: var(--text); }
+.bid-mask { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 700 22px/1 var(--font); letter-spacing: .12em; color: var(--text-3); pointer-events: none; }
 .stepbtn { width: 44px; height: 44px; min-height: 0; padding: 0; font-size: 22px; border-radius: 9px; background: var(--ink-3); border-color: transparent; }
 #bidBtn { min-height: 50px; padding: 0 24px; font-size: 16px; border-radius: 12px; }
 .bid-cap { font-size: 13px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -1208,7 +1228,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .your-move, .fan.pick .pcard, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
+  .your-move, .fan.pick .pcard, .fan.turning, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
   .seat-list.sorting .seat-row { transition: none !important; }
 }
 
@@ -1312,9 +1332,11 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .rp-seat .seat-status { flex-wrap: wrap; row-gap: 6px; }
 .rp-seat .bidlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rp-seat.won .bidlabel { color: var(--gold-2); }
-.rp-seat .seat-coll .empty-zone, .rp-hand .empty-zone { font-size: 12px; }
-.rp-hand { align-items: center; gap: 0; padding: 3px 6px 3px 5px; border: 1px dashed var(--line-2); border-radius: 7px; }
-.rp-cap { font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); margin-right: 6px; white-space: nowrap; }
+.rp-hand .empty-zone { font-size: 12px; }
+/* every hand face up, in the dark box an opponent's hand has on the table */
+.rp-hand { align-items: center; gap: 0; min-height: 28px; padding: 3px 7px 3px 5px; border-radius: 8px; background: rgba(0,0,0,.22); }
+/* "hand": only where the hand takes a row of its own, under the bid (phones) */
+.rp-cap { display: none; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); margin-right: 6px; white-space: nowrap; }
 .rp-hand .pcard.xs { --w: 18px; }
 .rp-hand .pcard.xs .gem { width: 12px; height: 12px; }
 .rp-hand .pcard + .pcard { margin-left: 3px; }
@@ -1382,6 +1404,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .rp-seat .bidslot { justify-content: flex-start; }
   .rp-seat .seat-hand { justify-self: start; }
   .rp-hand .pcard ~ .pcard { display: flex; }
+  .rp-cap { display: inline; }
   .rp-seat .seat-name .tag.you { display: inline-block; }
   .rp-line { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 13px; }
   .rp-head { font-size: 15.5px; }
@@ -1556,56 +1579,102 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
    what to do now. Phones and tablets keep the layouts above. */
 @media (min-width: 1101px) {
   /* opponents: one line (name, what they own, hand, bid, coins). The seat's
-     two rows give way: their pieces line up in the seat itself. */
-  .opps .seat-zone { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 50px; }
-  .opps .seat-zone > .seat-head, .opps .seat-zone > .seat-status { display: contents; }
-  .opps .seat-head .avatar { order: 1; }
-  .opps .seat-name { order: 2; flex: 0 1 auto; min-width: 0; }
-  .opps .seat-coll { order: 3; flex: 1; min-width: 0; min-height: 0; gap: 6px 5px; flex-wrap: nowrap; overflow: hidden; padding: 2px 0; }
-  .opps .seat-coll > * { flex-shrink: 0; }
-  .opps .seat-hand { order: 4; margin-left: 0; padding: 3px 7px 3px 5px; border-radius: 8px; background: rgba(0,0,0,.22); }
-  .opps .bidlabel { order: 5; font-size: 12.5px; white-space: nowrap; }
-  .opps .bidslot { order: 6; }
-  .opps .bidslot:empty { display: none; }
-  .opps .token { width: 26px; height: 26px; }
-  .opps .seat-head button.follow { order: 7; }
-  .opps .seat-head .coins { order: 8; min-width: 44px; justify-content: flex-end; }
+     two rows give way: their pieces line up in the seat itself. The
+     replay's seats are the same (below, how they fold when narrow). */
+  :is(.opps, .rp-seats) .seat-zone { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 50px; }
+  :is(.opps, .rp-seats) .seat-zone > .seat-head, :is(.opps, .rp-seats) .seat-zone > .seat-status { display: contents; }
+  :is(.opps, .rp-seats) .seat-head .avatar { order: 1; }
+  :is(.opps, .rp-seats) .seat-name { order: 2; flex: 0 1 auto; min-width: 0; }
+  :is(.opps, .rp-seats) .seat-coll { order: 3; flex: 1; min-width: 0; min-height: 0; gap: 6px 5px; flex-wrap: nowrap; overflow: hidden; padding: 2px 0; }
+  :is(.opps, .rp-seats) .seat-coll > * { flex-shrink: 0; }
+  :is(.opps, .rp-seats) .seat-hand { order: 4; margin-left: 0; padding: 3px 7px 3px 5px; border-radius: 8px; background: rgba(0,0,0,.22); }
+  :is(.opps, .rp-seats) .bidlabel { order: 5; font-size: 12.5px; white-space: nowrap; }
+  :is(.opps, .rp-seats) .bidslot { order: 6; }
+  :is(.opps, .rp-seats) .bidslot:empty { display: none; }
+  :is(.opps, .rp-seats) .token { width: 26px; height: 26px; }
+  :is(.opps, .rp-seats) .seat-head button.follow { order: 7; }
+  :is(.opps, .rp-seats) .seat-head .coins { order: 8; min-width: 44px; justify-content: flex-end; }
   .opps .seat-head .final-score { order: 8; }
   /* the bot's level: on hover over the name, and read out */
-  .opps .seat-name .tag { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .opps .seat-zone .pcard.lchip .lk { display: none; } /* "7 locked": in the chip's title */
+  .opps .seat-name .tag, .rp-seats .seat-name .tag:not(.you) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :is(.opps, .rp-seats) .seat-zone .pcard.lchip .lk { display: none; } /* "7 locked": in the chip's title */
   .n2 .opps { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; }
+  /* The replay's seats show every hand face up and say who won, so they
+     need more room than an opponent's: a seat takes one line where it is
+     wide, two even rows where it is not (what they own under the name line,
+     as the table's narrow seats), and narrower still, the hand goes down
+     beside what they own; the narrowest (five players on a smaller screen)
+     take three: name and coins, the bid and the hand, what they own. A row
+     starts after a line break (the ::before, ::after), so the name line
+     never wraps; each gap is half the row gap. */
+  .rp-seats .seat-zone { flex-wrap: wrap; row-gap: 3px; align-content: flex-start; } /* kept as tall as the tallest round: the rows stay at the top */
+  .rp-seats .seat-coll { flex-wrap: wrap; row-gap: 9px; overflow: visible; } /* room for the ×2 badges between wrapped rows */
+  .rp-seats .rp-hand.none { display: none; } /* an empty hand: no box, as nothing is left to show */
+  @container (max-width: 619px) {
+    .rp-seats .seat-status::before { content: ''; order: 9; flex: 0 0 100%; }
+    .rp-seats .seat-name { flex: 1 1 0; min-width: 48px; }
+    .rp-seats .seat-coll { order: 10; min-height: 30px; padding: 0; }
+    .rp-seats .seat-coll:empty::before { content: 'Nothing yet'; font-size: 12.5px; color: var(--text-3); }
+  }
+  @container (max-width: 429px) { .rp-seats .seat-hand { order: 11; } }
+  @container (max-width: 299px) {
+    .rp-seats .seat-head .avatar { display: none; }
+    /* loans and investments by their sign alone, as in a phone's seats (the chip's title says which) */
+    .rp-seats .pcard.lchip { padding: 0 6px; }
+    .rp-seats .pcard.lchip .k { display: none; }
+  }
+  @container (max-width: 259px) {
+    .rp-seats .seat-name { order: 1; }
+    .rp-seats .seat-head .coins { order: 2; min-width: 0; }
+    .rp-seats .seat-status::before { order: 3; }
+    .rp-seats .bidslot { order: 4; }
+    .rp-seats .bidlabel { order: 5; flex: 0 1 auto; min-width: 0; }
+    .rp-seats .seat-hand { order: 6; margin-left: auto; }
+    .rp-seats .seat-status::after { content: ''; order: 7; flex: 0 0 100%; }
+    .rp-seats .seat-coll { order: 8; flex-basis: 100%; }
+  }
 
   /* the middle row's spare height stays in its panels, their contents centred */
   .missions-zone, .values { display: flex; flex-direction: column; }
   .mission-grid { margin: auto 0; }
   .stage-row { padding-top: 4px; }
+  /* The auction row (two decks, the lot, the arrow, two offer cards) is 4.2
+     lot widths plus 50px and its four gaps. Where the window leaves its
+     column less than that (100vw less the side columns, the table's and the
+     panel's padding and gaps, a scrollbar, the deck count's overhang), the
+     cards follow the window's width instead of the window's height, so they
+     never run over the missions and the values. */
+  .table, .replay { --sides: 620px; } /* the missions and values columns */
+  .stage { --lot: min(clamp(80px, 10.5vh, 108px), (100vw - var(--sides, 620px) - 236px) / 4.2); }
+  .stage .pcard.lg, .stage .pcard.lot-empty { --w: var(--lot); }
+  .stage .deck, .stage .deck .pcard { --w: min(clamp(48px, 6.4vh, 62px), var(--lot) * .6); }
   .stage .last { margin-top: 6px; }
 
   /* value board: the chart on top, its columns over the steps of every
      track; tracks run the width of the panel; no colour names (the gems
-     say it), no numbers under the steps (the chart has them) */
+     say it), no numbers under the steps (the chart has them). The replay's
+     board alike, its faint gems and final values (→) included */
   /* (the chart comes after the tracks in the page: it is drawn above them,
      and the two stand together in the middle of the panel) */
-  .table .values > .zone-head { order: -2; }
-  .table .values > .vplot { order: -1; margin-top: auto; }
-  .table .vrows { display: flex; flex-direction: column; gap: 3px; margin-bottom: auto; }
-  .table .vrow { grid-template-columns: 26px minmax(0, 1fr) 40px; gap: 10px; padding: 2px 0; }
-  .table .vgem { justify-content: center; }
-  .table .vname { display: none; }
-  .table .vtrack { justify-content: stretch; gap: 3px; }
-  .table .vtrack > .vzero { flex: 1; width: auto; }
-  .table .vcells { flex: 5; display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
-  .table .vslot, .table .pcard.vslot { width: auto; --w: auto; height: clamp(30px, 3.9vh, 40px); }
-  .table .vrow:not(.vplot) .vslot::after, .table .vrow:not(.vplot) .vzero::after { display: none; }
-  .table .vzero.cur { background: radial-gradient(circle, var(--text-3) 0 3px, transparent 4px); }
-  .table .vrow.vplot { --bar-max: 24px; margin: auto -8px 4px; padding: 4px 8px 0; align-items: end; }
-  .table .vp-axis { font-size: 0; }
-  .table .vp-marks { display: none; } /* the tracks below show where each colour stands */
-  .table .vp-cols { gap: 3px; justify-content: stretch; }
-  .table .vp-col { flex: 1; width: auto; height: calc(var(--bar-max) + 20px); }
-  .table .vp-col .vp-v { font-size: 12px; }
-  .table .vp-col .vp-n { display: none; }
+  :is(.table, .replay) .values > .zone-head { order: -2; }
+  :is(.table, .replay) .values > .vplot { order: -1; margin-top: auto; }
+  :is(.table, .replay) .vrows { display: flex; flex-direction: column; gap: 3px; margin-bottom: auto; }
+  :is(.table, .replay) .vrow { grid-template-columns: 26px minmax(0, 1fr) 40px; gap: 10px; padding: 2px 0; }
+  :is(.table, .replay) .vgem { justify-content: center; }
+  :is(.table, .replay) .vname { display: none; }
+  :is(.table, .replay) .vtrack { justify-content: stretch; gap: 3px; }
+  :is(.table, .replay) .vtrack > .vzero { flex: 1; width: auto; }
+  :is(.table, .replay) .vcells { flex: 5; display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+  :is(.table, .replay) .vslot, :is(.table, .replay) .pcard.vslot { width: auto; --w: auto; height: clamp(30px, 3.9vh, 40px); }
+  :is(.table, .replay) .vrow:not(.vplot) .vslot::after, :is(.table, .replay) .vrow:not(.vplot) .vzero::after { display: none; }
+  :is(.table, .replay) .vzero.cur { background: radial-gradient(circle, var(--text-3) 0 3px, transparent 4px); }
+  :is(.table, .replay) .vrow.vplot { --bar-max: 24px; margin: auto -8px 4px; padding: 4px 8px 0; align-items: end; }
+  :is(.table, .replay) .vp-axis { font-size: 0; }
+  :is(.table, .replay) .vp-marks { display: none; } /* the tracks below show where each colour stands */
+  :is(.table, .replay) .vp-cols { gap: 3px; justify-content: stretch; }
+  :is(.table, .replay) .vp-col { flex: 1; width: auto; height: calc(var(--bar-max) + 20px); }
+  :is(.table, .replay) .vp-col .vp-v { font-size: 12px; }
+  :is(.table, .replay) .vp-col .vp-n { display: none; }
 
   /* the dock: you | collection | hand, then what to do now at the right */
   .dock { grid-template-columns: minmax(0, 1fr) minmax(380px, 420px); gap: 10px; padding: 10px; }
@@ -1660,7 +1729,23 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   .n4 .opps .seat-coll { order: 10; flex: 1 0 100%; min-height: 30px; padding: 0; }
   .n4 .opps .seat-coll:empty::before { content: 'Nothing yet'; font-size: 12.5px; color: var(--text-3); }
 }
+/* Narrower desktop windows: the dock gives your hand the room a full hand
+   needs (five cards with three players, laid flat to pick one when you
+   reveal), taking it from your box, the prompt and the collection; laid
+   flat, the cards narrow where five would still not fit (the hand box is
+   60vw less 365px, a scrollbar counted, and keeps 12px spare). */
+@media (min-width: 1101px) and (max-width: 1399px) {
+  .dock { grid-template-columns: minmax(0, 1fr) 360px; }
+  .dock-me { grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.5fr); }
+  .dock .fan.pick { gap: 8px; }
+  .dock .fan.pick .pcard.md { --w: min(58px, 12vw - 82px); }
+}
+@media (min-width: 1101px) and (max-width: 1399px) and (max-height: 720px) {
+  .dock .fan.pick .pcard.md { --w: min(48px, 12vw - 82px); } /* as the other dock cards this short */
+}
 @media (min-width: 1101px) and (max-width: 1315px) {
+  /* narrower side columns, so the auction keeps room for its cards */
+  .table, .replay { grid-template-columns: 200px minmax(0, 1fr) 330px; --sides: 530px; }
   .n3 .opps .seat-zone { flex-wrap: wrap; row-gap: 6px; }
   .n3 .opps .seat-name { flex: 1; }
   .n3 .opps .seat-coll { order: 10; flex: 1 0 100%; min-height: 30px; padding: 0; }

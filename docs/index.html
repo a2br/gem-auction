@@ -684,6 +684,22 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 /* nothing won yet: say so rather than show an empty box under its title */
 .coll-zone .seat-coll:empty::before { content: 'Nothing yet'; font-size: 13px; color: var(--text-3); font-style: italic; }
 .peek { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+/* your hand turned face down, to show the screen around: the backs are one button that turns it up */
+.flip-hand { margin: -6px -8px -6px 0; }
+.flip-hand .ic { width: 15px; height: 15px; }
+button.fan.face-down { position: relative; width: 100%; gap: 0; background: none; border: 0; border-radius: 10px; color: var(--text-2); font: inherit; cursor: pointer; }
+button.fan.face-down:hover:not(:disabled) { background: rgba(255,255,255,.04); }
+button.fan.face-down:active:not(:disabled) { transform: none; }
+.fan.face-down .show-tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+  border-radius: 999px; background: var(--ink-1); box-shadow: 0 0 0 1px var(--line-2), 0 4px 12px rgba(0,0,0,.4); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.fan.face-down .show-tag .ic { width: 15px; height: 15px; }
+.fan.face-down:hover .show-tag, .fan.face-down:focus-visible .show-tag { color: var(--text); box-shadow: 0 0 0 1.5px var(--gold), 0 4px 12px rgba(0,0,0,.4); }
+/* face down while you must reveal: the tag asks to be turned up */
+.fan.face-down.nudge .show-tag { color: var(--gold-2); box-shadow: 0 0 0 1.5px var(--gold), 0 0 18px rgba(242,184,75,.4); }
+.masked { letter-spacing: .12em; color: var(--text-3); }
+/* turned over just now */
+.fan.turning { animation: turn-over .3s var(--ease-out); }
+@keyframes turn-over { from { scale: 0 1; } }
 
 /* prompt: what to do now */
 .dock-prompt { display: flex; min-width: 0; }
@@ -704,6 +720,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .bidbox input::-webkit-outer-spin-button, .bidbox input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .bidbox input:focus { box-shadow: none; }
 .bidbox:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+/* hidden (dock.ts): you still type, but the number shows as •• */
+.bidbox.masked { position: relative; }
+.bidbox.masked input { color: transparent; caret-color: var(--text); }
+.bid-mask { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 700 22px/1 var(--font); letter-spacing: .12em; color: var(--text-3); pointer-events: none; }
 .stepbtn { width: 44px; height: 44px; min-height: 0; padding: 0; font-size: 22px; border-radius: 9px; background: var(--ink-3); border-color: transparent; }
 #bidBtn { min-height: 50px; padding: 0 24px; font-size: 16px; border-radius: 12px; }
 .bid-cap { font-size: 13px; color: var(--text-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -1217,7 +1237,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .your-move, .fan.pick .pcard, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
+  .your-move, .fan.pick .pcard, .fan.turning, .vslot.next.aim, .point-down .ic, .token.wait i { animation: none !important; }
   .seat-list.sorting .seat-row { transition: none !important; }
 }
 
@@ -1321,9 +1341,11 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .rp-seat .seat-status { flex-wrap: wrap; row-gap: 6px; }
 .rp-seat .bidlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rp-seat.won .bidlabel { color: var(--gold-2); }
-.rp-seat .seat-coll .empty-zone, .rp-hand .empty-zone { font-size: 12px; }
-.rp-hand { align-items: center; gap: 0; padding: 3px 6px 3px 5px; border: 1px dashed var(--line-2); border-radius: 7px; }
-.rp-cap { font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); margin-right: 6px; white-space: nowrap; }
+.rp-hand .empty-zone { font-size: 12px; }
+/* every hand face up, in the dark box an opponent's hand has on the table */
+.rp-hand { align-items: center; gap: 0; min-height: 28px; padding: 3px 7px 3px 5px; border-radius: 8px; background: rgba(0,0,0,.22); }
+/* "hand": only where the hand takes a row of its own, under the bid (phones) */
+.rp-cap { display: none; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); margin-right: 6px; white-space: nowrap; }
 .rp-hand .pcard.xs { --w: 18px; }
 .rp-hand .pcard.xs .gem { width: 12px; height: 12px; }
 .rp-hand .pcard + .pcard { margin-left: 3px; }
@@ -1391,6 +1413,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .rp-seat .bidslot { justify-content: flex-start; }
   .rp-seat .seat-hand { justify-self: start; }
   .rp-hand .pcard ~ .pcard { display: flex; }
+  .rp-cap { display: inline; }
   .rp-seat .seat-name .tag.you { display: inline-block; }
   .rp-line { grid-template-columns: minmax(0, 1fr); gap: 0; font-size: 13px; }
   .rp-head { font-size: 15.5px; }
@@ -1565,56 +1588,102 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
    what to do now. Phones and tablets keep the layouts above. */
 @media (min-width: 1101px) {
   /* opponents: one line (name, what they own, hand, bid, coins). The seat's
-     two rows give way: their pieces line up in the seat itself. */
-  .opps .seat-zone { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 50px; }
-  .opps .seat-zone > .seat-head, .opps .seat-zone > .seat-status { display: contents; }
-  .opps .seat-head .avatar { order: 1; }
-  .opps .seat-name { order: 2; flex: 0 1 auto; min-width: 0; }
-  .opps .seat-coll { order: 3; flex: 1; min-width: 0; min-height: 0; gap: 6px 5px; flex-wrap: nowrap; overflow: hidden; padding: 2px 0; }
-  .opps .seat-coll > * { flex-shrink: 0; }
-  .opps .seat-hand { order: 4; margin-left: 0; padding: 3px 7px 3px 5px; border-radius: 8px; background: rgba(0,0,0,.22); }
-  .opps .bidlabel { order: 5; font-size: 12.5px; white-space: nowrap; }
-  .opps .bidslot { order: 6; }
-  .opps .bidslot:empty { display: none; }
-  .opps .token { width: 26px; height: 26px; }
-  .opps .seat-head button.follow { order: 7; }
-  .opps .seat-head .coins { order: 8; min-width: 44px; justify-content: flex-end; }
+     two rows give way: their pieces line up in the seat itself. The
+     replay's seats are the same (below, how they fold when narrow). */
+  :is(.opps, .rp-seats) .seat-zone { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 50px; }
+  :is(.opps, .rp-seats) .seat-zone > .seat-head, :is(.opps, .rp-seats) .seat-zone > .seat-status { display: contents; }
+  :is(.opps, .rp-seats) .seat-head .avatar { order: 1; }
+  :is(.opps, .rp-seats) .seat-name { order: 2; flex: 0 1 auto; min-width: 0; }
+  :is(.opps, .rp-seats) .seat-coll { order: 3; flex: 1; min-width: 0; min-height: 0; gap: 6px 5px; flex-wrap: nowrap; overflow: hidden; padding: 2px 0; }
+  :is(.opps, .rp-seats) .seat-coll > * { flex-shrink: 0; }
+  :is(.opps, .rp-seats) .seat-hand { order: 4; margin-left: 0; padding: 3px 7px 3px 5px; border-radius: 8px; background: rgba(0,0,0,.22); }
+  :is(.opps, .rp-seats) .bidlabel { order: 5; font-size: 12.5px; white-space: nowrap; }
+  :is(.opps, .rp-seats) .bidslot { order: 6; }
+  :is(.opps, .rp-seats) .bidslot:empty { display: none; }
+  :is(.opps, .rp-seats) .token { width: 26px; height: 26px; }
+  :is(.opps, .rp-seats) .seat-head button.follow { order: 7; }
+  :is(.opps, .rp-seats) .seat-head .coins { order: 8; min-width: 44px; justify-content: flex-end; }
   .opps .seat-head .final-score { order: 8; }
   /* the bot's level: on hover over the name, and read out */
-  .opps .seat-name .tag { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .opps .seat-zone .pcard.lchip .lk { display: none; } /* "7 locked": in the chip's title */
+  .opps .seat-name .tag, .rp-seats .seat-name .tag:not(.you) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :is(.opps, .rp-seats) .seat-zone .pcard.lchip .lk { display: none; } /* "7 locked": in the chip's title */
   .n2 .opps { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; }
+  /* The replay's seats show every hand face up and say who won, so they
+     need more room than an opponent's: a seat takes one line where it is
+     wide, two even rows where it is not (what they own under the name line,
+     as the table's narrow seats), and narrower still, the hand goes down
+     beside what they own; the narrowest (five players on a smaller screen)
+     take three: name and coins, the bid and the hand, what they own. A row
+     starts after a line break (the ::before, ::after), so the name line
+     never wraps; each gap is half the row gap. */
+  .rp-seats .seat-zone { flex-wrap: wrap; row-gap: 3px; align-content: flex-start; } /* kept as tall as the tallest round: the rows stay at the top */
+  .rp-seats .seat-coll { flex-wrap: wrap; row-gap: 9px; overflow: visible; } /* room for the ×2 badges between wrapped rows */
+  .rp-seats .rp-hand.none { display: none; } /* an empty hand: no box, as nothing is left to show */
+  @container (max-width: 619px) {
+    .rp-seats .seat-status::before { content: ''; order: 9; flex: 0 0 100%; }
+    .rp-seats .seat-name { flex: 1 1 0; min-width: 48px; }
+    .rp-seats .seat-coll { order: 10; min-height: 30px; padding: 0; }
+    .rp-seats .seat-coll:empty::before { content: 'Nothing yet'; font-size: 12.5px; color: var(--text-3); }
+  }
+  @container (max-width: 429px) { .rp-seats .seat-hand { order: 11; } }
+  @container (max-width: 299px) {
+    .rp-seats .seat-head .avatar { display: none; }
+    /* loans and investments by their sign alone, as in a phone's seats (the chip's title says which) */
+    .rp-seats .pcard.lchip { padding: 0 6px; }
+    .rp-seats .pcard.lchip .k { display: none; }
+  }
+  @container (max-width: 259px) {
+    .rp-seats .seat-name { order: 1; }
+    .rp-seats .seat-head .coins { order: 2; min-width: 0; }
+    .rp-seats .seat-status::before { order: 3; }
+    .rp-seats .bidslot { order: 4; }
+    .rp-seats .bidlabel { order: 5; flex: 0 1 auto; min-width: 0; }
+    .rp-seats .seat-hand { order: 6; margin-left: auto; }
+    .rp-seats .seat-status::after { content: ''; order: 7; flex: 0 0 100%; }
+    .rp-seats .seat-coll { order: 8; flex-basis: 100%; }
+  }
 
   /* the middle row's spare height stays in its panels, their contents centred */
   .missions-zone, .values { display: flex; flex-direction: column; }
   .mission-grid { margin: auto 0; }
   .stage-row { padding-top: 4px; }
+  /* The auction row (two decks, the lot, the arrow, two offer cards) is 4.2
+     lot widths plus 50px and its four gaps. Where the window leaves its
+     column less than that (100vw less the side columns, the table's and the
+     panel's padding and gaps, a scrollbar, the deck count's overhang), the
+     cards follow the window's width instead of the window's height, so they
+     never run over the missions and the values. */
+  .table, .replay { --sides: 620px; } /* the missions and values columns */
+  .stage { --lot: min(clamp(80px, 10.5vh, 108px), (100vw - var(--sides, 620px) - 236px) / 4.2); }
+  .stage .pcard.lg, .stage .pcard.lot-empty { --w: var(--lot); }
+  .stage .deck, .stage .deck .pcard { --w: min(clamp(48px, 6.4vh, 62px), var(--lot) * .6); }
   .stage .last { margin-top: 6px; }
 
   /* value board: the chart on top, its columns over the steps of every
      track; tracks run the width of the panel; no colour names (the gems
-     say it), no numbers under the steps (the chart has them) */
+     say it), no numbers under the steps (the chart has them). The replay's
+     board alike, its faint gems and final values (→) included */
   /* (the chart comes after the tracks in the page: it is drawn above them,
      and the two stand together in the middle of the panel) */
-  .table .values > .zone-head { order: -2; }
-  .table .values > .vplot { order: -1; margin-top: auto; }
-  .table .vrows { display: flex; flex-direction: column; gap: 3px; margin-bottom: auto; }
-  .table .vrow { grid-template-columns: 26px minmax(0, 1fr) 40px; gap: 10px; padding: 2px 0; }
-  .table .vgem { justify-content: center; }
-  .table .vname { display: none; }
-  .table .vtrack { justify-content: stretch; gap: 3px; }
-  .table .vtrack > .vzero { flex: 1; width: auto; }
-  .table .vcells { flex: 5; display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
-  .table .vslot, .table .pcard.vslot { width: auto; --w: auto; height: clamp(30px, 3.9vh, 40px); }
-  .table .vrow:not(.vplot) .vslot::after, .table .vrow:not(.vplot) .vzero::after { display: none; }
-  .table .vzero.cur { background: radial-gradient(circle, var(--text-3) 0 3px, transparent 4px); }
-  .table .vrow.vplot { --bar-max: 24px; margin: auto -8px 4px; padding: 4px 8px 0; align-items: end; }
-  .table .vp-axis { font-size: 0; }
-  .table .vp-marks { display: none; } /* the tracks below show where each colour stands */
-  .table .vp-cols { gap: 3px; justify-content: stretch; }
-  .table .vp-col { flex: 1; width: auto; height: calc(var(--bar-max) + 20px); }
-  .table .vp-col .vp-v { font-size: 12px; }
-  .table .vp-col .vp-n { display: none; }
+  :is(.table, .replay) .values > .zone-head { order: -2; }
+  :is(.table, .replay) .values > .vplot { order: -1; margin-top: auto; }
+  :is(.table, .replay) .vrows { display: flex; flex-direction: column; gap: 3px; margin-bottom: auto; }
+  :is(.table, .replay) .vrow { grid-template-columns: 26px minmax(0, 1fr) 40px; gap: 10px; padding: 2px 0; }
+  :is(.table, .replay) .vgem { justify-content: center; }
+  :is(.table, .replay) .vname { display: none; }
+  :is(.table, .replay) .vtrack { justify-content: stretch; gap: 3px; }
+  :is(.table, .replay) .vtrack > .vzero { flex: 1; width: auto; }
+  :is(.table, .replay) .vcells { flex: 5; display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+  :is(.table, .replay) .vslot, :is(.table, .replay) .pcard.vslot { width: auto; --w: auto; height: clamp(30px, 3.9vh, 40px); }
+  :is(.table, .replay) .vrow:not(.vplot) .vslot::after, :is(.table, .replay) .vrow:not(.vplot) .vzero::after { display: none; }
+  :is(.table, .replay) .vzero.cur { background: radial-gradient(circle, var(--text-3) 0 3px, transparent 4px); }
+  :is(.table, .replay) .vrow.vplot { --bar-max: 24px; margin: auto -8px 4px; padding: 4px 8px 0; align-items: end; }
+  :is(.table, .replay) .vp-axis { font-size: 0; }
+  :is(.table, .replay) .vp-marks { display: none; } /* the tracks below show where each colour stands */
+  :is(.table, .replay) .vp-cols { gap: 3px; justify-content: stretch; }
+  :is(.table, .replay) .vp-col { flex: 1; width: auto; height: calc(var(--bar-max) + 20px); }
+  :is(.table, .replay) .vp-col .vp-v { font-size: 12px; }
+  :is(.table, .replay) .vp-col .vp-n { display: none; }
 
   /* the dock: you | collection | hand, then what to do now at the right */
   .dock { grid-template-columns: minmax(0, 1fr) minmax(380px, 420px); gap: 10px; padding: 10px; }
@@ -1669,7 +1738,23 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   .n4 .opps .seat-coll { order: 10; flex: 1 0 100%; min-height: 30px; padding: 0; }
   .n4 .opps .seat-coll:empty::before { content: 'Nothing yet'; font-size: 12.5px; color: var(--text-3); }
 }
+/* Narrower desktop windows: the dock gives your hand the room a full hand
+   needs (five cards with three players, laid flat to pick one when you
+   reveal), taking it from your box, the prompt and the collection; laid
+   flat, the cards narrow where five would still not fit (the hand box is
+   60vw less 365px, a scrollbar counted, and keeps 12px spare). */
+@media (min-width: 1101px) and (max-width: 1399px) {
+  .dock { grid-template-columns: minmax(0, 1fr) 360px; }
+  .dock-me { grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.5fr); }
+  .dock .fan.pick { gap: 8px; }
+  .dock .fan.pick .pcard.md { --w: min(58px, 12vw - 82px); }
+}
+@media (min-width: 1101px) and (max-width: 1399px) and (max-height: 720px) {
+  .dock .fan.pick .pcard.md { --w: min(48px, 12vw - 82px); } /* as the other dock cards this short */
+}
 @media (min-width: 1101px) and (max-width: 1315px) {
+  /* narrower side columns, so the auction keeps room for its cards */
+  .table, .replay { grid-template-columns: 200px minmax(0, 1fr) 330px; --sides: 530px; }
   .n3 .opps .seat-zone { flex-wrap: wrap; row-gap: 6px; }
   .n3 .opps .seat-name { flex: 1; }
   .n3 .opps .seat-coll { order: 10; flex: 1 0 100%; min-height: 30px; padding: 0; }
@@ -1978,7 +2063,8 @@ __modules["src/client/keys.ts"] = (function () {
 // resolve() says what a key press means given what is on screen; keyboard.ts
 // builds that context from the page and carries the command out, mostly by
 // clicking the same buttons a mouse would. No DOM here, so the mapping is
-// tested on its own (test/client/keys.test.ts). SHEET is the list the "?" key shows.
+// tested on its own (test/client/keys.test.ts). sheet() is the list the "?" key
+// shows, for where it is pressed.
 
                                             
 
@@ -1986,36 +2072,61 @@ __modules["src/client/keys.ts"] = (function () {
 // R, P, S still work for those used to them.
 const RPS                               = { ArrowLeft: 'rock', ArrowDown: 'paper', ArrowRight: 'scissors', r: 'rock', p: 'paper', s: 'scissors' };
 
-/** Sections of [keys, what they do]. */
-const SHEET                                   = [
-  ['Your move', [
-    [['0–9'], 'Type your bid'],
-    [['↑', '↓'], 'One more, one less (with Shift: 5)'],
-    [['+', '−'], 'One more, one less'],
-    [['Enter'], 'Place your bid'],
-    [['←', '↓', '→'], 'Rock, paper or scissors, on a tie (R, P, S work too)'],
-    [['1–5'], 'Reveal that gem from your hand, counted from the left'],
-  ]],
-  ['Table', [
+/** Where the "?" sheet is opened, so it lists only the keys that work there. */
+                               
+                                                                                                         
+                                   
+                                                 
+                 
+                                                                                             
+                 
+                                           
+                 
+                                                                                                  
+                 
+ 
+                              
+const when = (c                     , row     )        => (c ? [row] : []);
+
+/** The sheet's sections of [keys, what they do], for where it is opened. */
+function sheet(at              )                    {
+  const help      = [['?'], 'These shortcuts'];
+  if (at.on === 'replay') {
+    return [['Replay', [
+      [['←', '→'], 'Previous or next round'],
+      [['Home', 'End'], 'The start, the end of the game'],
+      [['Esc'], 'Back to the table'],
+      help,
+    ]]];
+  }
+  const out                    = [];
+  const playing = at.on === 'table' && !at.over;
+  if (playing) {
+    out.push(['Your move', [
+      [['0–9'], 'Type your bid'],
+      [['↑', '↓'], 'One more, one less (with Shift: 5)'],
+      [['+', '−'], 'One more, one less'],
+      [['Enter'], 'Place your bid'],
+      ...when(at.ties, [['←', '↓', '→'], 'Rock, paper or scissors, on a tie (R, P, S work too)']),
+      [['1–5'], 'Reveal that gem from your hand, counted from the left'],
+    ]]);
+  }
+  if (at.on === 'watch' && !at.over) out.push(['Watching bots', [[['Space'], 'Pause or go on']]]);
+  out.push(['Table', [
     [['H'], 'History'],
-    [['?'], 'These shortcuts'],
-    [['Esc'], 'Close what is open (also the replay)'],
-  ]],
-  ['Pass and play', [
-    [['Enter', 'Space'], 'Show my cards, on the “pass the device” screen'],
-    [['Esc'], 'Skip the catch-up'],
-  ]],
-  ['Watching bots', [
-    [['Space'], 'Pause or go on'],
-  ]],
-  ['Replay', [
-    [['←', '→'], 'Previous or next round'],
-    [['Home', 'End'], 'The start, the end of the game'],
-  ]],
-  ['Lobby', [
-    [['↑', '↓'], 'On a player’s grip: move them up or down the table'],
-  ]],
-];
+    ...when(playing && at.hide, [['F'], 'Hide your hand, your bid and your mission progress, to show your screen; again to show them']),
+    [['M'], 'Sound on or off'],
+    help,
+    [['Esc'], 'Close what is open'],
+  ]]);
+  if (playing && at.pass) {
+    out.push(['Pass and play', [
+      [['Enter', 'Space'], 'Show my cards, on the “pass the device” screen'],
+      [['Esc'], 'Skip the catch-up'],
+    ]]);
+  }
+  return out;
+}
 
 /**
  * A keydown event. `key` can be missing (the keydown Chrome sends when it
@@ -2047,6 +2158,8 @@ const SHEET                                   = [
                       
                                                                          
                    
+                                                                                
+                 
                                     
                   
                                                
@@ -2073,7 +2186,9 @@ const SHEET                                   = [
                       
                             
                                   
-                           
+                          
+                    
+                    
 
 // Commands that may fire again while the key is held down. Everything else
 // (a reveal, a bid, the curtain) needs a fresh press, so holding a key never
@@ -2118,13 +2233,15 @@ function command(ev          , ctx            )                 {
     if (focus === 'bid') return { cmd: 'blur' };
     return null;
   }
-  if (!ctx.table || focus === 'field') return null;
+  if ((!ctx.table && !ctx.replay) || focus === 'field') return null;
 
   // A dialog is open: only its own key, which closes it.
   if (ctx.modal) {
     if (k === '?' && ctx.modal === 'keys') return { cmd: 'toggle', arg: 'keys' };
     return null;
   }
+  // the replay steps with its own keys (keyboard.ts); here, only the sheet
+  if (!ctx.table) return k === '?' ? { cmd: 'toggle', arg: 'keys' } : null;
 
   const m = ctx.move;
   const move = m ? m.kind : null;
@@ -2150,11 +2267,13 @@ function command(ev          , ctx            )                 {
   // (on a button, Space is the button's)
   if (k === ' ' && ctx.watching && !ctx.focus) return { cmd: 'watch-pause' };
   if (k === 'h') return { cmd: 'toggle', arg: 'drawer' };
+  if (k === 'm') return { cmd: 'sound' };
+  if (k === 'f' && ctx.flip) return { cmd: 'flip' };
   if (k === '?') return { cmd: 'toggle', arg: 'keys' };
   return null;
 }
 
-return { SHEET, resolve };
+return { sheet, resolve };
 })();
 __modules["src/game/config.ts"] = (function () {
 // Game data, as on the printed copy of the game (edition 2). Choices this
@@ -3584,8 +3703,12 @@ __modules["src/client/ui/anim.ts"] = (function () {
 // moves is drawn by temporary copies flying from its old place, while the real
 // card in the new table stays hidden until they land. Every effect ends on
 // exactly what the table shows, so nothing snaps when it finishes.
+//
+// Sounds are cued on the same timeline (T.sound, set by the page), so they
+// keep pace with the speed setting and stop with the animations.
 
                                                                                                   
+                                                  
 
 const EMOJI                      = { rock: '✊', paper: '✋', scissors: '✌️' };
 
@@ -3647,7 +3770,7 @@ const EMOJI                      = { rock: '✊', paper: '✋', scissors: '✌�
 /** Between two views of the same game. */
                                       
 
-function create(T                                                                ) {
+function create(T                                                                                                            ) {
   let speed = 1;
   let layer                     = null;
   let gen = 0;
@@ -3666,6 +3789,8 @@ function create(T                                                               
   const track = (a           ) => { anims.push(a); return a; };
   const at = (t        , fn            ) => { const g = gen; timers.push(setTimeout(() => g === gen && fn(), ms(t))); };
   const rectOf = (x       )             => (!x ? null : x instanceof Element ? x.getBoundingClientRect() : x);
+  /** A sound at time t. */
+  const cue = (t        , name     , o             ) => at(t, () => T.sound(name, o));
 
   function hide(el                                ) {
     if (!el) return;
@@ -4130,6 +4255,16 @@ function create(T                                                               
     const la = N.lastAuction;
     const fresh = !!la && (!P.lastAuction || P.lastAuction.round !== la.round);
 
+    // Each bid placed climbs one step up the scale, the one that ends the
+    // bidding too (often yours: bots are quick), so a round's bids are one run.
+    if (P.phase === 'bidding' && (N.round === P.round || fresh)) {
+      const before = P.players.filter((p) => p.hasBid).length;
+      const placed = P.players.filter((q) => !q.hasBid && (N.round === P.round && N.phase === 'bidding'
+        ? N.players.some((p) => p.id === q.id && p.hasBid)
+        : true)).length;
+      for (let k = 0; k < placed; k++) cue(k * 0.12, 'bid', { n: before + k + 1 });
+    }
+
     // Someone placed a bid: a coin goes from their purse onto their bid spot.
     if (N.phase === 'bidding' && P.phase === 'bidding' && N.round === P.round) {
       for (const p of N.players) {
@@ -4166,6 +4301,7 @@ function create(T                                                               
       } else if (P.phase === 'rps') {
         if (la.rpsHistory && la.rpsHistory.length) throws(t, la.rpsHistory[la.rpsHistory.length - 1], N.players);
         banner(t + 0.9, `${c.name(la.winner)} wins ${lotName(la.lot)} for <b>${la.bid}</b> at rock-paper-scissors`, 2.6);
+        cue(t + 0.9, 'win', { n: Object.keys(la.bids).length });
         t += 2.0;
       }
       enter(t, $('last'), 0.4, 'translateY(6px)');
@@ -4188,6 +4324,7 @@ function create(T                                                               
   // the end it fades out over what the slot now shows, which is often that
   // very token.
   function revealBids(t        , bids                        , winner               , tied                 ) {
+    if (winner) cue(t + 1.2, 'win', { n: Object.keys(bids).length });
     Object.keys(bids).forEach((pid, i) => at(t, () => {
       const slot = $(`bid:${pid}`);
       if (!slot || !layer) return;
@@ -4293,8 +4430,9 @@ function create(T                                                               
     if (i < 0) i = Math.max(0, pw.handCount - 1);
     banner(t, `${c.name(w)} reveals a <b class="c-${gm}">${gm}</b> gem to the value display`, 2.2);
     const st = stack(`vd:${gm}`, P.valueDisplay[gm], Infinity, valueCounter(c, gm));
+    const n = P.valueDisplay[gm] + 1;
     fly(t + 0.35, handCard(c, w, i), st.next(),
-      { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: st.land });
+      { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: () => { st.land(); T.sound('bell', { gem: gm, n }); } });
     moveMark(t + 1.35, c, gm);
     return t + 1.8;
   }
@@ -4323,7 +4461,7 @@ function create(T                                                               
     for (const m of gone) {
       const owner = N.players.find((p) => p.missions.some((x) => x.id === m.id));
       if (!owner) continue;
-      if (!k) banner(t, `${c.name(owner.id)} completes a mission: <b>+${m.reward}</b> at the end`, 2.2);
+      if (!k) { banner(t, `${c.name(owner.id)} completes a mission: <b>+${m.reward}</b> at the end`, 2.2); cue(t + 0.2, 'mission'); }
       fly(t + 0.4 + k * 0.35, c.old(`m:${m.id}`), $(`m:${m.id}`), { hold: true, dur: 0.9 });
       k++;
     }
@@ -4366,6 +4504,7 @@ function create(T                                                               
     });
     lastLanding.forEach((tl, gm) => moveMark(tl, c, gm));
     t += 0.6 + flights.length * 0.14 + 1.1;
+    cue(t - 0.3, 'end', { won: !!N.me && !!N.result && N.result.winners.includes(N.me) });
     // the auction has become the scoreboard; each seat's coins, its final score
     enter(t, $('results'), 0.45, 'scale(.96)');
     N.players.forEach((p, i) => enter(t + 0.25 + i * 0.08, $(`score:${p.id}`), 0.4));
@@ -4457,6 +4596,8 @@ const ICON = {
   device: ic('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>'),
   history: ic('<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'),
   help: ic('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 4M12 17.2v.1"/>'),
+  sound: ic('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke-width="1.6"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  muted: ic('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke-width="1.6"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
   speed: ic('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
   close: ic('<path d="M6 6l12 12M18 6 6 18"/>'),
   crown: ic('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>', true),
@@ -4466,6 +4607,7 @@ const ICON = {
   arrow: ic('<path d="M5 12h14M13 6l6 6-6 6"/>'),
   down: ic('<path d="M12 4v16M6 14l6 6 6-6"/>'),
   eye: ic('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff: ic('<path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.8 3.6M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>'),
   star: ic('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', true),
   left: ic('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   play: ic('<path d="M7 4.5v15l12.5-7.5z"/>', true),
@@ -4676,6 +4818,161 @@ function whoPlays(ps                                    ) {
 
 return { esc, keycap, isBotName, displayName, initial, list, cap, whoPlays };
 })();
+__modules["src/client/ui/sound.ts"] = (function () {
+// Sound effects, made on the spot with the Web Audio API: no audio files, so
+// the single-file build stays a single file and the sounds can follow the
+// game (bids climb the scale as they come in, each gem colour has its note).
+// Few and quiet: only what matters to the game sounds, not every card moving.
+//
+// The voices are functions of an audio context, so they play live here and
+// can be rendered offline too.
+//
+// Browsers keep audio silent until the page is touched: the context starts on
+// the first click or key press, and until then play() does nothing. Whether
+// sound is on is the page's to say (pacing.ts keeps the setting).
+
+                                               
+
+                 
+                                                                             
+                                                                       
+                                                                                           
+                                       
+                                                           
+            // your move
+
+                             
+            
+                                                                                                                                                                     
+             
+                                              
+                
+                                   
+                
+ 
+
+// Every sound is a soft note (sines, whole-number overtones) from this one
+// scale, C major pentatonic from C4 up, so whatever overlaps still sounds
+// like one piece. No noise, no drums.
+const SCALE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
+const GEM_STEP                      = { blue: 0, green: 1, pink: 2, purple: 3, yellow: 4 };
+const note = (i        ) => SCALE[Math.max(0, Math.min(SCALE.length - 1, i))];
+
+/** A gain node that rises to `peak` in `attack` seconds at t, then decays exponentially over `decay`. */
+function env(ctx                  , out           , t        , peak        , attack        , decay        ) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  g.connect(out);
+  return g;
+}
+
+/** A sine (or other wave) at `f` through an envelope. */
+function tone(ctx                  , out           , t        , f        , peak        , attack        , decay        , type                 = 'sine') {
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f, t);
+  o.connect(env(ctx, out, t, peak, attack, decay));
+  o.start(t);
+  o.stop(t + attack + decay + 0.05);
+}
+
+/** A soft plucked note: the tone and a little of its octave, which fades first. */
+function pluck(ctx                  , out           , t        , f        , peak        , decay        ) {
+  tone(ctx, out, t, f, peak, 0.008, decay);
+  tone(ctx, out, t, f * 2, peak * 0.2, 0.008, decay * 0.5);
+}
+
+const VOICES                                                                                         = {
+  bid(ctx, out, t, o) {
+    pluck(ctx, out, t, note((o.n ?? 1) - 1), 0.16, 0.35);
+  },
+  win(ctx, out, t, o) {
+    const n = o.n ?? 3;
+    pluck(ctx, out, t, note(n), 0.15, 0.5);
+    pluck(ctx, out, t + 0.12, note(n + 2), 0.15, 0.8);
+  },
+  bell(ctx, out, t, o) {
+    const f = note(5 + (o.gem ? GEM_STEP[o.gem] : 0) + Math.max(0, (o.n ?? 1) - 1));
+    tone(ctx, out, t, f, 0.16, 0.01, 1.1);
+    tone(ctx, out, t, f * 2, 0.04, 0.01, 0.6);
+    tone(ctx, out, t, f / 2, 0.05, 0.02, 0.9);
+  },
+  mission(ctx, out, t) {
+    [5, 7, 8, 10].forEach((s, i) => pluck(ctx, out, t + i * 0.09, note(s), 0.1, 0.5));
+  },
+  end(ctx, out, t, o) {
+    // a chord swelling in; when you won, a run up to it first
+    let t0 = t;
+    if (o.won) { [5, 6, 7, 8, 10].forEach((s, i) => pluck(ctx, out, t + i * 0.1, note(s), 0.09, 0.45)); t0 = t + 0.5; }
+    for (const s of [0, 2, 3, 5]) tone(ctx, out, t0, note(s), 0.05, 0.35, 2.0, 'triangle');
+  },
+  turn(ctx, out, t) {
+    pluck(ctx, out, t, note(8), 0.12, 0.5);
+    pluck(ctx, out, t + 0.14, note(10), 0.12, 0.8);
+  },
+};
+
+/** Plays a voice on any context (live, or offline to render it) into `out`, at time t. */
+function voice(ctx                  , out           , name     , t        , o             = {}) {
+  const g = ctx.createGain();
+  g.gain.value = o.gain ?? 1;
+  g.connect(out);
+  VOICES[name](ctx, g, t, o);
+}
+
+/** The voices' names, for rendering them all. */
+const SFX = Object.keys(VOICES)         ;
+
+// ---------- live ----------
+
+let ctx                      = null;
+let master                  = null;
+const lastAt = new Map             ();
+let recent           = []; // start times of the voices still sounding (roughly)
+
+// Started (or resumed: phones suspend it in the background) by a click or a key.
+function wake() {
+  const AC = window.AudioContext;
+  if (!AC) return;
+  try {
+    if (!ctx) {
+      ctx = new AC({ latencyHint: 'interactive' });
+      // one limiter for everything, so a pile of gems landing together never clips
+      const limit = ctx.createDynamicsCompressor();
+      limit.threshold.value = -14;
+      limit.knee.value = 8;
+      limit.ratio.value = 6;
+      limit.attack.value = 0.003;
+      limit.release.value = 0.2;
+      master = ctx.createGain();
+      master.gain.value = 0.5;
+      master.connect(limit).connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+  } catch { ctx = null; master = null; }
+}
+if (typeof document !== 'undefined') {
+  for (const ev of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(ev, wake, { capture: true, passive: true });
+}
+
+/** Plays a sound now (nothing until the page has been touched, or without Web Audio). */
+function play(name     , o             = {}) {
+  if (!ctx || !master || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+  // the same sound twice within 25 ms is one sound; past a dozen voices at
+  // once, the rest are dropped (a game of bots on fast, the deal)
+  if (now - (lastAt.get(name) ?? -1) < 0.025) return;
+  recent = recent.filter((s) => now - s < 0.3);
+  if (recent.length >= 12) return;
+  lastAt.set(name, now);
+  recent.push(now);
+  try { voice(ctx, master, name, now + 0.005, o); } catch (e) { console.error('sound failed', e); }
+}
+
+return { voice, SFX, play };
+})();
 __modules["src/client/pacing.ts"] = (function () {
 // Pacing: updates are shown one at a time, each after the table has finished
 // animating the previous one, so a quick run of bot moves plays out in order.
@@ -4686,10 +4983,22 @@ const { create: createAnim } = __modules["src/client/ui/anim.ts"];
 const { lotCard } = __modules["src/client/ui/cards.ts"];
 const { $app, PHONE_LAYOUT } = __modules["src/client/ui/dom.ts"];
 const { esc } = __modules["src/client/ui/html.ts"];
+const Sound = __modules["src/client/ui/sound.ts"];
                                              
                                           
 
-const fx = createAnim({ esc, lotCard });
+// Sound: on unless turned off (the tray's speaker button, or M).
+let soundIsOn = store.getItem('gemauction.sound') !== 'off';
+/** Whether sound effects are on. */
+const soundOn = () => soundIsOn;
+function toggleSound() {
+  soundIsOn = !soundIsOn;
+  store.setItem('gemauction.sound', soundIsOn ? 'on' : 'off');
+  if (soundIsOn) Sound.play('bid', { n: 3 }); // so you hear it is on
+}
+const sound = (name           , o                   ) => { if (soundIsOn && !document.hidden) Sound.play(name, o); };
+
+const fx = createAnim({ esc, lotCard, sound });
 // in the order the button steps through them (its chevrons climb, then off)
 const SPEEDS = { slow: 1.6, normal: 1, fast: 0.5, off: 0 };
                                  
@@ -4731,9 +5040,11 @@ function draw(v                          , animate         ) {
     try { d = fx.play(prev, shown.game, rects); } catch (e) { console.error('animation failed', e); fx.finish(); d = 0; }
   }
   busyUntil = performance.now() + d;
+  const chime = animate && !!prev && yourMoveChime(v);
   // "your move" spotlight: dim the rest of the table once it has finished moving
   clearTimeout(spotTimer);
   const table = $app.querySelector('.table');
+  if (chime) setTimeout(chime, d ? d + 150 : 30);
   if (table && spot) spotTimer = setTimeout(() => {
     table.classList.add('spot-on');
     // phones: bring the value board (where the gem lands) into view, above
@@ -4753,6 +5064,32 @@ function draw(v                          , animate         ) {
   return d;
 }
 let spotTimer                    ;
+
+// A chime when the game turns to you, online: for a reveal or a tie to break,
+// and for a bid while the tab is hidden (every round asks for a bid, and the
+// lot turning over already says so). Once per move, and in only one tab when
+// several show the same seat. On this device the pass-the-device screen says
+// whose turn it is; watching bots, it is never yours.
+let chimed = '';
+function yourMoveChime(v                          ) {
+  const g = v.game;
+  if (v.local || !g.me) return null;
+  const me = g.players.find((p) => p.id === g.me);
+  if (!me) return null;
+  const reveal = g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand;
+  const rps = g.phase === 'rps' && !!g.rps && g.rps.tied.includes(me.id) && !g.rps.myChoice;
+  const bid = g.phase === 'bidding' && g.myBid === null && !!g.waitingOn && g.waitingOn.includes(me.id);
+  if (!reveal && !rps && !bid) return null;
+  const key = `${v.code}:${me.id}:${g.round}:${g.phase}:${g.rps ? g.rps.round : ''}`;
+  if (key === chimed) return null;
+  chimed = key;
+  return () => {
+    if (!soundIsOn || (bid && !document.hidden)) return;
+    if (store.getItem('gemauction.chimed') === key) return; // another tab rang it
+    store.setItem('gemauction.chimed', key);
+    Sound.play('turn');
+  };
+}
 function enqueue(v         ) { queue.push(snap(v)); pump(); }
 function pump() {
   clearTimeout(pumpTimer);
@@ -4793,7 +5130,7 @@ function redrawShown() {
   if (shown && shown.game) { draw(shown, false); pump(); }
 }
 
-return { speed, speedFactor, cycleSpeed, snap, lag, draw, enqueue, pump, onReset, resetPacing, showingGame, redrawShown };
+return { soundOn, toggleSound, speed, speedFactor, cycleSpeed, snap, lag, draw, enqueue, pump, onReset, resetPacing, showingGame, redrawShown };
 })();
 __modules["src/client/play/curtain.ts"] = (function () {
 // Pass and play: the "pass the device to …" screen shown before every secret move.
@@ -5274,6 +5611,9 @@ const PER_TYPE = Config.PER_TYPE;
 const valueAt = (vals          , n        ) => (n >= PER_TYPE ? null : vals[Math.min(n, vals.length - 1)]);
 const NONE_HELD = 'none held';
 
+/** The value board's heading tag: which chart, its numbers on hover. */
+const chartTag = (chart               ) => `<span class="chart-tag" title="Value chart ${esc(chart.id)}: ${chart.values.join(', ')} coins per gem with 0 to ${chart.values.length - 1} revealed">Chart ${esc(chart.id)} · ${esc(chart.name)}</span>`;
+
 // Value board: one track per colour. Revealed gems fill the steps; the number
 // under the last filled step (or 0) is what each gem of that colour is worth.
 // Under the tracks, the chart itself, always in view: one column per number
@@ -5351,7 +5691,7 @@ function boardHtml(chart               , gemTypes                , display      
   return `<div class="vrows">${rows}</div>${plot}`;
 }
 
-return { PER_TYPE, valueAt, NONE_HELD, boardHtml };
+return { PER_TYPE, valueAt, NONE_HELD, chartTag, boardHtml };
 })();
 __modules["src/client/views/table/review.ts"] = (function () {
 // A finished game, re-run for its insights and the replay.
@@ -5807,13 +6147,30 @@ const setBidDraft = (v        ) => { bidDraft = v; showBidAmount(v); };
 const amountOf = (v        ) => String(Math.max(0, parseInt(v || '0', 10) || 0));
 function showBidAmount(v        ) {
   const b = document.querySelector('#bidBtn .bid-amt');
-  if (b) b.textContent = amountOf(v);
+  if (b) b.textContent = masking ? MASK : amountOf(v);
 }
+const MASK = '••';
+const masked = (title        ) => `<b class="num masked" title="${title}">${MASK}</b><span class="sr-only">(hidden)</span>`;
 let bidFocusDue = true; // the bid box has appeared and has not taken focus yet (takeBidFocus)
 let bidFresh = false; // it took focus by itself and has not been touched since
 const bidIsFresh = () => bidFresh;
 /** A new table: the bid box starts empty, and takes focus when it appears. */
 function resetBid() { bidDraft = ''; bidFocusDue = true; bidFresh = false; }
+
+// Hiding, to show your screen around when each player is on a device at the
+// same table: everything only you can see goes. Your hand turns face down;
+// your bid (typed or placed) and your rock-paper-scissors pick show as ••;
+// the missions drop how many of their gems you have, and the value board the
+// colours you could reveal (table.ts). Kept for the tab (also across games),
+// until turned back up.
+let handDown = false;
+let masking = false; // hidden in what is drawn now (handDown, where hiding applies)
+let handTurned = false; // just turned: the next draw shows the cards turning over
+const handHidden = () => handDown;
+function flipHand() { handDown = !handDown; handTurned = true; }
+/** Your hand can be turned face down now (it is yours, face up, and secret). */
+const canHide = (g      , me            , view         ) =>
+  isOwn(me) && !me.endReveal && g.phase !== 'over' && !watching() && !view.catchup && !(view.local && playing().peeking);
 
 // What to do now. Your own moves (bid, rock-paper-scissors, reveal) are gold;
 // the "?" adds a one-line explanation (kept on once turned on).
@@ -5827,8 +6184,9 @@ function promptBar(g          , me            ) {
       : lot.kind === 'loan' ? `loan ${lot.amount}` : `invest +${lot.amount}`;
     if (g.myBid !== null) {
       const left = g.waitingOn.map(name);
+      const amount = masking ? masked('Hidden: show your hand to see it') : `<b class="num">${g.myBid}</b>`;
       return `<div class="prompt done"><div class="prompt-main">
-        <div class="prompt-title">You bid <b class="num">${g.myBid}</b> <span class="muted">· ${left.length ? `waiting for ${list(left)}` : 'revealing bids'}</span></div></div></div>`;
+        <div class="prompt-title">You bid ${amount} <span class="muted">· ${left.length ? `waiting for ${list(left)}` : 'revealing bids'}</span></div></div></div>`;
     }
     if (bidDraftRound !== `${g.round}:${me.id}`) { bidDraft = '0'; bidDraftRound = `${g.round}:${me.id}`; }
     const prev = g.prevWinner ? name(g.prevWinner) : null;
@@ -5839,12 +6197,12 @@ function promptBar(g          , me            ) {
         ${tip(`Sealed bids, revealed together. Highest bid wins and pays. ${prev ? `Ties go to the player closest clockwise after ${prev}.` : 'A tie this round is settled by rock-paper-scissors.'}`)}
       </div>
       <div class="bidrow">
-        <div class="bidbox">
+        <div class="bidbox ${masking ? 'masked' : ''}">
           <button class="stepbtn" data-step="-1" aria-label="One less">−</button>
-          <input id="bid" type="number" inputmode="numeric" min="0" max="${me.bidCap}" value="${esc(bidDraft)}" aria-label="Your bid, 0 to ${me.bidCap}" title="Type your bid, ↑ ↓ to change it, Enter to bid">
+          ${masking ? `<span class="bid-mask" aria-hidden="true">${MASK}</span>` : ''}<input id="bid" type="number" inputmode="numeric" min="0" max="${me.bidCap}" value="${esc(bidDraft)}" aria-label="Your bid, 0 to ${me.bidCap}" title="Type your bid, ↑ ↓ to change it, Enter to bid">
           <button class="stepbtn" data-step="1" aria-label="One more">+</button>
         </div>
-        <button class="primary" id="bidBtn">Bid <b class="bid-amt num" aria-hidden="true">${amountOf(bidDraft)}</b>${keycap('↵')}</button>
+        <button class="primary" id="bidBtn">Bid <b class="bid-amt num" aria-hidden="true">${masking ? MASK : amountOf(bidDraft)}</b>${keycap('↵')}</button>
       </div>
     </div>`;
   }
@@ -5858,7 +6216,7 @@ function promptBar(g          , me            ) {
         <div class="rps">${RPS_CHOICES.map((c, i) => `<button class="rps-btn" data-rps="${c}" aria-keyshortcuts="${RPS_KEYS[i]} ${c[0].toUpperCase()}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span>${keycap(RPS_CAPS[i])}</button>`).join('')}</div></div>`;
     }
     return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">Tie: ${list(g.rps.tied.map(name))} at ${bid}
-      <span class="muted">· ${g.rps.myChoice ? `you chose ${EMO[g.rps.myChoice]}` : 'rock-paper-scissors'}</span></div></div></div>`;
+      <span class="muted">· ${g.rps.myChoice ? `you chose ${masking ? masked('Hidden: show your hand to see it') : EMO[g.rps.myChoice]}` : 'rock-paper-scissors'}</span></div></div></div>`;
   }
   if (g.phase === 'reveal' && g.pendingReveal) {
     const la = g.lastAuction;
@@ -5883,6 +6241,13 @@ function hiddenHand(g      , me            , view         ) {
   return `<div class="fan" data-k="hand:${me.id}">${backs || '<span class="empty-zone">Empty</span>'}</div>${peek}`;
 }
 
+// Your own hand, turned face down: the cards are one button that turns them up.
+function downHand(me            , canReveal         ) {
+  if (!me.handCount) return `<div class="fan" data-k="hand:${me.id}"><span class="empty-zone">Empty</span></div>`;
+  const backs = Array.from({ length: me.handCount }, (_, i) => backCard('md', `data-k="hc:${me.id}:${i}" style="--i:${i - (me.handCount - 1) / 2}"`)).join('');
+  return `<button class="fan face-down ${handTurned ? 'turning' : ''} ${canReveal ? 'nudge' : ''}" id="handUp" data-k="hand:${me.id}" aria-label="Your hand is hidden: show it${canReveal ? ', to reveal a gem' : ''}" aria-keyshortcuts="F">${backs}<span class="show-tag">${ICON.eye}<span>Show</span>${keycap('F')}</span></button>`;
+}
+
 // Your hand. When you must reveal, each card is a button that says what it
 // would do to its colour's value.
 function handFan(g      , me               , canReveal         ) {
@@ -5896,7 +6261,7 @@ function handFan(g      , me               , canReveal         ) {
     const what = next === null ? `all ${PER_TYPE} ${h} would be revealed, so nobody can hold ${h}` : `${h} goes from ${now} to ${next} each`;
     return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect" aria-hidden="true"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
   }).join('');
-  return `<div class="fan ${canReveal ? 'pick' : ''}" data-k="hand:${me.id}">${cards}</div>`;
+  return `<div class="fan ${canReveal ? 'pick' : ''} ${handTurned ? 'turning' : ''}" data-k="hand:${me.id}">${cards}</div>`;
 }
 
 function publicBar(g      ) {
@@ -5932,6 +6297,14 @@ function catchUpBar(r                                 ) {
 }
 
 function dock(g          , me            , view         , canReveal         ) {
+  const hide = canHide(g, me, view);
+  const down = hide && handDown;
+  masking = down;
+  const ownHand = me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>`
+    : !isOwn(me) ? hiddenHand(g, me, view) : down ? downHand(me, canReveal) : handFan(g, me, canReveal);
+  handTurned = false;
+  // the button that turns it face down (face down, the cards turn it up; pass and play has its own Hide while peeking)
+  const flip = hide && !down ? `<button class="small ghost flip-hand" id="flipHand" aria-keyshortcuts="F" title="Hide your hand, your bid and your progress on the missions, to show your screen (F)">${ICON.eyeOff}<span>Hide</span></button>` : '';
   const mine = view.catchup || (view.local && !view.private) ? false
     : (g.phase === 'bidding' && g.myBid === null) || (g.phase !== 'bidding' && g.phase !== 'over' && g.waitingOn.includes(me.id));
   const watch = watching();
@@ -5949,9 +6322,9 @@ function dock(g          , me            , view         , canReveal         ) {
         ${me.locked && g.phase !== 'over' ? `<div class="muted small">+ ${me.locked} locked<span class="sr-only"> in investments</span></div>` : ''}
         <div class="purse-bid">${bidSlot(g, me)}</div>
       </div>
-      <div class="hand-zone ${canReveal ? 'pick' : ''}">
-        <div class="zone-head">${watch ? `<h2 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h2>` : `<h2><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : '<span class="sr-only">Your </span>Hand'}<span class="sr-only"> (secret)</span></span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h2>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : ''}</div>
-        ${me.endReveal ? `<div class="fan" data-k="hand:${me.id}"><span class="revealed" title="Revealed at the end">${me.endReveal.map((h) => gem(h)).join('') || '<span class="empty-zone">Empty</span>'}</span></div>` : !isOwn(me) ? hiddenHand(g, me, view) : handFan(g, me, canReveal)}
+      <div class="hand-zone ${canReveal && !down ? 'pick' : ''} ${down ? 'down' : ''}">
+        <div class="zone-head">${watch ? `<h2 title="Every hand is face up while you watch">${ICON.eye}${who}’s hand</h2>` : `<h2><span class="h3-in" title="Secret: only you see your hand">${ICON.lock}${multi ? `${who}’s hand` : '<span class="sr-only">Your </span>Hand'}<span class="sr-only"> (secret)</span></span>${zoneTip('hand', 'Secret. You reveal one each time you win; the rest at the end.')}</h2>`}${view.local && playing().peeking && !view.catchup ? '<button class="small ghost" id="hideHand">Hide</button>' : flip}</div>
+        ${ownHand}
       </div>
       <div class="coll-zone">
         <div class="zone-head"><h2><span class="sr-only">${watch || multi ? `${who}’s` : 'Your'} </span>Collection</h2></div>
@@ -5993,7 +6366,7 @@ function stepBid(delta        ) {
   showBidAmount(bidDraft);
 }
 
-return { setBidDraft, bidIsFresh, resetBid, dock, takeBidFocus, touchBid, stepBid };
+return { setBidDraft, bidIsFresh, resetBid, handHidden, flipHand, canHide, dock, takeBidFocus, touchBid, stepBid };
 })();
 __modules["src/client/views/rules.ts"] = (function () {
 // How to play: the illustrated steps (home page and rules sheet), the rules
@@ -6078,7 +6451,7 @@ const rulesTool = () => `<div class="tools"><button class="small ghost icon" id=
 return { howSteps, rulesModal, rulesIfOpen, closeRules, wireRules, rulesTool };
 })();
 __modules["src/client/views/shortcuts.ts"] = (function () {
-// The keyboard shortcuts sheet (?).
+// The keyboard shortcuts sheet (?): the keys that work where it is opened.
 
 const Keys = __modules["src/client/keys.ts"];
 const { $, $app } = __modules["src/client/ui/dom.ts"];
@@ -6089,8 +6462,11 @@ const { takeBidFocus } = __modules["src/client/views/table/dock.ts"];
 let keysOpen = false;
 const keysShown = () => keysOpen;
 let keysReturn                = null; // id of what had focus before the shortcuts opened
+// Where the sheet opens: each drawing of the table or the replay says (setSheet).
+let sheetAt                    = { on: 'table' };
+function setSheet(at                   ) { sheetAt = at; }
 function keysModal() {
-  const groups = Keys.SHEET.map(([title, rows]) => `<section class="keys-group"><h3>${esc(title)}</h3>
+  const groups = Keys.sheet(sheetAt).map(([title, rows]) => `<section class="keys-group"><h3>${esc(title)}</h3>
     <dl class="keys-list">${rows.map(([ks, what]) => `<dt>${ks.map((k) => `<kbd class="keycap">${esc(k)}</kbd>`).join('')}</dt><dd>${esc(what)}</dd>`).join('')}</dl></section>`).join('');
   return `<div class="modal" id="keysModal" role="dialog" aria-modal="true" aria-labelledby="keysTitle"><div class="modal-card keys-card">
     <div class="modal-head"><h2 id="keysTitle">Keyboard shortcuts</h2><button class="icon ghost" id="closeKeys" aria-label="Close">${ICON.close}</button></div>
@@ -6119,7 +6495,7 @@ function setKeys(open         ) {
   }
 }
 
-return { keysShown, keysModal, wireKeys, setKeys };
+return { keysShown, setSheet, keysModal, wireKeys, setKeys };
 })();
 __modules["src/client/ui/status.ts"] = (function () {
 // The connection status bar ("Reconnecting…"), shown while it has something to say.
@@ -6521,9 +6897,9 @@ __modules["src/client/views/table/rail.ts"] = (function () {
 // the gems left. Won gems fill the bar from the left in their colours, the gems
 // up for auction now come next, faint, and the rest are dark: the game ends
 // when the bar is full. At the right, a tray of tools: history, rules,
-// animation speed and leaving. The replay puts its own plaque on the rail.
+// sound, animation speed and leaving. The replay puts its own plaque on the rail.
 
-const { speed } = __modules["src/client/pacing.ts"];
+const { soundOn, speed } = __modules["src/client/pacing.ts"];
 const { leaveArmed } = __modules["src/client/play/actions.ts"];
 const { watching } = __modules["src/client/play/local.ts"];
 const { state } = __modules["src/client/state.ts"];
@@ -6539,6 +6915,13 @@ const SPEED_WORD                         = { slow: 'slow', normal: 'normal', fas
 const CHEVRON = '<path d="M2 2.5 6.5 8 2 13.5"/>';
 const speedGlyph = () => `<svg class="spd" data-s="${speed()}" viewBox="0 0 22 16" aria-hidden="true">${[0, 6, 12].map((x) => `<g transform="translate(${x} 0)">${CHEVRON}</g>`).join('')}<path class="strike" d="M1 14 21 2"/></svg>`;
 const speedTitle = (watch         ) => `${watch ? 'Speed of the bots and the animations' : 'Animations'}: ${SPEED_WORD[speed()]} (click to change)`;
+
+/** The sound button's look: a speaker, struck out when muted. */
+const soundButton = (b             ) => {
+  b.innerHTML = soundOn() ? ICON.sound : ICON.muted;
+  b.title = `Sound: ${soundOn() ? 'on' : 'off'} (M)`;
+  b.setAttribute('aria-pressed', String(soundOn()));
+};
 
 // The game's track: the round, a bar of every gem in the game, the gems left.
 function track(g      ) {
@@ -6572,6 +6955,7 @@ function railHtml(view         , g      ) {
     <div class="tools tray">
       <button class="small ghost icon" id="openDrawer" title="History (H)" aria-label="History" aria-keyshortcuts="H">${ICON.history}</button>
       <button class="small ghost icon" id="rulesBtn" title="How to play" aria-label="How to play">${ICON.help}</button>
+      <button class="small ghost icon" id="soundBtn" title="Sound: ${soundOn() ? 'on' : 'off'} (M)" aria-label="Sound" aria-pressed="${soundOn()}" aria-keyshortcuts="M">${soundOn() ? ICON.sound : ICON.muted}</button>
       <button class="small ghost icon" id="speedBtn" title="${speedTitle(watch)}" aria-label="${watch ? 'Speed' : 'Animation speed'}: ${speed()}">${speedGlyph()}</button>
       <span class="tray-sep" aria-hidden="true"></span>
       ${leave}
@@ -6582,17 +6966,18 @@ function railHtml(view         , g      ) {
 const replayRail = () => `<div class="rail"><div class="plaque"><b>Replay</b></div><span class="rail-note">every card face up</span></div>
   <div class="tools tray"><button class="small ghost icon" id="closeReplay" title="Back to the table (Esc)" aria-label="Close the replay">${ICON.close}<span class="lbl">Close</span></button></div>`;
 
-return { speedGlyph, speedTitle, railHtml, replayRail };
+return { speedGlyph, speedTitle, soundButton, railHtml, replayRail };
 })();
 __modules["src/client/views/table/replay.ts"] = (function () {
 // The replay of a finished game, round by round, every card face up.
 
 const { localGame } = __modules["src/client/play/local.ts"];
 const { page } = __modules["src/client/state.ts"];
-const { boardHtml, NONE_HELD, PER_TYPE, valueAt } = __modules["src/client/ui/board.ts"];
+const { boardHtml, chartTag, NONE_HELD, PER_TYPE, valueAt } = __modules["src/client/ui/board.ts"];
 const { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } = __modules["src/client/ui/cards.ts"];
 const { announce, spoken } = __modules["src/client/ui/announce.ts"];
 const { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } = __modules["src/client/ui/dom.ts"];
+const { keysModal, keysShown, setSheet, wireKeys } = __modules["src/client/views/shortcuts.ts"];
 const { replayRail } = __modules["src/client/views/table/rail.ts"];
 const { displayName, esc, initial, list } = __modules["src/client/ui/html.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
@@ -6692,6 +7077,8 @@ function rpEndStory(st          , g      )                                      
   return { head: `Game over: ${list(ws)} win${ws.length > 1 ? '' : 's'} with ${best}`, lines };
 }
 
+// A seat as the table draws it (seat.ts), but face up: the hand shows its
+// gems (the one revealed this round outlined), the token the sealed bid.
 function rpSeat(st          , p        , fr                    , g      , end         , kind                           ) {
   const i = st.players.indexOf(p);
   const a = fr && fr.auction;
@@ -6704,20 +7091,25 @@ function rpSeat(st          , p        , fr                    , g      , end   
   const out = won && a.revealed ? hand.indexOf(a.revealed) : -1;
   const result = st.result;
   const score = end && result ? result.scores.find((x) => x.id === p.id)?.total : null;
+  const name = esc(displayName(p.name));
   const token = end ? `<span class="rp-total" title="Final total">${score}</span>`
-    : a ? `<div class="token up ${won ? 'won' : tiedLost ? 'tied' : ''}" title="${esc(displayName(p.name))} bid ${bid}">${bid}</div>` : '';
+    : a ? `<div class="token up ${won ? 'won' : tiedLost ? 'tied' : ''}" title="${name} bid ${bid}">${bid}</div>` : '';
   const label = end ? (result && result.winners.includes(p.id) ? 'wins' : 'total')
     : won ? (a.tieBreak ? 'won the tie' : 'won') : tiedLost ? 'lost the tie' : '';
-  return `<div class="seat-zone rp-seat ${won ? 'won' : ''}">
+  // the bot's level, also on hover over the name (wide screens show the tag only to screen readers)
+  const tag = seatTag(p, kind);
+  const level = tag.replace(/<[^>]*>/g, '');
+  const n = hand.length;
+  return `<div class="seat-zone rp-seat ${won ? 'won' : ''}" role="group" aria-label="${name}">
     <div class="seat-head">
-      <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
-      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${p.id === g.me && !p.isBot && !multi ? '<span class="tag you">you</span>' : ''}${!end && st.prevWinner === i ? `<span class="crown" title="Won the last auction (ties go clockwise from here)">${ICON.crown}</span>` : ''}</span>
+      <span class="avatar ${p.isBot ? 'bot' : ''}" aria-hidden="true">${esc(initial(p.name))}</span>
+      <span class="seat-name"${level ? ` title="${name}: ${level}"` : ''}><b>${name}</b>${tag}${p.id === g.me && !p.isBot && !multi ? '<span class="tag you">you</span>' : ''}${!end && st.prevWinner === i ? `<span class="crown" title="Won the last auction (ties go clockwise from here)">${ICON.crown}</span>` : ''}</span>
       ${coins(p.coins)}
     </div>
     <div class="seat-status"><span class="bidslot">${token}</span><span class="bidlabel">${label}</span>
-      <span class="seat-hand rp-hand" title="${end ? 'Revealed at the end' : 'Hand (secret during the game)'}"><span class="rp-cap">${end && hand.length ? 'at the end' : 'hand'}</span>${hand.map((h, k) => gemCard(h, `xs ${k === out ? 'rp-out' : ''} ${end ? 'rp-faded' : ''}`, k === out ? 'title="Revealed this round"' : '')).join('') || '<span class="empty-zone">empty</span>'}</span>
+      <div class="seat-coll">${collection(g, p)}</div>
+      <span class="seat-hand rp-hand ${n ? '' : 'none'}" title="${end ? 'Revealed at the end' : `Hand: ${n} gem${n === 1 ? '' : 's'}`}"><span class="rp-cap">${end && n ? 'at the end' : 'hand'}</span>${hand.map((h, k) => gemCard(h, `xs ${k === out ? 'rp-out' : ''} ${end ? 'rp-faded' : ''}`, k === out ? 'title="Revealed this round"' : '')).join('') || '<span class="empty-zone">empty</span>'}</span>
     </div>
-    <div class="seat-coll">${collection(g, p) || '<span class="empty-zone">no collection</span>'}</div>
   </div>`;
 }
 
@@ -6741,7 +7133,7 @@ function rpFrame(view         , g      , rev        , i        ) {
     story: `<h3 class="rp-head">${story.head}</h3>
       <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
     missions: st.missions.map((m) => { const by = claimed.get(m.id); return `<div class="rp-mission ${by !== undefined ? 'claimed' : ''}">${missionCard(m, null)}${by !== undefined ? `<span class="rp-claim">→ ${esc(nameOf(by))}</span>` : ''}</div>`; }).join('') || '<span class="empty-zone">All claimed</span>',
-    values: `<div class="zone-head"><h2>Values</h2><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    values: `<div class="zone-head"><h2>Values</h2>${chartTag(g.chart)}</div>
       ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
       <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>`,
   };
@@ -6847,6 +7239,7 @@ function renderReplay(view         , g      , rev        , rp                   
     <button class="primary" id="rpNext" ${end ? 'disabled' : ''} aria-label="Next round"><span class="lbl">Next</span>${ICON.arrow}</button>
   </div>`;
 
+  setSheet({ on: 'replay' });
   $roomInfo.innerHTML = replayRail();
   enterScreen('replay');
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
@@ -6857,7 +7250,9 @@ function renderReplay(view         , g      , rev        , rp                   
     ${stage}
     ${values}
     ${nav}
-  </div>`;
+  </div>
+  ${keysShown() ? keysModal() : ''}`;
+  wireKeys();
 
   rpRepin = () => pinReplay(view, g, rev, rp.key);
   rpRepin();
@@ -6933,6 +7328,7 @@ function keyContext()             {
     explainer: !!$app.querySelector('#lotExplain:not(.hidden)'),
     catchup: !!document.getElementById('skipCatchUp'),
     watching: !!document.getElementById('watchPause'),
+    flip: !!document.querySelector('#flipHand, #handUp'),
     move: !prompt || prompt.classList.contains('sent') ? null
       : document.getElementById('bidBtn') ? { kind: 'bid' }
         : prompt.querySelector('[data-rps]') ? { kind: 'rps' }
@@ -6985,6 +7381,8 @@ function runKey(c         ) {
     case 'blur': { const a = document.activeElement; if (a instanceof HTMLElement || a instanceof SVGElement) a.blur(); return; }
     case 'close': return closeLayer(c.arg);
     case 'watch-pause': return click(document.getElementById('watchPause'));
+    case 'sound': return click(document.getElementById('soundBtn'));
+    case 'flip': return click(document.querySelector('#flipHand, #handUp'));
     case 'toggle':
       if (c.arg === 'drawer') return click(document.getElementById('openDrawer'));
       return setKeys(!keysShown());
@@ -7009,7 +7407,7 @@ function listenToKeys() {
   document.addEventListener('keydown', (e) => {
     if (!replayOpen() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]')) return;
-    if (document.getElementById('rulesModal')) return;
+    if (document.getElementById('rulesModal') || document.getElementById('keysModal')) return;
     const n = reviewCache.rev ? reviewCache.rev.rounds.length : 0;
     if (e.key === 'ArrowLeft') stepReplay(-1);
     else if (e.key === 'ArrowRight') stepReplay(1);
@@ -8365,11 +8763,11 @@ __modules["src/client/views/table/table.ts"] = (function () {
 const Config = __modules["src/game/config.ts"];
 const Engine = __modules["src/game/engine.ts"];
 const { inviteLink } = __modules["src/client/nav.ts"];
-const { cycleSpeed, showingGame, speed } = __modules["src/client/pacing.ts"];
+const { cycleSpeed, showingGame, speed, toggleSound } = __modules["src/client/pacing.ts"];
 const { act, armLeave, leaveArmed, leaveGame, request } = __modules["src/client/play/actions.ts"];
 const { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPaused, skipToEnd, startLocal, watching } = __modules["src/client/play/local.ts"];
 const { IN_ARTIFACT, page } = __modules["src/client/state.ts"];
-const { boardHtml } = __modules["src/client/ui/board.ts"];
+const { boardHtml, chartTag } = __modules["src/client/ui/board.ts"];
 const { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } = __modules["src/client/ui/cards.ts"];
 const { announce } = __modules["src/client/ui/announce.ts"];
 const { $, $$, $app, $roomInfo, enterScreen } = __modules["src/client/ui/dom.ts"];
@@ -8378,10 +8776,10 @@ const { displayName, esc } = __modules["src/client/ui/html.ts"];
 const { toast } = __modules["src/client/ui/toast.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
 const { rulesIfOpen, wireRules } = __modules["src/client/views/rules.ts"];
-const { keysModal, keysShown, wireKeys } = __modules["src/client/views/shortcuts.ts"];
-const { dock, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } = __modules["src/client/views/table/dock.ts"];
+const { keysModal, keysShown, setSheet, wireKeys } = __modules["src/client/views/shortcuts.ts"];
+const { canHide, dock, flipHand, handHidden, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } = __modules["src/client/views/table/dock.ts"];
 const { historyDrawer } = __modules["src/client/views/table/history.ts"];
-const { railHtml, speedGlyph, speedTitle } = __modules["src/client/views/table/rail.ts"];
+const { railHtml, soundButton, speedGlyph, speedTitle } = __modules["src/client/views/table/rail.ts"];
 const { openReplay, showReplay } = __modules["src/client/views/table/replay.ts"];
 const { scoreboard } = __modules["src/client/views/table/results.ts"];
                                              
@@ -8434,7 +8832,7 @@ function lastLine(g      ) {
 function valueBoard(g      , me            , canReveal         ) {
   const aim = canReveal && me.hand ? new Set(me.hand) : null;
   return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
-    <div class="zone-head"><h2>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h2><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    <div class="zone-head"><h2>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h2>${chartTag(g.chart)}</div>
     ${boardHtml(g.chart, g.gemTypes, g.valueDisplay, { aim })}
   </section>`;
 }
@@ -8477,7 +8875,14 @@ function renderGame(view                          )       {
   const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
   const myRps = privateView && g.phase === 'rps' && !!g.rps && g.rps.tied.includes(me.id) && !g.rps.myChoice;
   const myBid = privateView && g.phase === 'bidding' && g.myBid === null;
+  // hiding (dock.ts): the value board does not aim at your hand's colours, nor
+  // the missions count the gems you have
+  const down = canHide(g, me, view) && handHidden();
   const spot       = canReveal ? 'reveal' : myRps ? 'rps' : '';
+  // the "?" sheet lists what works here
+  const L = view.local ? playing() : null;
+  setSheet({ on: watching() ? 'watch' : 'table', over: g.phase === 'over', ties: !g.prevWinner || g.phase === 'rps',
+    hide: canHide(g, me, view), pass: !!L && L.humans.length > 1 });
   // several games can be open in tabs: name the room in the title
   const watch = watching();
   document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}${watch ? 'Watching bots · ' : view.local ? 'On this device · ' : `${view.code} · `}Gem Auction`;
@@ -8496,10 +8901,10 @@ function renderGame(view                          )       {
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>
       <section class="zone missions-zone" aria-label="Missions">
         <div class="zone-head"><h2>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h2></div>
-        <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
+        <div class="mission-grid">${g.missions.map((m) => missionCard(m, down ? null : me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
       </section>
       ${g.phase === 'over' && g.result ? scoreboard(g, view, finalTab) : stage(g, onAuction, helpable, watch ? '' : firstBar())}
-      ${valueBoard(g, me, canReveal)}
+      ${valueBoard(g, me, canReveal && !down)}
       ${dock(g, me, view, canReveal)}
       <div class="fx-layer" aria-hidden="true" inert></div>
     </div>
@@ -8525,7 +8930,7 @@ function renderGame(view                          )       {
   takeBidFocus();
   // your reveal or your tie: focus goes to its first choice if nothing has
   // it, so the keyboard and a screen reader start there
-  const choice = spot && document.querySelector(spot === 'reveal' ? '.fan.pick [data-reveal]' : '.dock [data-rps]');
+  const choice = spot && document.querySelector(spot === 'reveal' ? (down ? '#handUp' : '.fan.pick [data-reveal]') : '.dock [data-rps]');
   const idle = !document.activeElement || document.activeElement === document.body;
   if (choice instanceof HTMLElement && idle && !document.querySelector('.modal, .curtain')) choice.focus({ preventScroll: true });
   speakTable(g, myBid ? 'bid' : myRps ? 'rps' : canReveal ? 'reveal' : null);
@@ -8584,11 +8989,28 @@ function renderGame(view                          )       {
     const b = document.getElementById('speedBtn');
     if (b) { b.innerHTML = speedGlyph(); b.title = speedTitle(watch); b.setAttribute('aria-label', `${watch ? 'Speed' : 'Animation speed'}: ${speed()}`); }
   });
+  on('soundBtn', () => {
+    toggleSound();
+    const b = document.getElementById('soundBtn');
+    if (b) soundButton(b);
+  });
   on('roomTicket', () => {
     if (view.local) return;
     const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
     navigator.clipboard.writeText(link).then(() => toast(IN_ARTIFACT ? `Room code ${view.code} copied` : 'Invite link copied', 'ok')).catch(() => toast(link, 'ok'));
   });
+  // turning your hand over (its button and the face-down cards swap): focus
+  // follows, to the first card to reveal if you must, else to the other button
+  const turnHand = () => {
+    const had = document.activeElement?.id;
+    flipHand();
+    page.redraw();
+    const next = had === 'handUp' ? document.querySelector('.fan.pick [data-reveal]') ?? document.getElementById('flipHand')
+      : had === 'flipHand' ? document.getElementById('handUp') : null;
+    if (next instanceof HTMLElement) next.focus({ preventScroll: true });
+  };
+  on('flipHand', turnHand);
+  on('handUp', turnHand);
   on('tipBtn', () => setTips(!tipsShown()));
   on('tipsYes', () => setTips(true));
   on('tipsNo', () => setTips(false));

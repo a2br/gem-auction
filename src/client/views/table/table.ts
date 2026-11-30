@@ -8,11 +8,11 @@
 import * as Config from '../../../game/config.ts';
 import * as Engine from '../../../game/engine.ts';
 import { inviteLink } from '../../nav.ts';
-import { cycleSpeed, showingGame, speed } from '../../pacing.ts';
+import { cycleSpeed, showingGame, speed, toggleSound } from '../../pacing.ts';
 import { act, armLeave, leaveArmed, leaveGame, request } from '../../play/actions.ts';
 import { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPaused, skipToEnd, startLocal, watching } from '../../play/local.ts';
 import { IN_ARTIFACT, page } from '../../state.ts';
-import { boardHtml } from '../../ui/board.ts';
+import { boardHtml, chartTag } from '../../ui/board.ts';
 import { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } from '../../ui/cards.ts';
 import { announce } from '../../ui/announce.ts';
 import { $, $$, $app, $roomInfo, enterScreen } from '../../ui/dom.ts';
@@ -21,10 +21,10 @@ import { displayName, esc } from '../../ui/html.ts';
 import { toast } from '../../ui/toast.ts';
 import { ICON } from '../../ui/icons.ts';
 import { rulesIfOpen, wireRules } from '../rules.ts';
-import { keysModal, keysShown, wireKeys } from '../shortcuts.ts';
-import { dock, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } from './dock.ts';
+import { keysModal, keysShown, setSheet, wireKeys } from '../shortcuts.ts';
+import { canHide, dock, flipHand, handHidden, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } from './dock.ts';
 import { historyDrawer } from './history.ts';
-import { railHtml, speedGlyph, speedTitle } from './rail.ts';
+import { railHtml, soundButton, speedGlyph, speedTitle } from './rail.ts';
 import { openReplay, showReplay } from './replay.ts';
 import { scoreboard } from './results.ts';
 import type { FinalTab } from './results.ts';
@@ -77,7 +77,7 @@ function lastLine(g: View) {
 function valueBoard(g: View, me: PlayerView, canReveal: boolean) {
   const aim = canReveal && me.hand ? new Set(me.hand) : null;
   return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
-    <div class="zone-head"><h2>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h2><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    <div class="zone-head"><h2>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h2>${chartTag(g.chart)}</div>
     ${boardHtml(g.chart, g.gemTypes, g.valueDisplay, { aim })}
   </section>`;
 }
@@ -120,7 +120,14 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
   const myRps = privateView && g.phase === 'rps' && !!g.rps && g.rps.tied.includes(me.id) && !g.rps.myChoice;
   const myBid = privateView && g.phase === 'bidding' && g.myBid === null;
+  // hiding (dock.ts): the value board does not aim at your hand's colours, nor
+  // the missions count the gems you have
+  const down = canHide(g, me, view) && handHidden();
   const spot: Spot = canReveal ? 'reveal' : myRps ? 'rps' : '';
+  // the "?" sheet lists what works here
+  const L = view.local ? playing() : null;
+  setSheet({ on: watching() ? 'watch' : 'table', over: g.phase === 'over', ties: !g.prevWinner || g.phase === 'rps',
+    hide: canHide(g, me, view), pass: !!L && L.humans.length > 1 });
   // several games can be open in tabs: name the room in the title
   const watch = watching();
   document.title = `${canReveal || myRps || myBid ? '● Your move · ' : ''}${watch ? 'Watching bots · ' : view.local ? 'On this device · ' : `${view.code} · `}Gem Auction`;
@@ -139,10 +146,10 @@ export function renderGame(view: AnyView & { game: View }): Spot {
       <section class="opps" aria-label="Other players, clockwise from your left">${opps.map((p) => seat(g, p, view.seats.find((s) => s.id === p.id)?.bot, watch)).join('')}</section>
       <section class="zone missions-zone" aria-label="Missions">
         <div class="zone-head"><h2>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h2></div>
-        <div class="mission-grid">${g.missions.map((m) => missionCard(m, me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
+        <div class="mission-grid">${g.missions.map((m) => missionCard(m, down ? null : me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
       </section>
       ${g.phase === 'over' && g.result ? scoreboard(g, view, finalTab) : stage(g, onAuction, helpable, watch ? '' : firstBar())}
-      ${valueBoard(g, me, canReveal)}
+      ${valueBoard(g, me, canReveal && !down)}
       ${dock(g, me, view, canReveal)}
       <div class="fx-layer" aria-hidden="true" inert></div>
     </div>
@@ -168,7 +175,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   takeBidFocus();
   // your reveal or your tie: focus goes to its first choice if nothing has
   // it, so the keyboard and a screen reader start there
-  const choice = spot && document.querySelector(spot === 'reveal' ? '.fan.pick [data-reveal]' : '.dock [data-rps]');
+  const choice = spot && document.querySelector(spot === 'reveal' ? (down ? '#handUp' : '.fan.pick [data-reveal]') : '.dock [data-rps]');
   const idle = !document.activeElement || document.activeElement === document.body;
   if (choice instanceof HTMLElement && idle && !document.querySelector('.modal, .curtain')) choice.focus({ preventScroll: true });
   speakTable(g, myBid ? 'bid' : myRps ? 'rps' : canReveal ? 'reveal' : null);
@@ -227,11 +234,28 @@ export function renderGame(view: AnyView & { game: View }): Spot {
     const b = document.getElementById('speedBtn');
     if (b) { b.innerHTML = speedGlyph(); b.title = speedTitle(watch); b.setAttribute('aria-label', `${watch ? 'Speed' : 'Animation speed'}: ${speed()}`); }
   });
+  on('soundBtn', () => {
+    toggleSound();
+    const b = document.getElementById('soundBtn');
+    if (b) soundButton(b);
+  });
   on('roomTicket', () => {
     if (view.local) return;
     const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
     navigator.clipboard.writeText(link).then(() => toast(IN_ARTIFACT ? `Room code ${view.code} copied` : 'Invite link copied', 'ok')).catch(() => toast(link, 'ok'));
   });
+  // turning your hand over (its button and the face-down cards swap): focus
+  // follows, to the first card to reveal if you must, else to the other button
+  const turnHand = () => {
+    const had = document.activeElement?.id;
+    flipHand();
+    page.redraw();
+    const next = had === 'handUp' ? document.querySelector('.fan.pick [data-reveal]') ?? document.getElementById('flipHand')
+      : had === 'flipHand' ? document.getElementById('handUp') : null;
+    if (next instanceof HTMLElement) next.focus({ preventScroll: true });
+  };
+  on('flipHand', turnHand);
+  on('handUp', turnHand);
   on('tipBtn', () => setTips(!tipsShown()));
   on('tipsYes', () => setTips(true));
   on('tipsNo', () => setTips(false));

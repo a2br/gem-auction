@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
-import { resolve, SHEET } from '../../src/client/keys.ts';
-import type { KeyContext, KeyPress } from '../../src/client/keys.ts';
+import { resolve, sheet } from '../../src/client/keys.ts';
+import type { KeyContext, KeyPress, SheetContext } from '../../src/client/keys.ts';
 
 // A key press and the screen it happens on; both default to "on the table,
 // nothing open, nothing focused, no move to make".
@@ -121,13 +121,16 @@ test('AZERTY: the top row bids and reveals without Shift', () => {
   assert.strictEqual(azerty('&', 'Digit1', {}), null, 'no move, no key');
 });
 
-test('table keys: H history, ? shortcuts, also from the bid box', () => {
+test('table keys: H history, M sound, ? shortcuts, also from the bid box', () => {
   const contexts: Partial<KeyContext>[] = [{}, BID, IN_BOX, RPS, reveal(2), { focus: 'button' }];
   for (const ctx of contexts) {
     assert.deepStrictEqual(press('h', ctx), { cmd: 'toggle', arg: 'drawer' });
+    assert.deepStrictEqual(press('m', ctx), { cmd: 'sound' });
     assert.deepStrictEqual(press('?', ctx, { shift: true }), { cmd: 'toggle', arg: 'keys' });
   }
   assert.strictEqual(press('h', {}, { repeat: true }), null, 'holding H does not flicker the drawer');
+  assert.strictEqual(press('m', {}, { repeat: true }), null, 'holding M does not flicker the sound');
+  assert.strictEqual(press('m', { focus: 'field' }), null, 'M in a text box is a letter');
   assert.strictEqual(press('c', {}), null, 'no C: the value chart is always on the board');
 });
 
@@ -161,8 +164,8 @@ test('Escape closes the replay (under a dialog, over everything else)', () => {
   const rp = { table: false, replay: true };
   assert.deepStrictEqual(press('Escape', rp), { cmd: 'close', arg: 'replay' });
   assert.deepStrictEqual(press('Escape', { ...rp, modal: 'rules' }), { cmd: 'close', arg: 'rules' });
-  // the replay has its own arrow keys; none of the table keys work there
-  for (const k of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'h', '?', '1']) assert.strictEqual(press(k, rp), null, k);
+  // the replay has its own arrow keys; of the table keys only ? works there
+  for (const k of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'h', '1']) assert.strictEqual(press(k, rp), null, k);
 });
 
 test('pass and play: Escape skips the catch-up, once nothing else is open', () => {
@@ -206,8 +209,59 @@ test('pass-the-device screen: Enter or Space once it has been seen, Esc cancels 
   for (const k of ['h', '?', '1', 'r', 'ArrowUp', 'ArrowLeft']) assert.strictEqual(press(k, { ...up(true), ...BID, ...RPS }), null, k);
 });
 
-test('the shortcut list covers every key resolve() knows', () => {
-  const listed = SHEET.flatMap(([, rows]) => rows.flatMap(([keys]) => keys)).join(' ');
-  for (const k of ['0–9', '↑', '↓', '+', '−', 'Enter', 'Space', '←', '→', '1–5', 'H', '?', 'Esc', 'Home', 'End']) assert.ok(listed.includes(k), k);
-  assert.ok(SHEET.some(([, rows]) => rows.some(([, what]) => what.includes('R, P, S'))), 'R, P, S are mentioned');
+test('F turns your hand over, when it can be', () => {
+  assert.deepStrictEqual(press('f', { flip: true }), { cmd: 'flip' });
+  assert.deepStrictEqual(press('F', { ...BID, flip: true }, { shift: true }), { cmd: 'flip' });
+  assert.deepStrictEqual(press('f', { ...reveal(3), flip: true }), { cmd: 'flip' }, 'face down while you must reveal: F turns it up');
+  assert.strictEqual(press('f', {}), null, 'no hand to turn over (watching, the game over)');
+  assert.strictEqual(press('f', { flip: true, modal: 'keys' }), null);
+  assert.strictEqual(press('f', { flip: true, focus: 'field' }), null);
+  assert.strictEqual(press('f', { flip: true }, { repeat: true }), null, 'a held F turns it over once');
+});
+
+test('the replay: only ? (its arrows are its own), and Esc', () => {
+  const RP: Partial<KeyContext> = { table: false, replay: true };
+  assert.deepStrictEqual(press('?', RP), { cmd: 'toggle', arg: 'keys' });
+  assert.deepStrictEqual(press('?', { ...RP, modal: 'keys' }), { cmd: 'toggle', arg: 'keys' });
+  assert.deepStrictEqual(press('Escape', { ...RP, modal: 'keys' }), { cmd: 'close', arg: 'keys' });
+  assert.deepStrictEqual(press('Escape', RP), { cmd: 'close', arg: 'replay' });
+  for (const k of ['h', 'f', 'm', 'ArrowLeft', 'Home', ' ']) assert.strictEqual(press(k, { ...RP, flip: true }), null, k);
+  assert.strictEqual(press('?', { table: false }), null, 'elsewhere (home, lobby) there is no sheet');
+});
+
+// The keys a sheet lists, and its section titles.
+const keysOf = (at: SheetContext) => sheet(at).flatMap(([, rows]) => rows.flatMap(([keys]) => keys));
+const titlesOf = (at: SheetContext) => sheet(at).map(([title]) => title);
+const says = (at: SheetContext, text: string) => sheet(at).some(([, rows]) => rows.some(([, what]) => what.includes(text)));
+
+test('the shortcut sheets, together, cover every key resolve() knows', () => {
+  const all: SheetContext[] = [{ on: 'table', ties: true, hide: true, pass: true }, { on: 'watch' }, { on: 'replay' }];
+  const listed = all.flatMap(keysOf).join(' ');
+  for (const k of ['0–9', '↑', '↓', '+', '−', 'Enter', 'Space', '←', '→', '1–5', 'H', 'F', 'M', '?', 'Esc', 'Home', 'End']) assert.ok(listed.includes(k), k);
+  assert.ok(says(all[0], 'R, P, S'), 'R, P, S are mentioned');
+  for (const at of all) assert.ok(keysOf(at).includes('?') && keysOf(at).includes('Esc'), `${at.on}: ? and Esc`);
+});
+
+test('each sheet lists only the keys that work where it is opened', () => {
+  // your seat online, after the first auction: no ties to throw, no pass and play
+  const online: SheetContext = { on: 'table', hide: true };
+  assert.deepStrictEqual(titlesOf(online), ['Your move', 'Table']);
+  assert.ok(keysOf(online).includes('F') && keysOf(online).includes('0–9'));
+  assert.ok(!says(online, 'Rock, paper'), 'ties go to rock-paper-scissors only in the first auction');
+  assert.ok(says({ ...online, ties: true }, 'Rock, paper'));
+  assert.ok(!keysOf({ ...online, hide: false }).includes('F'));
+  // pass and play adds the curtain; alone against bots on this device, it doesn't
+  assert.deepStrictEqual(titlesOf({ on: 'table', pass: true }), ['Your move', 'Table', 'Pass and play']);
+  // watching bots: no moves of yours, no hand to hide
+  assert.deepStrictEqual(titlesOf({ on: 'watch', hide: true }), ['Watching bots', 'Table']);
+  assert.ok(!keysOf({ on: 'watch' }).includes('0–9') && !keysOf({ on: 'watch', hide: true }).includes('F'));
+  assert.deepStrictEqual(titlesOf({ on: 'watch', over: true }), ['Table'], 'a finished game has nothing to pause');
+  // the game over: nothing to bid, throw, reveal or hide
+  const over = keysOf({ on: 'table', over: true, ties: true, hide: true, pass: true });
+  assert.deepStrictEqual(titlesOf({ on: 'table', over: true, pass: true }), ['Table']);
+  for (const k of ['0–9', 'Enter', '1–5', 'F', 'Space']) assert.ok(!over.includes(k), k);
+  // the replay: its own keys only
+  assert.deepStrictEqual(titlesOf({ on: 'replay' }), ['Replay']);
+  assert.ok(!keysOf({ on: 'replay' }).includes('H'));
+  for (const at of [online, { on: 'watch' } as const, { on: 'table', over: true } as const]) assert.ok(!keysOf(at).includes('Home'), `${at.on}: no replay keys`);
 });
