@@ -54,10 +54,13 @@ export function seat(g: View, p: PlayerView, kind: string | null | undefined, fo
       : Array.from({ length: p.handCount }, (_, i) => backCard('xs', `data-k="hc:${p.id}:${i}"`)).join('');
   const handSaid = p.endReveal ? '' : `<span class="sr-only">${p.handCount} gem${p.handCount === 1 ? '' : 's'} in hand${p.hand ? ':' : ''}</span>`;
   const status = bidLabel(g, p);
+  // the bot's level, also on hover over the name (wide screens show the tag only to screen readers)
+  const tag = seatTag(p, kind);
+  const level = tag.replace(/<[^>]*>/g, '');
   return `<div class="seat-zone ${acting ? 'acting' : ''} ${g.phase === 'bidding' && p.hasBid ? 'has-bid' : ''}" data-k="seat:${p.id}" role="group" aria-label="${esc(displayName(p.name))}">
     <div class="seat-head">
       <span class="avatar ${p.isBot ? 'bot' : ''}" aria-hidden="true">${esc(initial(p.name))}</span>
-      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${g.prevWinner === p.id ? crown(p.id) : ''}</span>
+      <span class="seat-name"${level ? ` title="${esc(displayName(p.name))}: ${level}"` : ''}><b>${esc(displayName(p.name))}</b>${tag}${g.prevWinner === p.id ? crown(p.id) : ''}</span>
       ${follow ? `<button class="small ghost icon follow" data-follow="${esc(p.id)}" title="Follow ${esc(displayName(p.name))}: the table turns to its seat" aria-label="Follow ${esc(displayName(p.name))}">${ICON.eye}</button>` : ''}
       ${coins(p.coins, '', `coins:${p.id}`)}
     </div>
