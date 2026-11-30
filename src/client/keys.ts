@@ -54,7 +54,7 @@ export function sheet(at: SheetContext): [string, Row[]][] {
   if (at.on === 'watch' && !at.over) out.push(['Watching bots', [[['Space'], 'Pause or go on']]]);
   out.push(['Table', [
     [['H'], 'History'],
-    ...when(playing && at.hide, [['F'], 'Turn your hand face down, to show your screen; again to turn it up']),
+    ...when(playing && at.hide, [['F'], 'Hide your hand, your bid and your mission progress, to show your screen; again to show them']),
     [['M'], 'Sound on or off'],
     help,
     [['Esc'], at.over ? 'Close the results, the history' : 'Close what is open'],
