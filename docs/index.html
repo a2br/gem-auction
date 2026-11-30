@@ -662,6 +662,11 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
   padding: 14px 16px; border-radius: 14px; background: rgba(0,0,0,.18); color: var(--text-3); font-size: 15px;
 }
 .dock.acting.prompt-due { border-color: var(--line-2); box-shadow: 0 -6px 24px rgba(0,0,0,.25); }
+/* The table is drawn (gold) and measured before the animations set prompt-due,
+   so the frame would fade gold to grey: a flash of "your move" before the
+   table has moved. A transition takes its timing from the style it ends on:
+   none here, so the frame goes quiet at once and still fades in to gold. */
+.dock.prompt-due { transition: none; }
 .table.spot-reveal .dock.prompt-due::before { content: none; } /* your hand already glows: no "watch" line against it */
 .dock-me { display: grid; grid-template-columns: auto minmax(180px, 1fr) minmax(200px, 1.1fr); gap: 14px; align-items: stretch; }
 .dock-me > div { background: rgba(0,0,0,.16); border-radius: 12px; padding: 10px 12px; min-width: 0; }
