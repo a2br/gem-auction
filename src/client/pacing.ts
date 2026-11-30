@@ -18,7 +18,7 @@ export const soundOn = () => soundIsOn;
 export function toggleSound() {
   soundIsOn = !soundIsOn;
   store.setItem('gemauction.sound', soundIsOn ? 'on' : 'off');
-  if (soundIsOn) Sound.play('gem', { gem: 'yellow', gain: 0.7 }); // so you hear it is on
+  if (soundIsOn) Sound.play('bid', { n: 3 }); // so you hear it is on
 }
 const sound = (name: Sound.Sfx, o?: Sound.SfxOptions) => { if (soundIsOn && !document.hidden) Sound.play(name, o); };
 
