@@ -6,6 +6,7 @@ import { boardHtml, NONE_HELD, PER_TYPE, valueAt } from '../../ui/board.ts';
 import { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } from '../../ui/cards.ts';
 import { announce, spoken } from '../../ui/announce.ts';
 import { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } from '../../ui/dom.ts';
+import { keysModal, keysShown, setSheet, wireKeys } from '../shortcuts.ts';
 import { replayRail } from './rail.ts';
 import { displayName, esc, initial, list } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
@@ -260,6 +261,7 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
     <button class="primary" id="rpNext" ${end ? 'disabled' : ''} aria-label="Next round"><span class="lbl">Next</span>${ICON.arrow}</button>
   </div>`;
 
+  setSheet({ on: 'replay' });
   $roomInfo.innerHTML = replayRail();
   enterScreen('replay');
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
@@ -270,7 +272,9 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
     ${stage}
     ${values}
     ${nav}
-  </div>`;
+  </div>
+  ${keysShown() ? keysModal() : ''}`;
+  wireKeys();
 
   rpRepin = () => pinReplay(view, g, rev, rp.key);
   rpRepin();

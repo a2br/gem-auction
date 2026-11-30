@@ -3,7 +3,8 @@
 // resolve() says what a key press means given what is on screen; keyboard.ts
 // builds that context from the page and carries the command out, mostly by
 // clicking the same buttons a mouse would. No DOM here, so the mapping is
-// tested on its own (test/client/keys.test.ts). SHEET is the list the "?" key shows.
+// tested on its own (test/client/keys.test.ts). sheet() is the list the "?" key
+// shows, for where it is pressed.
 
 import type { Rps } from '../game/types.ts';
 
@@ -11,37 +12,61 @@ import type { Rps } from '../game/types.ts';
 // R, P, S still work for those used to them.
 const RPS: Partial<Record<string, Rps>> = { ArrowLeft: 'rock', ArrowDown: 'paper', ArrowRight: 'scissors', r: 'rock', p: 'paper', s: 'scissors' };
 
-/** Sections of [keys, what they do]. */
-export const SHEET: [string, [string[], string][]][] = [
-  ['Your move', [
-    [['0–9'], 'Type your bid'],
-    [['↑', '↓'], 'One more, one less (with Shift: 5)'],
-    [['+', '−'], 'One more, one less'],
-    [['Enter'], 'Place your bid'],
-    [['←', '↓', '→'], 'Rock, paper or scissors, on a tie (R, P, S work too)'],
-    [['1–5'], 'Reveal that gem from your hand, counted from the left'],
-  ]],
-  ['Table', [
+/** Where the "?" sheet is opened, so it lists only the keys that work there. */
+export interface SheetContext {
+  /** The game table (yours, online or on this device), bots being watched, or the end-of-game replay. */
+  on: 'table' | 'watch' | 'replay';
+  /** The game is over: no moves left to make. */
+  over?: boolean;
+  /** A tie can still go to rock-paper-scissors (only the first auction's does: RULES.md). */
+  ties?: boolean;
+  /** Your hand can be turned face down. */
+  hide?: boolean;
+  /** Pass and play, with more than one person taking the device: the curtain and the catch-up. */
+  pass?: boolean;
+}
+type Row = [string[], string];
+const when = (c: boolean | undefined, row: Row): Row[] => (c ? [row] : []);
+
+/** The sheet's sections of [keys, what they do], for where it is opened. */
+export function sheet(at: SheetContext): [string, Row[]][] {
+  const help: Row = [['?'], 'These shortcuts'];
+  if (at.on === 'replay') {
+    return [['Replay', [
+      [['←', '→'], 'Previous or next round'],
+      [['Home', 'End'], 'The start, the end of the game'],
+      [['Esc'], 'Back to the table'],
+      help,
+    ]]];
+  }
+  const out: [string, Row[]][] = [];
+  const playing = at.on === 'table' && !at.over;
+  if (playing) {
+    out.push(['Your move', [
+      [['0–9'], 'Type your bid'],
+      [['↑', '↓'], 'One more, one less (with Shift: 5)'],
+      [['+', '−'], 'One more, one less'],
+      [['Enter'], 'Place your bid'],
+      ...when(at.ties, [['←', '↓', '→'], 'Rock, paper or scissors, on a tie (R, P, S work too)']),
+      [['1–5'], 'Reveal that gem from your hand, counted from the left'],
+    ]]);
+  }
+  if (at.on === 'watch' && !at.over) out.push(['Watching bots', [[['Space'], 'Pause or go on']]]);
+  out.push(['Table', [
     [['H'], 'History'],
+    ...when(playing && at.hide, [['F'], 'Turn your hand face down, to show your screen; again to turn it up']),
     [['M'], 'Sound on or off'],
-    [['?'], 'These shortcuts'],
-    [['Esc'], 'Close what is open (also the replay)'],
-  ]],
-  ['Pass and play', [
-    [['Enter', 'Space'], 'Show my cards, on the “pass the device” screen'],
-    [['Esc'], 'Skip the catch-up'],
-  ]],
-  ['Watching bots', [
-    [['Space'], 'Pause or go on'],
-  ]],
-  ['Replay', [
-    [['←', '→'], 'Previous or next round'],
-    [['Home', 'End'], 'The start, the end of the game'],
-  ]],
-  ['Lobby', [
-    [['↑', '↓'], 'On a player’s grip: move them up or down the table'],
-  ]],
-];
+    help,
+    [['Esc'], at.over ? 'Close the results, the history' : 'Close what is open'],
+  ]]);
+  if (playing && at.pass) {
+    out.push(['Pass and play', [
+      [['Enter', 'Space'], 'Show my cards, on the “pass the device” screen'],
+      [['Esc'], 'Skip the catch-up'],
+    ]]);
+  }
+  return out;
+}
 
 /**
  * A keydown event. `key` can be missing (the keydown Chrome sends when it
@@ -73,6 +98,8 @@ export interface KeyContext {
   modal: Modal | null;
   /** The end-of-game replay is on screen (it has its own arrow keys). */
   replay?: boolean;
+  /** Your hand can be turned face down or back up (its button is on screen). */
+  flip?: boolean;
   /** The history drawer is open. */
   drawer: boolean;
   /** The loan/investment explainer is open. */
@@ -100,7 +127,8 @@ export type Command =
   | { cmd: 'rps'; arg: Rps }
   | { cmd: 'reveal'; arg: number }
   | { cmd: 'watch-pause' }
-  | { cmd: 'sound' };
+  | { cmd: 'sound' }
+  | { cmd: 'flip' };
 
 // Commands that may fire again while the key is held down. Everything else
 // (a reveal, a bid, the curtain) needs a fresh press, so holding a key never
@@ -145,13 +173,15 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
     if (focus === 'bid') return { cmd: 'blur' };
     return null;
   }
-  if (!ctx.table || focus === 'field') return null;
+  if ((!ctx.table && !ctx.replay) || focus === 'field') return null;
 
   // A dialog is open: only its own key, which closes it.
   if (ctx.modal) {
     if (k === '?' && ctx.modal === 'keys') return { cmd: 'toggle', arg: 'keys' };
     return null;
   }
+  // the replay steps with its own keys (keyboard.ts); here, only the sheet
+  if (!ctx.table) return k === '?' ? { cmd: 'toggle', arg: 'keys' } : null;
 
   const m = ctx.move;
   const move = m ? m.kind : null;
@@ -178,6 +208,7 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
   if (k === ' ' && ctx.watching && !ctx.focus) return { cmd: 'watch-pause' };
   if (k === 'h') return { cmd: 'toggle', arg: 'drawer' };
   if (k === 'm') return { cmd: 'sound' };
+  if (k === 'f' && ctx.flip) return { cmd: 'flip' };
   if (k === '?') return { cmd: 'toggle', arg: 'keys' };
   return null;
 }
