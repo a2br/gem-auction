@@ -14,9 +14,18 @@ import type { OwnPlayerView, PlayerView, View } from '../../../game/types.ts';
 import type { AnyView, GameView } from '../../state.ts';
 
 // What is typed in the bid box, kept across redraws (for the round and seat in bidDraftRound).
+// rock, paper, scissors: the keys that throw them (keys.ts), left to right like the buttons
+const RPS_KEYS = ['ArrowLeft', 'ArrowDown', 'ArrowRight'];
+const RPS_CAPS = ['←', '↓', '→'];
 let bidDraft = '';
 let bidDraftRound = '';
-export const setBidDraft = (v: string) => { bidDraft = v; };
+export const setBidDraft = (v: string) => { bidDraft = v; showBidAmount(v); };
+// The bid button says the amount it will bid ("Bid 7").
+const amountOf = (v: string) => String(Math.max(0, parseInt(v || '0', 10) || 0));
+function showBidAmount(v: string) {
+  const b = document.querySelector('#bidBtn .bid-amt');
+  if (b) b.textContent = amountOf(v);
+}
 let bidFocusDue = true; // the bid box has appeared and has not taken focus yet (takeBidFocus)
 let bidFresh = false; // it took focus by itself and has not been touched since
 export const bidIsFresh = () => bidFresh;
@@ -40,8 +49,10 @@ function promptBar(g: GameView, me: PlayerView) {
     }
     if (bidDraftRound !== `${g.round}:${me.id}`) { bidDraft = '0'; bidDraftRound = `${g.round}:${me.id}`; }
     const prev = g.prevWinner ? name(g.prevWinner) : null;
-    return `<div class="prompt active"><div class="prompt-main">
-        <div class="prompt-title"><span class="your-move">Your bid</span> ${what}${tipBtn()}</div>
+    // One header line (what is up, your maximum, the "?"), then the box and
+    // the button, which says the amount it bids.
+    return `<div class="prompt active bid"><div class="prompt-main">
+        <div class="prompt-title"><span class="your-move">Your bid</span> <span class="bid-what">${what}</span><span class="bid-cap" title="${lot.kind === 'loan' ? `Your ${me.coins} coins + the ${lot.amount} loan` : 'Your coins'}">max <b>${me.bidCap}</b></span>${tipBtn()}</div>
         ${tip(`Sealed bids, revealed together. Highest bid wins and pays. ${prev ? `Ties go to the player closest clockwise after ${prev}.` : 'A tie this round is settled by rock-paper-scissors.'}`)}
       </div>
       <div class="bidrow">
@@ -50,8 +61,7 @@ function promptBar(g: GameView, me: PlayerView) {
           <input id="bid" type="number" inputmode="numeric" min="0" max="${me.bidCap}" value="${esc(bidDraft)}" aria-label="Your bid, 0 to ${me.bidCap}" title="Type your bid, ↑ ↓ to change it, Enter to bid">
           <button class="stepbtn" data-step="1" aria-label="One more">+</button>
         </div>
-        <button class="primary" id="bidBtn">Bid${keycap('↵')}</button>
-        <span class="bid-cap" title="${lot.kind === 'loan' ? `Your ${me.coins} coins + the ${lot.amount} loan` : 'Your coins'}">max ${me.bidCap}</span>
+        <button class="primary" id="bidBtn">Bid <b class="bid-amt num" aria-hidden="true">${amountOf(bidDraft)}</b>${keycap('↵')}</button>
       </div>
     </div>`;
   }
@@ -62,7 +72,7 @@ function promptBar(g: GameView, me: PlayerView) {
       return `<div class="prompt active"><div class="prompt-main">
           <div class="prompt-title"><span class="your-move">Tie</span> with ${list(others)} at ${bid}${g.rps.round > 1 ? ` · again` : ''}${tipBtn()}</div>
           ${tip('First-round ties are settled by rock-paper-scissors. The winner pays their bid.')}</div>
-        <div class="rps">${RPS_CHOICES.map((c) => `<button class="rps-btn" data-rps="${c}" aria-keyshortcuts="${c[0].toUpperCase()}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span>${keycap(c[0].toUpperCase())}</button>`).join('')}</div></div>`;
+        <div class="rps">${RPS_CHOICES.map((c, i) => `<button class="rps-btn" data-rps="${c}" aria-keyshortcuts="${RPS_KEYS[i]} ${c[0].toUpperCase()}"><span class="emo" aria-hidden="true">${EMO[c]}</span><span>${cap(c)}</span>${keycap(RPS_CAPS[i])}</button>`).join('')}</div></div>`;
     }
     return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">Tie: ${list(g.rps.tied.map(name))} at ${bid}
       <span class="muted">· ${g.rps.myChoice ? `you chose ${EMO[g.rps.myChoice]}` : 'rock-paper-scissors'}</span></div></div></div>`;
@@ -74,7 +84,7 @@ function promptBar(g: GameView, me: PlayerView) {
     }
     if (g.pendingReveal === me.id) {
       return `<div class="prompt active reveal"><div class="prompt-main">
-        <div class="prompt-title"><span class="your-move">You won${la ? ` for ${la.bid}` : ''}</span> Reveal a gem from your hand${tipBtn()}</div>
+        <div class="prompt-title"><span class="your-move">You won${la ? ` for ${la.bid}` : ''}</span> <span class="reveal-ask">Reveal a gem<span class="muted"> from your hand</span></span>${tipBtn()}</div>
         ${tip('It goes on the value board and moves that colour up one step, for everyone. The number on each card is that colour’s value now → after.')}</div>
         <div class="point-down" aria-hidden="true">${ICON.down}${ICON.arrow.replace('class="ic"', 'class="ic side"')}</div></div>`;
     }
@@ -205,4 +215,5 @@ export function stepBid(delta: number) {
   touchBid();
   const v = (parseInt(bid.value || '0', 10) || 0) + delta;
   bid.value = bidDraft = String(Math.max(0, Math.min(Number(bid.max), v)));
+  showBidAmount(bidDraft);
 }

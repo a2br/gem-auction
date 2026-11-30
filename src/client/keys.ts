@@ -7,15 +7,18 @@
 
 import type { Rps } from '../game/types.ts';
 
-const RPS: Partial<Record<string, Rps>> = { r: 'rock', p: 'paper', s: 'scissors' };
+// ← ↓ → follow the buttons, left to right, and sit together on every layout;
+// R, P, S still work for those used to them.
+const RPS: Partial<Record<string, Rps>> = { ArrowLeft: 'rock', ArrowDown: 'paper', ArrowRight: 'scissors', r: 'rock', p: 'paper', s: 'scissors' };
 
 /** Sections of [keys, what they do]. */
 export const SHEET: [string, [string[], string][]][] = [
   ['Your move', [
     [['0–9'], 'Type your bid'],
     [['↑', '↓'], 'One more, one less (with Shift: 5)'],
+    [['+', '−'], 'One more, one less'],
     [['Enter'], 'Place your bid'],
-    [['R', 'P', 'S'], 'Rock, paper or scissors, on a tie'],
+    [['←', '↓', '→'], 'Rock, paper or scissors, on a tie (R, P, S work too)'],
     [['1–5'], 'Reveal that gem from your hand, counted from the left'],
   ]],
   ['Table', [
@@ -25,16 +28,27 @@ export const SHEET: [string, [string[], string][]][] = [
     [['Esc'], 'Close what is open (also the replay)'],
   ]],
   ['Pass and play', [
-    [['Enter'], 'Show my cards, on the “pass the device” screen'],
+    [['Enter', 'Space'], 'Show my cards, on the “pass the device” screen'],
     [['Esc'], 'Skip the catch-up'],
   ]],
   ['Watching bots', [
     [['Space'], 'Pause or go on'],
   ]],
+  ['Replay', [
+    [['←', '→'], 'Previous or next round'],
+    [['Home', 'End'], 'The start, the end of the game'],
+  ]],
+  ['Lobby', [
+    [['↑', '↓'], 'On a player’s grip: move them up or down the table'],
+  ]],
 ];
 
-/** A keydown event. `key` can be missing (the keydown Chrome sends when it autofills a field). */
-export interface KeyPress { key: string | undefined; shift: boolean; ctrl: boolean; meta: boolean; alt: boolean; repeat: boolean }
+/**
+ * A keydown event. `key` can be missing (the keydown Chrome sends when it
+ * autofills a field). `code` is the key's place on the keyboard (Digit1…),
+ * whatever it types.
+ */
+export interface KeyPress { key: string | undefined; code?: string; shift: boolean; ctrl: boolean; meta: boolean; alt: boolean; repeat: boolean }
 
 /** The topmost dialog; other: one with no key of its own. */
 export type Modal = 'keys' | 'rules' | 'results' | 'other';
@@ -77,7 +91,8 @@ export type Command =
   | { cmd: 'close'; arg: Modal | 'replay' | 'drawer' | 'explainer' | 'catchup' }
   | { cmd: 'blur' }
   | { cmd: 'toggle'; arg: 'keys' | 'drawer' }
-  | { cmd: 'bid-type'; arg: string }
+  /** append: add the digit to what the box holds (typed in the box, where the box itself would not take it) */
+  | { cmd: 'bid-type'; arg: string; append?: true }
   | { cmd: 'bid-step'; arg: number }
   | { cmd: 'bid-submit' }
   | { cmd: 'bid-focus' }
@@ -102,6 +117,12 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
   if (ev.ctrl || ev.meta || ev.alt) return null; // browser and system shortcuts
   if (!ev.key) return null; // e.g. the keydown Chrome sends when it autofills a field
   const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+  // The digit a key stands for: the one it types, or else the one printed on
+  // it. On AZERTY the top row types & é " ' ( without Shift: those keys still
+  // bid and reveal (so there, the 6 key is 6, not −; − on the keypad still steps).
+  const code = /^Digit[0-9]$/.exec(ev.code ?? '');
+  const typed = /^[0-9]$/.test(k);
+  const digit = typed ? k : code && !ev.shift ? code[0].slice(5) : null;
 
   // The pass-the-device screen covers the table: only its own buttons.
   if (ctx.curtain) {
@@ -136,8 +157,9 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
   const move = m ? m.kind : null;
   const inBox = focus === 'bid';
   if (move === 'bid') {
-    // Typing a number starts a new bid; in the box, digits are the box's.
-    if (/^[0-9]$/.test(k)) return inBox ? null : { cmd: 'bid-type', arg: k };
+    // Typing a number starts a new bid; in the box, digits are the box's,
+    // but one it would refuse (AZERTY without Shift) is added for it.
+    if (digit) return !inBox ? { cmd: 'bid-type', arg: digit } : typed ? null : { cmd: 'bid-type', arg: digit, append: true };
     if (k === 'ArrowUp') return { cmd: 'bid-step', arg: ev.shift ? 5 : 1 };
     if (k === 'ArrowDown') return { cmd: 'bid-step', arg: ev.shift ? -5 : -1 };
     if (k === '+' || k === '=') return { cmd: 'bid-step', arg: 1 };
@@ -150,7 +172,7 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
   }
   const rps = RPS[k];
   if (move === 'rps' && rps) return { cmd: 'rps', arg: rps };
-  if (m && m.kind === 'reveal' && /^[1-9]$/.test(k) && Number(k) <= m.cards) return { cmd: 'reveal', arg: Number(k) - 1 };
+  if (m && m.kind === 'reveal' && digit && digit !== '0' && Number(digit) <= m.cards) return { cmd: 'reveal', arg: Number(digit) - 1 };
 
   // (on a button, Space is the button's)
   if (k === ' ' && ctx.watching && !ctx.focus) return { cmd: 'watch-pause' };
