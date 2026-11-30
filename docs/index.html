@@ -8,8 +8,10 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M8 1l7 7-7 7-7-7z%22 fill=%22%23f3c04b%22/%3E%3C/svg%3E">
   <style>
 /* Gem Auction: "auction house at night".
-   Ink-navy surfaces, ivory card stock, jewel gems (shape + colour), brass gold
-   for money and for whatever you must do now. System fonts only. */
+   Ink-navy surfaces; the cards drawn after the printed ones: cut gems on
+   night-blue stock, auction cards on parchment in a green frame, burgundy
+   missions, parchment value charts. Brass gold for money and for whatever you
+   must do now. System fonts only. */
 :root {
   color-scheme: dark;
   --bg: #0a0f15;
@@ -28,11 +30,12 @@
   --gold-soft: rgba(242, 184, 75, .14);
   --good: #4cc98f;
   --bad: #f07272;
-  --ivory: #f8f3e8;
-  --ivory-2: #ebe2cf;
-  --card-ink: #2d261a;
+  /* printed-card stock */
+  --night: #0c1823; --night-2: #060c13;
+  --parch: #f6e4bf; --parch-2: #ebcd95; --parch-3: #d4a462; --parch-ink: #3a2713;
+  --frame-green: #1d3d2b; --burgundy: #6c1a29; --burgundy-2: #3a0a14; --brass-line: rgba(226,186,118,.5);
   /* gems: spaced in lightness too (yellow > pink > green > blue > purple) */
-  --blue: #3d7cf0; --green: #1ea463; --pink: #ff74b1; --purple: #8a4fe0; --yellow: #f7c544;
+  --blue: #2b9fe0; --green: #20b062; --pink: #f4508f; --purple: #8a52ea; --yellow: #f7bd3a;
   --r-sm: 8px; --r: 12px; --r-lg: 18px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
@@ -154,11 +157,11 @@ a.brand:hover { background: rgba(255,255,255,.06); }
 /* the room's code on a ticket stub (notched on both sides); a click copies the invite link */
 .ticket {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; min-height: 0; padding: 0 13px; border: 0; border-radius: 5px;
-  font: 700 13px/1 var(--mono); letter-spacing: .16em; color: var(--card-ink); background: linear-gradient(170deg, var(--ivory), var(--ivory-2));
+  font: 700 13px/1 var(--mono); letter-spacing: .16em; color: var(--parch-ink); background: linear-gradient(170deg, var(--parch), var(--parch-2));
   -webkit-mask: radial-gradient(circle 5px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat;
   mask: radial-gradient(circle 5px at 0 50%, transparent 96%, #000) left / 51% 100% no-repeat, radial-gradient(circle 5px at 100% 50%, transparent 96%, #000) right / 51% 100% no-repeat;
 }
-button.ticket:hover:not(:disabled) { background: var(--ivory-2); border: 0; }
+button.ticket:hover:not(:disabled) { background: var(--parch-2); border: 0; }
 .ticket.watch { font: 700 11px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; }
 .ticket .ic { width: 15px; height: 15px; }
 .plaque { display: inline-flex; align-items: baseline; gap: 7px; height: 34px; padding: 7px 12px 0; border-radius: 9px; background: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
@@ -211,45 +214,65 @@ main { min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(
 .gname { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
 .gname .gem { width: 1.1em; height: 1.1em; }
 
-/* ---------- cards ---------- */
+/* ---------- cards ----------
+   A card's own frame is --frame (inset shadows and its drop shadow), so a
+   highlight can add a ring to it: box-shadow: var(--frame), 0 0 0 3px gold.
+   Gem cards (the default) are night-blue with the gem glowing in its colour
+   (--gc, set by g-<colour>). */
 .pcard {
   --w: 60px; width: var(--w); height: calc(var(--w) * 1.4); border-radius: calc(var(--w) * .12);
   position: relative; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  color: var(--card-ink); background: linear-gradient(170deg, var(--ivory) 0%, var(--ivory-2) 100%);
-  border: 1px solid rgba(60,40,10,.35);
-  box-shadow: inset 0 0 0 calc(var(--w) * .045) var(--ivory), inset 0 0 0 calc(var(--w) * .06) rgba(150,115,50,.28), 0 2px 5px rgba(0,0,0,.35);
+  --gc: #8fa3bd;
+  color: var(--text); background: radial-gradient(circle at 50% 47%, color-mix(in srgb, var(--gc) 38%, transparent) 0, transparent 64%), linear-gradient(165deg, var(--night), var(--night-2));
+  border: 1px solid rgba(0,0,0,.6);
+  --frame: inset 0 0 0 calc(var(--w) * .04) rgba(255,255,255,.035), inset 0 1px 0 calc(var(--w) * .04) rgba(255,255,255,.07), 0 2px 6px rgba(0,0,0,.5);
+  box-shadow: var(--frame);
   padding: 0; font: inherit;
 }
+.g-blue { --gc: var(--blue); } .g-green { --gc: var(--green); } .g-pink { --gc: var(--pink); } .g-purple { --gc: var(--purple); } .g-yellow { --gc: var(--yellow); }
 .pcard.hero { --w: 64px; }
 .pcard.lg { --w: 86px; }
 .pcard.md { --w: 58px; }
 .pcard.sm { --w: 42px; }
-.pcard.xs { --w: 16px; border-radius: 3px; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
-.pcard .gem { width: calc(var(--w) * .52); height: calc(var(--w) * .52); filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
-.pcard.xs .gem { width: 11px; height: 11px; }
+.pcard.xs { --w: 16px; border-radius: 3px; --frame: 0 1px 2px rgba(0,0,0,.4); }
+.pcard .gem { width: calc(var(--w) * .64); height: calc(var(--w) * .64); filter: drop-shadow(0 0 calc(var(--w) * .07) color-mix(in srgb, var(--gc) 60%, transparent)) drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.pcard.xs .gem { width: 12px; height: 12px; filter: none; }
 .pcard.slot-empty { background: rgba(255,255,255,.025); border: 1.5px dashed rgba(255,255,255,.16); box-shadow: none; }
-/* card backs: white-bordered, lattice, a gem mark in the middle */
+/* card backs: a fine lattice in a hairline frame, a gem mark in the middle;
+   gem cards night-blue and brass, auction cards green and parchment */
 .pcard.back {
-  background-color: #1d2d52; border: calc(var(--w) * .06 + 1px) solid var(--ivory);
-  background-image: repeating-linear-gradient(45deg, rgba(242,184,75,.22) 0 1.5px, transparent 1.5px 7px), repeating-linear-gradient(-45deg, rgba(242,184,75,.22) 0 1.5px, transparent 1.5px 7px);
-  box-shadow: 0 2px 5px rgba(0,0,0,.4);
+  --line-c: rgba(242,184,75,.17); --mark: linear-gradient(160deg, var(--gold-2), var(--gold) 55%, #a8721c);
+  background-color: #10202f;
+  background-image: repeating-linear-gradient(45deg, var(--line-c) 0 1px, transparent 1px 6px), repeating-linear-gradient(-45deg, var(--line-c) 0 1px, transparent 1px 6px);
+  --frame: inset 0 0 0 calc(var(--w) * .07) #0a1520, inset 0 0 0 calc(var(--w) * .085) rgba(242,184,75,.55), 0 2px 5px rgba(0,0,0,.45);
 }
-.pcard.back::after { content: ''; width: 34%; height: 24%; background: var(--gold); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); opacity: .9; }
-.pcard.back.aucback { background-color: #5c1f2c; }
-.pcard.back.xs { border-width: 1.5px; background-image: none; }
-.pcard.back.xs::after { width: 50%; height: 30%; }
-/* auction cards */
-.pcard.lot { color: #fff; border: 0; text-align: center; gap: calc(var(--w) * .05); padding: calc(var(--w) * .1) 4px; overflow: visible;
-  box-shadow: inset 0 0 0 calc(var(--w) * .035) rgba(255,255,255,.75), inset 0 0 0 calc(var(--w) * .055) rgba(0,0,0,.25), 0 4px 12px rgba(0,0,0,.45); }
-.pcard.lot .kind { font-size: max(8px, calc(var(--w) * .14)); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-2); }
-.pcard.lot .amt { font: 700 calc(var(--w) * .4)/1 var(--serif); font-variant-numeric: tabular-nums; }
-.pcard.lot .amt-label { font-size: max(7px, calc(var(--w) * .115)); line-height: 1.15; opacity: .85; padding: 0 2px; }
+.pcard.back::after { content: ''; width: 36%; height: 26%; background: var(--mark); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); box-shadow: 0 0 0 2px #0a1520; }
+.pcard.back.aucback { --line-c: rgba(236,205,149,.16); --mark: linear-gradient(160deg, var(--parch), var(--parch-3)); background-color: #1d3a2a;
+  --frame: inset 0 0 0 calc(var(--w) * .07) #132a1e, inset 0 0 0 calc(var(--w) * .085) rgba(236,205,149,.6), 0 2px 5px rgba(0,0,0,.45); }
+.pcard.back.xs { background-image: none; --frame: inset 0 0 0 1px rgba(242,184,75,.5), 0 1px 2px rgba(0,0,0,.4); }
+.pcard.back.xs::after { width: 50%; height: 30%; box-shadow: none; }
+/* auction cards: parchment, darker at the edges, in a green frame */
+.pcard.lot { container-type: inline-size; color: var(--parch-ink); border: 1px solid rgba(0,0,0,.55); text-align: center; gap: 0; padding: calc(var(--w) * .1) 3px calc(var(--w) * .09); overflow: visible; justify-content: space-between;
+  background: radial-gradient(ellipse 80% 65% at 50% 42%, var(--parch) 0%, var(--parch-2) 62%, var(--parch-3) 100%);
+  --frame: inset 0 0 0 calc(var(--w) * .05) var(--frame-green), inset 0 0 0 calc(var(--w) * .065) rgba(214,170,100,.75), inset 0 0 calc(var(--w) * .2) rgba(120,66,14,.4), 0 4px 12px rgba(0,0,0,.45); }
+.pcard.lot .kind { font: 600 max(7px, calc(var(--w) * .125))/1.1 var(--serif); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.pcard.lot .lot-ic { width: calc(var(--w) * .36); height: calc(var(--w) * .36); opacity: .9; }
+.pcard.lot .rule { display: flex; align-items: center; gap: calc(var(--w) * .04); font: 600 max(6px, calc(var(--w) * .075))/1 var(--serif); letter-spacing: .12em; text-transform: uppercase; opacity: .75; margin-bottom: calc(var(--w) * -.04); }
+.pcard.lot .rule::before, .pcard.lot .rule::after { content: ''; width: calc(var(--w) * .12); height: 1px; background: currentColor; }
+.pcard.lot .amt { font: 700 calc(var(--w) * .3)/1 var(--serif); font-variant-numeric: tabular-nums; }
+.pcard.lot .amt-label { font: 600 max(6px, calc(var(--w) * .072))/1.1 var(--serif); letter-spacing: .08em; text-transform: uppercase; opacity: .8; padding: 0 2px; white-space: nowrap; }
 .pcard.lot .pips { display: flex; gap: calc(var(--w) * .06); margin: calc(var(--w) * .06) 0; }
-.pcard.lot .pips i { width: calc(var(--w) * .26); height: calc(var(--w) * .26); background: linear-gradient(135deg, var(--gold-2), var(--gold)); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-.pcard.lot.sm .amt-label { display: none; }
-.pcard.treasure { background: radial-gradient(circle at 50% 30%, #3a3577, #1d1d48 75%); }
-.pcard.loan { background: radial-gradient(circle at 50% 30%, #8a2d3c, #4a1520 75%); }
-.pcard.invest { background: radial-gradient(circle at 50% 30%, #18756b, #0b3f3a 75%); }
+.pcard.lot .pips i { width: calc(var(--w) * .26); height: calc(var(--w) * .26); background: var(--parch-ink); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+/* smaller cards: no word over the number; then no drawing, no unit */
+@container (max-width: 64px) {
+  .pcard.lot .rule { display: none; }
+  .pcard.lot .lot-ic { width: 46cqw; height: 46cqw; }
+}
+@container (max-width: 42px) {
+  .pcard.lot .lot-ic, .pcard.lot .amt-label { display: none; }
+  .pcard.lot .amt { font-size: 40cqw; }
+  .pcard.lot .kind { letter-spacing: 0; }
+}
 .pcard.lot-empty { --w: 86px; }
 .stage .pcard.lg, .stage .pcard.lot-empty { --w: clamp(80px, 10.5vh, 108px); }
 .stage .deck, .stage .deck .pcard { --w: clamp(48px, 6.4vh, 62px); }
@@ -386,17 +409,21 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 
 /* value chart picker (lobby and local setup) */
 .chart-picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.chart-opt { position: relative; display: grid; gap: 6px; padding: 10px 10px 8px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--ink-1); cursor: pointer; transition: border-color .15s, background .15s; }
+.chart-opt { position: relative; display: grid; gap: 6px; padding: 10px 10px 8px; border-radius: 10px; border: 1px solid rgba(0,0,0,.55); cursor: pointer; transition: box-shadow .15s, opacity .15s, filter .15s;
+  color: var(--parch-ink); background: radial-gradient(ellipse 85% 75% at 50% 40%, var(--parch) 0%, var(--parch-2) 70%, var(--parch-3) 100%);
+  --frame: inset 0 0 0 3px #e9b9a0, inset 0 0 12px rgba(120,66,14,.35); box-shadow: var(--frame); opacity: .62; filter: saturate(.7); }
+.chart-opt:hover { opacity: .85; }
 .chart-opt.readonly { cursor: default; opacity: .65; }
 .chart-opt input { position: absolute; opacity: 0; pointer-events: none; }
 .chart-opt:has(input:focus-visible) { outline: 2px solid var(--gold-2); outline-offset: 2px; }
-.chart-opt.on, .chart-opt:has(input:checked) { border-color: var(--gold); background: var(--gold-soft); opacity: 1; }
-.chart-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-opt.on, .chart-opt:has(input:checked) { box-shadow: var(--frame), 0 0 0 2px var(--gold), 0 0 20px rgba(242,184,75,.3); opacity: 1; filter: none; }
+.chart-name { font: 13px/1.2 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-name b { font-weight: 700; }
 .chart-name .tag { display: none; }
-.chart-nums { font-size: 10.5px; line-height: 1.3; color: var(--text-3); font-variant-numeric: tabular-nums; word-spacing: 1px; }
-.bars { display: flex; align-items: flex-end; gap: 2px; height: 34px; }
-.bars i { flex: 1; background: var(--text-3); border-radius: 2px 2px 0 0; min-height: 2px; }
-.chart-opt.on .bars i, .chart-opt:has(input:checked) .bars i { background: var(--gold); }
+.chart-nums { font: 10.5px/1.3 var(--serif); color: #6d4f2a; font-variant-numeric: tabular-nums; word-spacing: 1px; }
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 34px; border-bottom: 1px solid rgba(80,50,20,.45); }
+.bars i { flex: 1; background: rgba(110,72,30,.35); border-radius: 2px 2px 0 0; min-height: 2px; }
+.chart-opt.on .bars i, .chart-opt:has(input:checked) .bars i { background: linear-gradient(180deg, #6b4520, #4a2e12); }
 
 /* ---------- lobby ---------- */
 .lobby { max-width: 680px; margin: 0 auto; padding: 32px 18px 60px; }
@@ -508,34 +535,44 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 
 /* collection chips */
 .gchip { position: relative; display: inline-flex; }
-.pcard.tile { --w: 24px; height: 30px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--ivory), inset 0 0 0 2.2px rgba(150,115,50,.28), 0 1px 3px rgba(0,0,0,.35); }
-.pcard.tile .gem { width: 17px; height: 17px; }
+.pcard.tile { --w: 24px; height: 30px; border-radius: 5px; --frame: inset 0 0 0 1px rgba(255,255,255,.07), 0 1px 3px rgba(0,0,0,.45); }
+.pcard.tile .gem { width: 19px; height: 19px; filter: drop-shadow(0 0 2px color-mix(in srgb, var(--gc) 55%, transparent)); }
 .gchip .badge-n { position: absolute; right: -9px; bottom: -6px; z-index: 2; padding: 1px 5px; border-radius: 99px; font: 800 11px/1.25 var(--font); font-variant-numeric: tabular-nums; background: var(--ink-1); color: var(--text); border: 1px solid var(--line-2); }
 .gchip .badge-n::before { content: '×'; font-weight: 600; opacity: .7; }
 .gchip:has(.badge-n) { margin-right: 8px; }
-.pcard.lchip, .pcard.mchip { --w: auto; width: auto; height: 30px; flex-direction: row; gap: 5px; padding: 0 8px; border-radius: 7px; border: 0; color: #fff; font-size: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.35); white-space: nowrap; }
-.pcard.lchip .k { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
-.pcard.lchip b { font-variant-numeric: tabular-nums; }
-.pcard.lchip .lk { font-size: 11px; opacity: .8; }
-.pcard.lchip.loan { background: #6a2230; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
-.pcard.lchip.invest { background: #105a52; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
-.pcard.mchip { background: linear-gradient(170deg, var(--ivory), var(--ivory-2)); color: var(--card-ink); }
-.pcard.mchip .ic { width: 14px; height: 14px; color: #b9801d; }
+.pcard.lchip, .pcard.mchip { --w: auto; width: auto; height: 30px; flex-direction: row; gap: 5px; padding: 0 8px; border-radius: 7px; border: 1px solid rgba(0,0,0,.55); font-size: 12px; white-space: nowrap; }
+.pcard.lchip { color: var(--parch-ink); background: linear-gradient(170deg, var(--parch), var(--parch-2)); --frame: inset 0 0 0 2px var(--frame-green), inset 0 0 0 2.8px rgba(214,170,100,.75), 0 1px 3px rgba(0,0,0,.4); }
+.pcard.lchip .k { font: 600 9.5px/1 var(--serif); letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.pcard.lchip b { font: 700 13px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.pcard.lchip .lk { font-size: 11px; opacity: .75; }
+.pcard.mchip { color: #f3e3c6; background: radial-gradient(ellipse at 50% 35%, var(--burgundy), var(--burgundy-2)); --frame: inset 0 0 0 2px var(--burgundy-2), inset 0 0 0 2.8px var(--brass-line), 0 1px 3px rgba(0,0,0,.4); }
+.pcard.mchip b { font: 700 13px/1 var(--serif); }
+.pcard.mchip .ic { width: 14px; height: 14px; color: var(--gold); }
 
 /* missions */
 .missions-zone { grid-area: missions; }
 .mission-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pcard.mission { --w: auto; width: auto; height: auto; min-height: 92px; padding: 10px 6px 8px; justify-content: space-between; gap: 6px; border-radius: 10px;
-  box-shadow: inset 0 0 0 3px var(--ivory), inset 0 0 0 4px rgba(150,115,50,.28), 0 2px 5px rgba(0,0,0,.35); }
+/* burgundy, as printed: name, line drawing, gems, coins */
+.pcard.mission { container-type: inline-size; --w: auto; width: auto; height: auto; min-height: 92px; padding: 9px 6px 8px; justify-content: space-between; gap: 4px; border-radius: 10px;
+  color: #f3e3c6; background: radial-gradient(ellipse 90% 70% at 50% 38%, #7a2131 0%, var(--burgundy) 45%, var(--burgundy-2) 100%);
+  --frame: inset 0 0 0 3px var(--burgundy-2), inset 0 0 0 4px var(--brass-line), inset 0 0 18px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.45); }
+.pcard.mission .mname { font: 600 10px/1 var(--serif); letter-spacing: .14em; text-transform: uppercase; color: #e8c88f; }
+.pcard.mission .orn { width: 40px; height: 16px; color: #d9b072; opacity: .85; margin-bottom: -1px; }
 .pcard.mission .req { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
-.pcard.mission .req .gem { width: 20px; height: 20px; }
-.pcard.mission .reward { font: 700 19px/1 var(--serif); color: #8a5d10; font-variant-numeric: tabular-nums; }
+.pcard.mission .req .gem { width: 21px; height: 21px; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.5)); }
+.pcard.mission .reward { display: flex; flex-direction: column; align-items: center; gap: 1px; color: #f6e2b8; }
+.pcard.mission .reward b { font: 700 19px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.pcard.mission .reward span { font: 600 7.5px/1 var(--serif); letter-spacing: .14em; text-transform: uppercase; opacity: .75; }
+@container (max-width: 74px) {
+  .pcard.mission .orn, .pcard.mission .reward span { display: none; }
+  .pcard.mission .mname { font-size: 8.5px; letter-spacing: .06em; }
+}
 .pcard.mission .prog { position: absolute; top: -8px; right: -6px; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: var(--good); color: #062014; }
 /* any colours (the printed cards' ? slots): the gems of one colour grouped on a tint */
 .pcard.mission.any .req { gap: 2px; align-items: center; }
-.pcard.mission .anyg { display: inline-flex; gap: 1px; padding: 2px; border-radius: 6px; background: rgba(150,115,50,.18); }
-.pcard.mission .slot { display: grid; place-items: center; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px dashed rgba(120,88,30,.6); border-radius: 5px; font: normal 700 10px/1 system-ui, sans-serif; color: rgba(120,88,30,.85); }
-.pcard.mission .req-note { margin-top: -3px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5d10; }
+.pcard.mission .anyg { display: inline-flex; gap: 1px; padding: 2px; border-radius: 6px; background: rgba(0,0,0,.25); }
+.pcard.mission .slot { display: grid; place-items: center; width: 18px; height: 18px; box-sizing: border-box; border: 1.5px dashed rgba(232,200,143,.6); border-radius: 5px; font: normal 700 10px/1 var(--serif); color: #e8c88f; }
+.pcard.mission .req-note { margin-top: -2px; font: 600 8.5px/1.1 var(--serif); letter-spacing: .1em; text-transform: uppercase; color: #e8c88f; opacity: .85; }
 
 /* the auction */
 .stage { grid-area: stage; display: flex; flex-direction: column; }
@@ -544,7 +581,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
    padding keeps their room. */
 .stage-row { --label-gap: 8px; --label-h: 16px; flex: 1; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 8px 0 calc(4px + var(--label-gap) + var(--label-h)); }
 .lot-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.lot-slot.live .pcard.lot { box-shadow: inset 0 0 0 3px rgba(255,255,255,.75), inset 0 0 0 4.7px rgba(0,0,0,.25), 0 0 0 3px var(--gold), 0 0 30px rgba(242,184,75,.35); }
+.lot-slot.live .pcard.lot { box-shadow: var(--frame), 0 0 0 3px var(--gold), 0 0 30px rgba(242,184,75,.35); }
 .lot-wrap { position: relative; }
 .stage-arrow { color: var(--gold); display: inline-flex; }
 .stage-arrow.off { visibility: hidden; }
@@ -552,7 +589,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .offer { display: flex; gap: 12px; }
 .offer.idle { opacity: .6; }
 .offer-slot { position: relative; display: flex; flex-direction: column; align-items: center; }
-.offer-slot.stake .pcard { box-shadow: inset 0 0 0 4px var(--ivory), inset 0 0 0 5px rgba(150,115,50,.28), 0 0 0 3px var(--gold), 0 0 22px rgba(242,184,75,.3); }
+.offer-slot.stake .pcard { box-shadow: var(--frame), 0 0 0 3px var(--gold), 0 0 22px rgba(242,184,75,.3); }
 .slot-label { position: absolute; top: calc(100% + var(--label-gap)); left: 50%; transform: translateX(-50%); line-height: var(--label-h);
   font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
 .offer-slot.stake .slot-label { color: var(--gold-2); }
@@ -586,14 +623,14 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .vslot, .vzero { position: relative; width: 26px; height: 32px; border-radius: 6px; flex-shrink: 0; }
 .vslot { border: 1.5px dashed rgba(255,255,255,.14); }
 .vzero { border: 0; } /* as wide as a step: the chart's columns line up below */
-.pcard.vslot { --w: 26px; height: 32px; border: 1px solid rgba(60,40,10,.35); border-radius: 6px; box-shadow: inset 0 0 0 2px var(--ivory), inset 0 0 0 2.8px rgba(150,115,50,.25), 0 1px 3px rgba(0,0,0,.35); }
-.pcard.vslot .gem { width: 17px; height: 17px; }
+.pcard.vslot { --w: 26px; height: 32px; border: 1px solid rgba(0,0,0,.6); border-radius: 6px; --frame: inset 0 0 0 1px rgba(255,255,255,.07), 0 1px 3px rgba(0,0,0,.45); }
+.pcard.vslot .gem { width: 19px; height: 19px; filter: drop-shadow(0 0 2px color-mix(in srgb, var(--gc) 55%, transparent)); }
 .vslot::after, .vzero::after { content: attr(data-v); position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); font-size: 10.5px; font-weight: 600; color: #67768d; font-variant-numeric: tabular-nums; }
 /* the chart below has every value, in line with the steps: a track labels
    only where its colour stands and the step a reveal would take it to */
 .vrow:not(.vplot) .vslot:not(.cur):not(.next):not(.fin)::after, .vrow:not(.vplot) .vzero:not(.cur)::after { visibility: hidden; }
 .vslot.cur::after, .vzero.cur::after { color: var(--text); font-weight: 800; }
-.pcard.vslot.cur { box-shadow: inset 0 0 0 2px var(--ivory), 0 0 0 2px var(--text-2), 0 1px 3px rgba(0,0,0,.35); }
+.pcard.vslot.cur { box-shadow: var(--frame), 0 0 0 2px var(--text-2); }
 .vslot.next { border-color: rgba(255,255,255,.3); }
 .vslot.next::after { color: var(--text-3); }
 .vval { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
@@ -730,8 +767,8 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .hand-zone.pick { background: var(--gold-soft) !important; box-shadow: inset 0 0 0 1.5px var(--gold); }
 .fan.pick { gap: 12px; padding-bottom: 20px; }
 .fan.pick .pcard + .pcard { margin-left: 0; }
-.fan.pick .pcard { cursor: pointer; transform: none; box-shadow: inset 0 0 0 calc(var(--w) * .045) var(--ivory), 0 0 0 3px var(--gold), 0 8px 18px rgba(0,0,0,.45); animation: lift 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * .15s + .3s); }
-.fan.pick .pcard:hover, .fan.pick .pcard:focus-visible { animation: none; transform: translateY(-12px) scale(1.06); box-shadow: inset 0 0 0 calc(var(--w) * .045) var(--ivory), 0 0 0 3px var(--gold-2), 0 0 26px rgba(242,184,75,.55); outline: none; }
+.fan.pick .pcard { cursor: pointer; transform: none; box-shadow: var(--frame), 0 0 0 3px var(--gold), 0 8px 18px rgba(0,0,0,.45); animation: lift 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * .15s + .3s); }
+.fan.pick .pcard:hover, .fan.pick .pcard:focus-visible { animation: none; transform: translateY(-12px) scale(1.06); box-shadow: var(--frame), 0 0 0 3px var(--gold-2), 0 0 26px rgba(242,184,75,.55); outline: none; }
 @keyframes lift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 .pcard .effect { position: absolute; left: 50%; bottom: -12px; transform: translateX(-50%); padding: 2px 7px; border-radius: 99px; background: var(--ink-1); border: 1px solid var(--gold); color: var(--gold-2); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .sent { pointer-events: none; opacity: .55; transition: opacity .15s; }
@@ -791,10 +828,10 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .hx-main { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 13.5px; color: var(--text-2); }
 .hx-what { min-width: 0; flex: 1; }
 .hx-what b { color: var(--text); }
-.hx-lot { --w: 18px; padding: 0; gap: 0; flex-shrink: 0; }
-.hx-lot b { font: 700 9px/1 var(--font); color: #fff; }
+.pcard.hx-lot { --w: 18px; padding: 0; gap: 0; flex-shrink: 0; justify-content: center; border-radius: 3px; --frame: inset 0 0 0 1.5px var(--frame-green), 0 1px 2px rgba(0,0,0,.4); }
+.hx-lot b { font: 700 9px/1 var(--serif); color: var(--parch-ink); }
 .pcard.hx-lot .pips { flex-direction: column; gap: 2px; margin: 0; }
-.pcard.hx-lot .pips i { width: 6px; height: 6px; }
+.pcard.hx-lot .pips i { width: 6px; height: 6px; background: var(--parch-ink); }
 .hx-gems { display: inline-flex; gap: 1px; vertical-align: -3px; }
 .hx-gems .gem { width: 15px; height: 15px; }
 .hx-coin { display: inline-flex; align-items: center; gap: 3px; vertical-align: -1px; }
@@ -1149,21 +1186,25 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
    steps above, as tall as the coins per gem. Each colour's gem stands on the
    column it is at now; the occupied columns are gold. */
 .chart-tag { font-size: 12px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
-.vrow.vplot { --bar-max: 40px; align-items: end; padding: 8px 0 0; margin-top: 2px; border-top: 1px solid rgba(255,255,255,.06); }
-.vp-axis { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px; line-height: 1.15; color: var(--text-3); padding: 2px 0 1px; }
+/* drawn on parchment, as the printed value chart (the side padding is taken
+   back by the margins, so the columns stay in line with the steps above) */
+.vrow.vplot { --bar-max: 40px; align-items: end; padding: 8px 10px 2px; margin: 4px -10px 0; border-radius: 10px; color: var(--parch-ink);
+  background: radial-gradient(ellipse 85% 75% at 50% 40%, var(--parch) 0%, var(--parch-2) 70%, var(--parch-3) 100%);
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.45), inset 0 0 0 3px #e9b9a0, inset 0 0 14px rgba(120,66,14,.35); }
+.vp-axis { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; font: 600 10px/1.15 var(--serif); letter-spacing: .04em; text-transform: uppercase; color: #6d4f2a; padding: 2px 0 3px; }
 .vp-cols { display: flex; gap: 3px; align-items: flex-end; }
 .vp-col { width: 26px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: calc(var(--bar-max) + 62px); }
 .vp-marks { display: flex; flex-wrap: wrap-reverse; justify-content: center; align-content: flex-start; gap: 1px 2px; width: 100%; margin-bottom: 1px; }
 .vp-mark { display: inline-flex; }
-.vp-mark .gem { width: 11px; height: 11px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
-.vp-v { font-size: 10.5px; font-weight: 700; line-height: 1.25; color: #7d8ca2; font-variant-numeric: tabular-nums; }
-.vp-bar { display: block; width: 100%; height: calc(var(--h) * var(--bar-max)); min-height: 2px; border-radius: 4px 4px 0 0; background: #2c3b51; }
-.vp-n { width: calc(100% + 3px); text-align: center; font-size: 10px; font-weight: 600; line-height: 1.5; color: var(--text-3); border-top: 1px solid var(--line-2); font-variant-numeric: tabular-nums; }
-.vp-col.occ .vp-bar { background: linear-gradient(180deg, #dfe6f0, #9aa8bc); }
-.vp-col.occ .vp-v { color: var(--text); }
-.vp-col.aim .vp-bar, .vp-col.rp-next .vp-bar { outline: 2px dashed var(--gold); outline-offset: 1px; }
+.vp-mark .gem { width: 12px; height: 12px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+.vp-v { font: 700 11px/1.25 var(--serif); color: #7a5a33; font-variant-numeric: tabular-nums; }
+.vp-bar { display: block; width: 100%; height: calc(var(--h) * var(--bar-max)); min-height: 2px; border-radius: 3px 3px 0 0; background: rgba(110,72,30,.22); }
+.vp-n { width: calc(100% + 3px); text-align: center; font: 600 10px/1.5 var(--serif); color: #7a5a33; border-top: 1px solid rgba(80,50,20,.45); font-variant-numeric: tabular-nums; }
+.vp-col.occ .vp-bar { background: linear-gradient(180deg, #6b4520, #4a2e12); }
+.vp-col.occ .vp-v { color: var(--parch-ink); }
+.vp-col.aim .vp-bar, .vp-col.rp-next .vp-bar { outline: 2px dashed #b07408; outline-offset: 1px; }
 .vp-col.aim .vp-v, .vp-col.rp-next .vp-v { margin-bottom: 3px; }
-.vp-col.aim .vp-v, .vp-col.rp-next .vp-v { color: var(--gold-2); }
+.vp-col.aim .vp-v, .vp-col.rp-next .vp-v { color: #9a5f00; }
 .vp-note { font-size: 12px; color: var(--text-2); margin-top: 6px; }
 /* all six of a colour revealed: the sixth gem stands where the value would be */
 .vslot.sixth { position: absolute; right: 10px; top: 4px; }
@@ -1266,7 +1307,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .rp-bid.won .num { color: var(--gold-2); }
 .rp-throws { display: grid; gap: 2px; margin-top: 4px; }
 .rp-mission { position: relative; display: grid; }
-.rp-mission.claimed .pcard.mission { box-shadow: inset 0 0 0 3px var(--ivory), 0 0 0 3px var(--gold), 0 0 18px rgba(242,184,75,.4); }
+.rp-mission.claimed .pcard.mission { box-shadow: var(--frame), 0 0 0 3px var(--gold), 0 0 18px rgba(242,184,75,.4); }
 .rp-claim { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); z-index: 2; padding: 1px 7px; border-radius: 99px; background: var(--gold); color: var(--gold-ink); font-size: 11px; font-weight: 800; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .rp-legend { font-size: 12px; color: var(--text-3); margin-top: 10px; line-height: 1.45; }
 /* Parts kept at the height of their tallest round (pinReplay) start at the top
@@ -4266,19 +4307,54 @@ const Config = __modules["src/game/config.ts"];
 const { ICON } = __modules["src/client/ui/icons.ts"];
                                                                                                                    
 
-// Gems differ by shape as well as colour (colour-blind players, grayscale):
-// blue = round, green = square (emerald cut), pink = heart, purple = triangle,
-// yellow = diamond. Drawn once as SVG symbols (main.ts puts them in the page)
-// and referenced with <use>.
-const GEM_SHAPES                                = {
-  blue: ['M12 2.2a9.8 9.8 0 1 0 0 19.6a9.8 9.8 0 1 0 0-19.6z', 'M12 5.6a6.4 6.4 0 0 0-6.1 4.5h12.2A6.4 6.4 0 0 0 12 5.6z'],
-  green: ['M6.6 2.8h10.8l3.8 3.8v10.8l-3.8 3.8H6.6l-3.8-3.8V6.6z', 'M7.7 6.2h8.6l1.4 1.4v3.1H6.3V7.6z'],
-  pink: ['M12 21.2 3.5 12.8C1 10.3 1.3 6.3 4.2 4.6c2.4-1.4 5.5-.8 7.8 1.9 2.3-2.7 5.4-3.3 7.8-1.9 2.9 1.7 3.2 5.7.7 8.2z', 'M5.3 6.6c1.6-.9 3.7-.5 5.2 1.3L12 9.6l1.5-1.7c1.5-1.8 3.6-2.2 5.2-1.3.9.5 1.4 1.4 1.5 2.4H3.8c.1-1 .6-1.9 1.5-2.4z'],
-  purple: ['M12 1.8 23 21.2H1z', 'M12 7.4 7.2 15.6h9.6z'],
-  yellow: ['M12 1 23 12 12 23 1 12z', 'M12 5.2 5.2 12h13.6z'],
+// Gems differ by shape as well as colour (colour-blind players, grayscale),
+// the shapes of the printed gem cards: blue = round, green = marquise (a
+// pointed oval), pink = pentagon, purple = triangle (point down), yellow =
+// square. Each is a cut stone: its outline, a table (the outline shrunk
+// towards its centre) and one facet per side between them, lit from the top
+// left. Drawn once as SVG symbols (main.ts puts them in the page) and
+// referenced with <use>.
+                           
+const ring = (n        , r        , c    , from = -90)       => Array.from({ length: n }, (_, i) => {
+  const a = ((from + (360 / n) * i) * Math.PI) / 180;
+  return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)];
+});
+const GEM_CUTS                                                                 = {
+  blue: { outline: 'M12 1.6a10.4 10.4 0 1 0 0 20.8a10.4 10.4 0 1 0 0-20.8z', pts: ring(10, 10.4, [12, 12]), c: [12, 12], k: 0.5 },
+  green: { outline: 'M12 1.4Q25.5 12 12 22.6Q-1.5 12 12 1.4z', pts: [[12, 1.4], [17.06, 6.7], [18.75, 12], [17.06, 17.3], [12, 22.6], [6.94, 17.3], [5.25, 12], [6.94, 6.7]], c: [12, 12], k: 0.42 },
+  pink: { pts: ring(5, 10.6, [12, 12.8]), c: [12, 12.8], k: 0.5 },
+  purple: { pts: [[1.6, 3.6], [22.4, 3.6], [12, 21.6]], c: [12, 9.6], k: 0.45 },
+  yellow: { pts: [[2.8, 2.8], [21.2, 2.8], [21.2, 21.2], [2.8, 21.2]], c: [12, 12], k: 0.52 },
 };
-const gemSymbols = () => `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>${Object.entries(GEM_SHAPES).map(([g, [d, hi]]) => `
-  <symbol id="gem-${g}" viewBox="0 0 24 24"><path d="${d}" fill="currentColor" stroke="rgba(20,14,4,.55)" stroke-width="1.3" stroke-linejoin="round"/><path d="${hi}" fill="#fff" opacity=".42"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".7" stroke-linejoin="round" transform="translate(12 12) scale(.8) translate(-12 -12)"/></symbol>`).join('')}</defs></svg>`;
+const LIGHT     = [-0.55, -0.83];
+const f1 = (n        ) => +n.toFixed(2);
+const poly = (pts      ) => `M${pts.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}z`;
+function cut(g     ) {
+  const { outline, pts, c, k } = GEM_CUTS[g];
+  const inner = pts.map(([x, y])     => [c[0] + (x - c[0]) * k, c[1] + (y - c[1]) * k]);
+  const edge = 'stroke="#fff" stroke-opacity=".3" stroke-width=".45" stroke-linejoin="round"';
+  const facets = pts.map((p, i) => {
+    const q = pts[(i + 1) % pts.length];
+    let nx = q[1] - p[1], ny = p[0] - q[0];
+    const len = Math.hypot(nx, ny) || 1;
+    nx /= len; ny /= len;
+    if (nx * ((p[0] + q[0]) / 2 - c[0]) + ny * ((p[1] + q[1]) / 2 - c[1]) < 0) { nx = -nx; ny = -ny; }
+    const d = nx * LIGHT[0] + ny * LIGHT[1]; // 1: faces the light, -1: away from it
+    const fill = d > 0 ? `fill="#fff" fill-opacity="${f1(0.1 + 0.45 * d)}"` : `fill="#000" fill-opacity="${f1(0.04 + 0.24 * -d)}"`;
+    return `<path d="${poly([p, q, inner[(i + 1) % pts.length], inner[i]])}" ${fill} ${edge}/>`;
+  }).join('');
+  const o = outline || poly(pts);
+  // a glint near the table's top-left corner
+  const tl = inner.reduce((a, b) => (b[0] + b[1] < a[0] + a[1] ? b : a));
+  const [gx, gy] = [tl[0] + (c[0] - tl[0]) * 0.3, tl[1] + (c[1] - tl[1]) * 0.3];
+  return `<path d="${o}" fill="currentColor"/><path d="${o}" fill="url(#gem-sheen)"/>${facets}
+    <path d="${poly(inner)}" fill="#fff" fill-opacity=".26" ${edge}/>
+    <path d="M${f1(gx)} ${f1(gy - 1.8)}l.45 1.35 1.35.45-1.35.45-.45 1.35-.45-1.35-1.35-.45 1.35-.45z" fill="#fff" opacity=".9"/>
+    <path d="${o}" fill="none" stroke="#0c0716" stroke-opacity=".6" stroke-width="1.1" stroke-linejoin="round"/>`;
+}
+const gemSymbols = () => `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="gem-sheen" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".2"/></linearGradient>
+  ${Config.GEM_TYPES.map((g) => `<symbol id="gem-${g}" viewBox="0 0 24 24">${cut(g)}</symbol>`).join('')}</defs></svg>`;
 const gem = (g            , cls = '') => (g
   ? `<svg class="gem ${g} ${cls}" viewBox="0 0 24 24" role="img" aria-label="${g} gem"><title>${g}</title><use href="#gem-${g}"/></svg>`
   : `<span class="gem empty ${cls}"></span>`);
@@ -4297,16 +4373,30 @@ const deck = (count        , kind        , label        , key        ) => `
     <span class="count" aria-hidden="true">${count}</span><span class="sr-only">${label}: ${count} left</span>
   </div></div>`;
 
+// Auction cards are parchment in a green frame, as printed: the kind, a line
+// drawing, a word over the number, the number, its unit. Smaller cards drop
+// the word, then the drawing and the unit (container queries in style.css).
+const lineArt = (p        ) => `<svg class="lot-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const LOT_ART = {
+  // a folded map, a dotted route to an X
+  treasure: lineArt('<path d="M2.5 5.5 8.5 3.5l7 2 6-2v15l-6 2-7-2-6 2z"/><path d="M8.5 3.5v15M15.5 5.5v15"/><path d="M5 15.5c1.2-2.6 2.7-.9 4.6-2.7 1.6-1.5 2.6-3.6 5.1-3.3" stroke-dasharray="1.2 1.8"/><path d="m16.8 7.8 2.6 2.6m0-2.6-2.6 2.6"/>'),
+  // a stack of coins and one coin
+  loan: lineArt('<ellipse cx="8.5" cy="5.5" rx="5" ry="2"/><path d="M3.5 5.5v3c0 1.1 2.2 2 5 2s5-.9 5-2v-3M3.5 8.5v3c0 1.1 2.2 2 5 2M3.5 11.5v3c0 1.1 2.2 2 5 2M3.5 14.5v3c0 1.1 2.2 2 5 2"/><circle cx="16" cy="15" r="5.5"/><path d="m16 12.2 2.4 2.8-2.4 2.8-2.4-2.8z"/>'),
+  // an open hand under a coin and rising bars
+  invest: lineArt('<circle cx="8" cy="6.5" r="3.2"/><path d="M8 5v3"/><path d="M14.5 9.5v-2M17.5 9.5v-4M20.5 9.5v-6"/><path d="M2 14.5h3.2l3.3-1.6c1-.5 2.1-.4 3 .2l2.3 1.4c.8.5.4 1.7-.5 1.7H9.5"/><path d="M5.2 19.5h7.6l7.7-4.2c.9-.5.7-1.9-.3-2l-.6-.1c-.4 0-.8.1-1.1.3l-3.7 2"/>'),
+};
+const lotFace = (kind                      , word        , amt        , unit        ) =>
+  `<div class="kind">${kind === 'invest' ? 'Invest' : kind === 'loan' ? 'Loan' : 'Treasure'}</div>${LOT_ART[kind]}<div class="rule">${word}</div><div class="amt">${amt}</div><div class="amt-label">${unit}</div>`;
 // extra: attributes for the card; help: add the "?" button that explains loans/investments.
 function lotCard(lot                , size = '', extra = '', help = false) {
   if (!lot) return `<div class="pcard lot-empty slot-empty ${size}" ${extra}></div>`;
   if (lot.kind === 'treasure') {
     const n = lot.effectiveGems ?? lot.gems;
-    return `<div class="pcard lot treasure ${size}" ${extra} title="Treasure: win ${n} gem${n > 1 ? 's' : ''} from the offer"><div class="kind">Treasure</div><div class="pips">${'<i></i>'.repeat(lot.gems)}</div><div class="amt-label">${n < lot.gems ? 'only 1 gem left' : `${n} gem${n > 1 ? 's' : ''}`}</div></div>`;
+    return `<div class="pcard lot treasure ${size}" ${extra} title="Treasure: win ${n} gem${n > 1 ? 's' : ''} from the offer">${lotFace('treasure', 'auction', String(n), n < lot.gems ? 'only 1 left' : n > 1 ? 'gems' : 'gem')}</div>`;
   }
   const q = help ? '<button class="lot-help" id="lotHelp" aria-label="What does this card do?" title="What does this card do?">?</button>' : '';
-  if (lot.kind === 'loan') return `<div class="pcard lot loan ${size}" ${extra} title="Loan: take ${lot.amount} now, repay ${lot.amount} at the end"><div class="kind">Loan</div><div class="amt">${lot.amount}</div><div class="amt-label">now · repay at end</div>${q}</div>`;
-  return `<div class="pcard lot invest ${size}" ${extra} title="Invest: your bid is locked here and returned with +${lot.amount} at the end"><div class="kind">Invest</div><div class="amt">+${lot.amount}</div><div class="amt-label">bonus at end</div>${q}</div>`;
+  if (lot.kind === 'loan') return `<div class="pcard lot loan ${size}" ${extra} title="Loan: take ${lot.amount} now, repay ${lot.amount} at the end">${lotFace('loan', 'borrow', String(lot.amount), 'repay at end')}${q}</div>`;
+  return `<div class="pcard lot invest ${size}" ${extra} title="Invest: your bid is locked here and returned with +${lot.amount} at the end">${lotFace('invest', 'return', `+${lot.amount}`, 'bonus at end')}${q}</div>`;
 }
 
 // What a loan / investment card does, with a worked example.
@@ -4339,6 +4429,14 @@ const missionGems = (m         ) => (Config.isAnyMission(m)
 const anyNote = (groups                   ) => (groups.length === 1 ? 'same' : groups.every((n) => n === 1) ? 'different' : groups.every((n) => n === 2) ? `${groups.length} pairs` : '');
 /** A mission in a sentence: its gems, or its words for any colours. */
 const missionInline = (m         ) => (Config.isAnyMission(m) ? `the ${Config.missionName(m)} (${missionText(m)})` : missionGems(m));
+// Mission cards are burgundy, as printed: the piece's name and a line drawing
+// of it (a pendant's chain, a crown, a shield), the gems, the coins it scores.
+const ornament = (p        ) => `<svg class="orn" viewBox="0 0 40 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const ORNAMENTS                         = {
+  pendant: ornament('<path d="M3 2Q9 13.5 20 13.5T37 2" stroke-width="1.9" stroke-dasharray="0 2.9"/><circle cx="20" cy="13.4" r="1.7"/>'),
+  crown: ornament('<path d="M6 14.5V4.5l7 5.5 7-8 7 8 7-5.5v10z"/><circle cx="6" cy="3" r=".9"/><circle cx="20" cy=".9" r=".7"/><circle cx="34" cy="3" r=".9"/>'),
+  shield: ornament('<path d="M13 2.5h14l.8 2.6V8.7c0 2.9-3.9 5.2-7.8 6.3-3.9-1.1-7.8-3.4-7.8-6.3V5.1z"/><path d="M20 4.5v8.5M15.5 7.5h9"/><path d="M9 6H4M36 6h-5" stroke-dasharray="0 2.4"/>'),
+};
 function missionCard(m         , me                   ) {
   const { have, size } = Config.missionProgress(m, me ? me.gems : Config.gemRecord(() => 0));
   const name = Config.missionName(m);
@@ -4347,7 +4445,8 @@ function missionCard(m         , me                   ) {
   const said = `${name[0].toUpperCase()}${name.slice(1)}: ${missionText(m)}${any}. The first to hold ${any ? 'them' : 'these'} in their collection scores ${m.reward} at the end.`;
   return `<div class="pcard mission ${any ? 'any' : ''}" data-k="m:${m.id}" title="${said}">
     <span class="sr-only">${said}${have ? ` You have ${have} of the ${size} gems.` : ''}</span>
-    <div class="req" aria-hidden="true">${missionGems(m)}</div>${note ? `<div class="req-note" aria-hidden="true">${note}</div>` : ''}<div class="reward" aria-hidden="true">${m.reward}</div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems" aria-hidden="true">${have}/${size}</div>` : ''}</div>`;
+    <div class="mname" aria-hidden="true">${name}</div>${ORNAMENTS[name] || ''}
+    <div class="req" aria-hidden="true">${missionGems(m)}</div>${note ? `<div class="req-note" aria-hidden="true">${note}</div>` : ''}<div class="reward" aria-hidden="true"><b>${m.reward}</b><span>coins</span></div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems" aria-hidden="true">${have}/${size}</div>` : ''}</div>`;
 }
 
 // Won gems as a chip per colour (a tile + count), then loans, investments, missions.
