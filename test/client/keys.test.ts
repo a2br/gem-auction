@@ -89,13 +89,16 @@ test('reveal: 1 to N pick a card from the left, nothing past the hand', () => {
   assert.deepStrictEqual(press('1', reveal(3), { shift: true }), { cmd: 'reveal', arg: 0 });
 });
 
-test('table keys: H history, ? shortcuts, also from the bid box', () => {
+test('table keys: H history, M sound, ? shortcuts, also from the bid box', () => {
   const contexts: Partial<KeyContext>[] = [{}, BID, IN_BOX, RPS, reveal(2), { focus: 'button' }];
   for (const ctx of contexts) {
     assert.deepStrictEqual(press('h', ctx), { cmd: 'toggle', arg: 'drawer' });
+    assert.deepStrictEqual(press('m', ctx), { cmd: 'sound' });
     assert.deepStrictEqual(press('?', ctx, { shift: true }), { cmd: 'toggle', arg: 'keys' });
   }
   assert.strictEqual(press('h', {}, { repeat: true }), null, 'holding H does not flicker the drawer');
+  assert.strictEqual(press('m', {}, { repeat: true }), null, 'holding M does not flicker the sound');
+  assert.strictEqual(press('m', { focus: 'field' }), null, 'M in a text box is a letter');
   assert.strictEqual(press('c', {}), null, 'no C: the value chart is always on the board');
 });
 
@@ -176,5 +179,5 @@ test('pass-the-device screen: Enter or Space once it has been seen, Esc cancels 
 
 test('the shortcut list covers every key resolve() knows', () => {
   const listed = SHEET.flatMap(([, rows]) => rows.flatMap(([keys]) => keys)).join(' ');
-  for (const k of ['0–9', '↑', '↓', 'Enter', 'R', 'P', 'S', '1–5', 'H', '?', 'Esc']) assert.ok(listed.includes(k), k);
+  for (const k of ['0–9', '↑', '↓', 'Enter', 'R', 'P', 'S', '1–5', 'H', 'M', '?', 'Esc']) assert.ok(listed.includes(k), k);
 });

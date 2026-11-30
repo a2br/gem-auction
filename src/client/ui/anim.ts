@@ -8,8 +8,12 @@
 // moves is drawn by temporary copies flying from its old place, while the real
 // card in the new table stays hidden until they land. Every effect ends on
 // exactly what the table shows, so nothing snaps when it finishes.
+//
+// Sounds are cued on the same timeline (T.sound, set by the page), so they
+// keep pace with the speed setting and stop with the animations.
 
 import type { Gem, LastAuction, Lot, PlayerView, Rps, RpsThrow, View } from '../../game/types.ts';
+import type { Sfx, SfxOptions } from './sound.ts';
 
 const EMOJI: Record<Rps, string> = { rock: '✊', paper: '✋', scissors: '✌️' };
 
@@ -71,7 +75,7 @@ interface Ctx {
 /** Between two views of the same game. */
 interface Step extends Ctx { P: View }
 
-export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => string }) {
+export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => string; sound: (name: Sfx, o?: SfxOptions) => void }) {
   let speed = 1;
   let layer: HTMLElement | null = null;
   let gen = 0;
@@ -90,6 +94,8 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
   const track = (a: Animation) => { anims.push(a); return a; };
   const at = (t: number, fn: () => void) => { const g = gen; timers.push(setTimeout(() => g === gen && fn(), ms(t))); };
   const rectOf = (x: Place): Box | null => (!x ? null : x instanceof Element ? x.getBoundingClientRect() : x);
+  /** A sound at time t. */
+  const cue = (t: number, name: Sfx, o?: SfxOptions) => at(t, () => T.sound(name, o));
 
   function hide(el: HTMLElement | null | undefined) {
     if (!el) return;
@@ -431,6 +437,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
         { transform: `translate(${dx}px, ${dy}px) scale(.5)`, opacity: 0 },
       ], { duration: ms(0.65), easing: 'ease-in-out' })).onfinish = () => c.remove();
     });
+    for (let i = 0; i < n; i++) cue(t + i * 0.08 + 0.55, 'coin', { gain: 0.8 });
   }
 
   // Caption along the bottom of the auction area, one at a time.
@@ -590,6 +597,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
       } else if (P.phase === 'rps') {
         if (la.rpsHistory && la.rpsHistory.length) throws(t, la.rpsHistory[la.rpsHistory.length - 1], N.players);
         banner(t + 0.9, `${c.name(la.winner)} wins ${lotName(la.lot)} for <b>${la.bid}</b> at rock-paper-scissors`, 2.6);
+        cue(t + 0.9, 'knock');
         t += 2.0;
       }
       enter(t, $('last'), 0.4, 'translateY(6px)');
@@ -612,6 +620,8 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
   // the end it fades out over what the slot now shows, which is often that
   // very token.
   function revealBids(t: number, bids: Record<string, number>, winner: string | null, tied: string[] | null) {
+    Object.keys(bids).forEach((_, i) => cue(t + 0.45 + i * 0.14, 'flip', { gain: 0.8 }));
+    if (winner) cue(t + 1.2, 'knock');
     Object.keys(bids).forEach((pid, i) => at(t, () => {
       const slot = $(`bid:${pid}`);
       if (!slot || !layer) return;
@@ -649,6 +659,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
   }
 
   function throws(t: number, picks: RpsThrow[] | undefined, players: PlayerView[]) {
+    if (picks && picks.length) cue(t, 'whoosh');
     (picks || []).forEach((pk, i) => {
       const p = players.find((x) => x.name === pk.name);
       if (p) bubble(t + i * 0.08, $(`bid:${p.id}`) || $(`seat:${p.id}`), EMOJI[pk.choice] || '?');
@@ -667,6 +678,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     const coinsEl = $(`coins:${w}`);
     const bank = c.old('lot') || c.cur('lot');
 
+    cue(t, 'card');
     if (lot.kind === 'treasure') {
       fly(t, bank, $(`seat:${w}`), { html: T.lotCard(lot), vanish: true, hold: true, hideTarget: false, dur: 0.8 });
     } else {
@@ -686,7 +698,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     const from = la.taken.map(() => { const i = offer[0] ? 0 : 1; offer[i] = null; return i; });
     la.taken.forEach((gm, k) => {
       const st = stack(`cg:${w}:${gm}`, pw.gems[gm], 4);
-      fly(t + 0.45 + k * 0.25, c.old(`offer:${from[k]}`), st.next(), { hold: true, hideTarget: false, dur: 0.8, land: st.land });
+      fly(t + 0.45 + k * 0.25, c.old(`offer:${from[k]}`), st.next(), { hold: true, hideTarget: false, dur: 0.8, land: () => { st.land(); T.sound('gem', { gem: gm }); } });
     });
     // what is left slides to the first slot, then the deck fills the gaps
     let tr = t + 0.45 + la.taken.length * 0.25 + 0.6;
@@ -697,6 +709,8 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     for (let k = left.length; k < 2; k++) {
       if (!N.gemOffer[k]) continue;
       fly(tr + drawn * 0.22, c.old('gemdeck') || c.live('gemdeck'), $(`offer:${k}`), { back: 'gemback', dur: 0.75 });
+      cue(tr + drawn * 0.22, 'card', { gain: 0.7 });
+      cue(tr + drawn * 0.22 + 0.4, 'flip', { gain: 0.6 });
       drawn++;
     }
     const gemDeck = $('gemdeck');
@@ -717,8 +731,10 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     if (i < 0) i = Math.max(0, pw.handCount - 1);
     banner(t, `${c.name(w)} reveals a <b class="c-${gm}">${gm}</b> gem to the value display`, 2.2);
     const st = stack(`vd:${gm}`, P.valueDisplay[gm], Infinity, valueCounter(c, gm));
+    const n = P.valueDisplay[gm] + 1;
+    if (!pw.hand) cue(t + 0.65, 'flip', { gain: 0.6 });
     fly(t + 0.35, handCard(c, w, i), st.next(),
-      { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: st.land });
+      { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: () => { st.land(); T.sound('bell', { gem: gm, n }); } });
     moveMark(t + 1.35, c, gm);
     return t + 1.8;
   }
@@ -747,7 +763,8 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     for (const m of gone) {
       const owner = N.players.find((p) => p.missions.some((x) => x.id === m.id));
       if (!owner) continue;
-      if (!k) banner(t, `${c.name(owner.id)} completes a mission: <b>+${m.reward}</b> at the end`, 2.2);
+      if (!k) { banner(t, `${c.name(owner.id)} completes a mission: <b>+${m.reward}</b> at the end`, 2.2); cue(t + 0.2, 'mission'); }
+      cue(t + 0.4 + k * 0.35, 'card', { gain: 0.6 });
       fly(t + 0.4 + k * 0.35, c.old(`m:${m.id}`), $(`m:${m.id}`), { hold: true, dur: 0.9 });
       k++;
     }
@@ -760,6 +777,8 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     if (!N.lot) return t;
     banner(t, `Round ${N.round}: ${lotTitle(N.lot)} is up for auction`, 2.0);
     fly(t + 0.2, c.old('aucdeck') || c.live('aucdeck'), $('lot'), { back: 'aucback', dur: 0.9 });
+    cue(t + 0.2, 'card');
+    cue(t + 0.65, 'flip');
     const aucDeck = $('aucdeck');
     if (P) count(t + 0.2, aucDeck && aucDeck.querySelector<HTMLElement>('.count'), P.auctionDeckCount, N.auctionDeckCount, 0.3);
     for (const p of N.players) { const s = $(`bid:${p.id}`); enter(t + 1.0, s && s.firstElementChild, 0.3); }
@@ -782,14 +801,17 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
       });
     }
     const lastLanding = new Map<Gem, number>();
+    const onBoard = { ...P.valueDisplay };
     flights.forEach((f, k) => {
       const st = stack(`vd:${f.gm}`, P.valueDisplay[f.gm], Infinity, valueCounter(c, f.gm));
+      const n = ++onBoard[f.gm];
       fly(t + 0.6 + k * 0.14, handCard(c, f.pid, f.oi), st.next(),
-        { hold: true, back: f.faceUp ? null : 'gemback', hideTarget: false, dur: 0.85, land: st.land });
+        { hold: true, back: f.faceUp ? null : 'gemback', hideTarget: false, dur: 0.85, land: () => { st.land(); T.sound('bell', { gem: f.gm, n, gain: 0.6 }); } });
       lastLanding.set(f.gm, t + 0.6 + k * 0.14 + 0.85);
     });
     lastLanding.forEach((tl, gm) => moveMark(tl, c, gm));
     t += 0.6 + flights.length * 0.14 + 1.1;
+    cue(t - 0.3, 'end', { won: !!N.me && !!N.result && N.result.winners.includes(N.me) });
     enter(t, $('results'), 0.45, 'scale(.96)');
     return t + 0.5;
   }
@@ -807,12 +829,14 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
       for (const p of N.players) {
         if (i >= p.handCount) continue;
         fly(t0 + k * 0.08, deck, $(`hc:${p.id}:${i}`), { back: p.hand ? 'gemback' : null, dur: 0.6 });
+        cue(t0 + k * 0.08, 'card', { gain: 0.5 });
         k++;
       }
     }
     let t = t0 + k * 0.08 + 0.5;
     for (const p of N.players) { const el = $(`coins:${p.id}`); count(t0, el && el.querySelector('b'), 0, p.coins, t - t0); }
-    [0, 1].forEach((i) => { if (N.gemOffer[i]) fly(t + i * 0.22, deck, $(`offer:${i}`), { back: 'gemback', dur: 0.7 }); });
+    for (let i = 0; i < 5; i++) cue(t0 + 0.1 + i * (t - t0 - 0.2) / 5, 'coin', { gain: 0.5 });
+    [0, 1].forEach((i) => { if (N.gemOffer[i]) { fly(t + i * 0.22, deck, $(`offer:${i}`), { back: 'gemback', dur: 0.7 }); cue(t + i * 0.22, 'card', { gain: 0.7 }); } });
     const gemDeck = $('gemdeck');
     count(t0, gemDeck && gemDeck.querySelector<HTMLElement>('.count'), N.gemDeckCount + k + 2, N.gemDeckCount, t - t0 + 0.4);
     t += 1.0;

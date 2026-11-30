@@ -20,6 +20,7 @@ export const SHEET: [string, [string[], string][]][] = [
   ]],
   ['Table', [
     [['H'], 'History'],
+    [['M'], 'Sound on or off'],
     [['?'], 'These shortcuts'],
     [['Esc'], 'Close what is open (also the replay)'],
   ]],
@@ -83,7 +84,8 @@ export type Command =
   | { cmd: 'swallow' }
   | { cmd: 'rps'; arg: Rps }
   | { cmd: 'reveal'; arg: number }
-  | { cmd: 'watch-pause' };
+  | { cmd: 'watch-pause' }
+  | { cmd: 'sound' };
 
 // Commands that may fire again while the key is held down. Everything else
 // (a reveal, a bid, the curtain) needs a fresh press, so holding a key never
@@ -153,6 +155,7 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
   // (on a button, Space is the button's)
   if (k === ' ' && ctx.watching && !ctx.focus) return { cmd: 'watch-pause' };
   if (k === 'h') return { cmd: 'toggle', arg: 'drawer' };
+  if (k === 'm') return { cmd: 'sound' };
   if (k === '?') return { cmd: 'toggle', arg: 'keys' };
   return null;
 }
