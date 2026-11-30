@@ -790,14 +790,50 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .rules-more p { font-size: 13.5px; color: var(--text-2); }
 .rules-more .ic { width: 13px; height: 13px; vertical-align: -1px; }
 
-/* results */
-.results { gap: 18px; }
-.results h2 { font: 700 30px/1.15 var(--serif); }
-.results h2 .muted { font: 500 17px var(--font); }
-.final-values { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.fv { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border-radius: 12px; background: var(--ink-1); border: 1px solid var(--line); }
-.fv .gem { width: 28px; height: 28px; }
-.fv b { font: 750 20px/1.1 var(--font); font-variant-numeric: tabular-nums; }
+/* the end of the game (results.ts): the auction becomes the scoreboard */
+.stage.final .zone-head { flex-wrap: wrap; }
+.final-tabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--ink-1); border: 1px solid var(--line); }
+.final-tabs button { min-height: 28px; padding: 4px 12px; border: 0; border-radius: 8px; background: none; color: var(--text-3); font-size: 13px; }
+.final-tabs button.on { background: var(--ink-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+@media (hover: hover) { .final-tabs button:hover:not(.on) { background: var(--ink-2); color: var(--text-2); } }
+.final-body { flex: 1; display: grid; align-content: center; padding: 4px 0 6px; }
+.final-board { display: grid; gap: 14px; width: min(640px, 100%); margin: 0 auto; }
+.final-title { text-align: center; font: 700 30px/1.15 var(--serif); }
+.final-title .muted { font: 500 15px var(--font); }
+.stage.final .ranking { gap: 6px; }
+.stage.final .ranking li { grid-template-columns: 30px minmax(0, 1fr) minmax(60px, 150px) 50px; padding: 8px 12px; }
+.stage.final .rank { width: 28px; height: 28px; font-size: 14px; }
+.stage.final .total { font-size: 22px; }
+.stage.final .insights { padding-top: 0; border-top: 0; align-self: start; }
+/* a seat's final score and place, where its coins were */
+.final-score { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 3px; border-radius: 99px; background: var(--ink-3); border: 1px solid var(--line-2); font: 750 16px/1 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.final-score .place { width: 21px; height: 21px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--ink-4); color: var(--text-2); font-size: 11.5px; font-weight: 800; }
+.final-score .place .ic { width: 13px; height: 13px; }
+.final-score.win { border-color: var(--gold); color: var(--gold-2); background: var(--gold-soft); }
+.final-score.win .place { background: var(--gold); color: var(--gold-ink); }
+.final-score.big { gap: 9px; padding: 4px 14px 4px 4px; font-size: 26px; letter-spacing: -.02em; }
+.final-score.big .place { width: 30px; height: 30px; font-size: 15px; }
+.final-score.big .place .ic { width: 17px; height: 17px; }
+.final-bar .row { flex-wrap: wrap; gap: 8px; }
+.final-bar .row > button { white-space: nowrap; }
+.final-bar #exit { padding-left: 10px; padding-right: 10px; }
+/* narrower auction: each total's bar gives way, so a player's sources stay on one line */
+@media (max-width: 1316px) {
+  .stage.final .ranking li { grid-template-columns: 28px minmax(0, 1fr) 44px; }
+  .stage.final .ranking .bar { display: none; }
+}
+@media (max-width: 720px) {
+  .final-bar .row { gap: 6px; }
+  .final-bar .row > button { flex: 1 1 auto; padding: 8px 10px; font-size: 14px; }
+  .seat-head .final-score { gap: 4px; padding: 1px 7px 1px 2px; font-size: 14px; }
+  .seat-head .final-score .place { width: 17px; height: 17px; font-size: 10px; }
+  .seat-head .final-score .place .ic { width: 11px; height: 11px; }
+}
+/* narrow seats: the name keeps the room; the place is on the scoreboard below */
+@media (max-width: 400px) {
+  .seat-head .final-score:not(.win) { padding-left: 7px; }
+  .seat-head .final-score:not(.win) .place { display: none; }
+}
 .ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ranking li { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(60px, 160px) 58px; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--ink-1); border: 1px solid var(--line); }
 .ranking li.win { border-color: var(--gold); background: linear-gradient(90deg, rgba(242,184,75,.14), var(--ink-1) 70%); }
@@ -969,11 +1005,9 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 
   .modal { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); align-items: flex-end; }
   .modal-card, .modal-card.wide { width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
-  .final-values { gap: 5px; }
-  .fv { padding: 8px 2px; }
-  .ranking li { grid-template-columns: 30px minmax(0, 1fr) 48px; gap: 10px; }
+  .ranking li, .stage.final .ranking li { grid-template-columns: 28px minmax(0, 1fr) 44px; gap: 10px; padding: 7px 10px; }
   .ranking .bar { display: none; }
-  .results h2 { font-size: 25px; }
+  .final-title { font-size: 24px; }
   .curtain-name { font-size: 40px; }
   .fx-banner { white-space: normal; width: 88vw; text-align: center; border-radius: 16px; }
 }
@@ -1218,9 +1252,6 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .vval .vfin { font-size: 11px; font-weight: 600; color: var(--text-3); margin-top: 3px; white-space: nowrap; }
 
 /* ---------- results: insights ---------- */
-.results-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: -8px; }
-.fv span { text-align: center; line-height: 1.25; }
-.fv.out b { color: var(--text-3); }
 .gain { color: var(--good); } .loss { color: var(--bad); }
 .insights { display: grid; gap: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .ins-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 22px; }
@@ -1338,7 +1369,6 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
   .vp-axis { font-size: 10px; }
   .vslot.sixth { right: 4px; top: 2px; }
   .chart-tag { font-size: 11.5px; }
-  .results-top { margin-bottom: -10px; }
   .ins-name { width: 64px; font-size: 13px; }
   .ins-points { font-size: 12.5px; }
   .ins-points th, .ins-points td { padding: 5px 4px; }
@@ -1540,6 +1570,7 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   .opps .token { width: 26px; height: 26px; }
   .opps .seat-head button.follow { order: 7; }
   .opps .seat-head .coins { order: 8; min-width: 44px; justify-content: flex-end; }
+  .opps .seat-head .final-score { order: 8; }
   /* the bot's level: on hover over the name, and read out */
   .opps .seat-name .tag { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .opps .seat-zone .pcard.lchip .lk { display: none; } /* "7 locked": in the chip's title */

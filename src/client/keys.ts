@@ -50,7 +50,7 @@ export const SHEET: [string, [string[], string][]][] = [
 export interface KeyPress { key: string | undefined; code?: string; shift: boolean; ctrl: boolean; meta: boolean; alt: boolean; repeat: boolean }
 
 /** The topmost dialog; other: one with no key of its own. */
-export type Modal = 'keys' | 'rules' | 'results' | 'other';
+export type Modal = 'keys' | 'rules' | 'other';
 
 /** What is on screen when a key is pressed. */
 export interface KeyContext {
