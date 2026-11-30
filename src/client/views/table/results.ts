@@ -1,50 +1,78 @@
 // The results of a finished game, with its insights.
 
-import { watching } from '../../play/local.ts';
-import { NONE_HELD, PER_TYPE, valueAt } from '../../ui/board.ts';
+import { localGame, watching } from '../../play/local.ts';
 import { gem, gemCard } from '../../ui/cards.ts';
 import { displayName, esc, list } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
 import { byColour, judged, netCls, reviewOf, signed, worthText } from './review.ts';
-import { pl } from './seat.ts';
-import type { Gem, Review, View } from '../../../game/types.ts';
+import { ordinal, pl, ranks } from './seat.ts';
+import type { Gem, PlayerView, Review, View } from '../../../game/types.ts';
 import type { AnyView } from '../../state.ts';
 import type { JudgedRound } from './review.ts';
 
-export function resultsModal(g: View, view: AnyView) {
+// At the end of the game the auction becomes the scoreboard: who won, every
+// player's total and where it came from. The rest of the table stays as it
+// ended (the value board shows the final values, the seats their final
+// scores: seat.ts), and the dock holds what to do next (finalBar). A second
+// tab swaps the scores for the insights.
+export type FinalTab = 'scores' | 'breakdown';
+export function scoreboard(g: View, view: AnyView, tab: FinalTab) {
   const r = g.result;
   if (!r) return '';
   const rev = reviewOf(g);
+  const showing = rev ? tab : 'scores';
   const win = new Set(r.winners);
   const sorted = r.scores.slice().sort((a, b) => b.total - a.total);
-  const isHost = view.hostId === view.me;
+  const place = ranks(g);
   const best = Math.max(1, sorted[0].total);
   const winners = sorted.filter((s) => win.has(s.id)).map((s) => esc(displayName(s.name)));
   const part = (label: string, v: number, sign = false) => (v ? `<span><span class="muted">${label}</span> ${sign && v > 0 ? '+' : ''}${v}</span>` : '');
   const gemsOf = (id: string) => { const p = pl(g, id); return g.gemTypes.filter((t) => p.gems[t]).map((t) => `<span class="rg">${gem(t)}${p.gems[t]}×${r.values[t]}</span>`).join(''); };
-  let rank = 0, prev: number | null = null;
-  return `<div class="modal" data-k="results" role="dialog" aria-modal="true" aria-labelledby="resTitle" tabindex="-1"><div class="modal-card wide results">
-    <div class="results-top"><div class="eyebrow">Game over</div>${rev ? `<button class="small" data-replay="0" title="Step through the game round by round, every card face up">${ICON.play}<span>Replay the game</span></button>` : ''}</div>
-    <h2 id="resTitle">${winners.length > 1 ? `Shared victory: ${list(winners)}` : `${winners[0]} wins`} <span class="muted">with ${sorted[0].total} coins</span></h2>
-    <div class="final-values" role="group" aria-label="Final gem values">${g.gemTypes.map((t) => (valueAt(g.chart.values, g.valueDisplay[t]) === null
-      ? `<div class="fv out" title="All ${PER_TYPE} ${t} gems were revealed: nobody could hold ${t}">${gem(t)}<b class="num">–</b><span class="muted small">all ${PER_TYPE} shown<br>${NONE_HELD}</span></div>`
-      : `<div class="fv">${gem(t)}<b class="num">${r.values[t]}</b><span class="muted small">${g.valueDisplay[t]} shown</span></div>`)).join('')}</div>
-    <ol class="ranking">${sorted.map((s, i) => {
-      if (s.total !== prev) rank = i + 1;
-      prev = s.total;
-      return `<li class="${win.has(s.id) ? 'win' : ''}">
-        <span class="rank">${rank}</span>
+  const tabBtn = (k: FinalTab, label: string, title: string) => `<button class="small ${showing === k ? 'on' : ''}" id="finalTab-${k}" data-final-tab="${k}" aria-pressed="${showing === k}" title="${title}">${label}</button>`;
+  const scores = `<div class="final-board">
+      <h3 class="final-title">${winners.length > 1 ? `Shared victory: ${list(winners)}` : `${winners[0]} wins`} <span class="muted">with ${sorted[0].total} coins</span></h3>
+      <ol class="ranking">${sorted.map((s) => `<li class="${win.has(s.id) ? 'win' : ''}">
+        <span class="rank" aria-label="${ordinal(place[s.id])}">${place[s.id]}</span>
         <div class="who"><b>${esc(displayName(s.name))}</b>${s.id === view.me && !watching() ? ' <span class="tag you">you</span>' : ''}
           <div class="breakdown">${part('Coins', s.coins)}${part('Gems', s.gems)}${part('Missions', s.missions, true)}${part('Invest', s.invests, true)}${part('Loans', s.loans)}</div>
           <div class="gem-detail">${gemsOf(s.id)}</div></div>
         <div class="bar" aria-hidden="true"><i style="width:${Math.max(2, (Math.max(0, s.total) / best) * 100)}%"></i></div>
         <b class="total num">${s.total}</b>
-      </li>`;
-    }).join('')}</ol>
-    ${rev ? insightsHtml(g, rev, sorted.map((x) => x.id)) : ''}
-    <div class="row">${watching() ? '<button class="primary" id="rematch">Watch another</button><button id="exit">Change bots</button>'
-      : view.local ? '<button class="primary" id="rematch">Play again</button><button id="exit">Change players</button>' : `${isHost ? '<button class="primary" id="rematch">Back to lobby</button>' : '<span class="muted">The host can start a new game.</span>'}<button id="exit">Leave room</button>`}<button class="ghost" id="hideResults">Show table</button></div>
-  </div></div>`;
+      </li>`).join('')}</ol>
+    </div>`;
+  return `<section class="zone stage final" data-k="market" aria-label="Results">
+    <div class="zone-head"><h2>Game over <span class="muted">· ${g.round} rounds</span></h2>
+      ${rev ? `<div class="final-tabs" role="group" aria-label="Show">${tabBtn('scores', 'Scores', 'Final scores')}${tabBtn('breakdown', 'Breakdown', 'Starting hands, best and worst buys, where the points came from')}</div>` : ''}</div>
+    <div class="final-body" data-k="results">${showing === 'breakdown' && rev ? insightsHtml(g, rev, sorted.map((x) => x.id)) : scores}</div>
+  </section>`;
+}
+
+// The dock at the end: how you did, and what next.
+export function finalBar(g: View, me: PlayerView, view: AnyView) {
+  const r = g.result;
+  if (!r) return '';
+  const watch = watching();
+  const L = localGame();
+  const multi = view.local && !!L && L.humans.length > 1;
+  const names = r.winners.map((id) => esc(displayName(pl(g, id).name)));
+  const mine = r.scores.find((s) => s.id === me.id);
+  const place = ranks(g)[me.id];
+  const shared = r.winners.length > 1;
+  // you, when it is your game; otherwise who won
+  const title = watch ? `${esc(displayName(me.name))} ${place === 1 ? (shared ? 'shares the win' : 'wins') : `finishes ${ordinal(place)}`}`
+    : multi || !mine ? `${list(names)} win${shared ? '' : 's'}`
+      : place === 1 ? (shared ? 'You share the win' : 'You win') : `You finish ${ordinal(place)}`;
+  const sub = (watch || (!multi && mine)) && mine ? `${mine.total} coins` : `with ${r.scores.find((s) => s.id === r.winners[0])?.total} coins`;
+  const replay = reviewOf(g) ? `<button id="showReplay" data-replay="0" title="Step through the game round by round, every card face up">${ICON.play}<span>Replay</span></button>` : '';
+  const isHost = view.hostId === view.me;
+  const next = watch ? '<button class="primary" id="rematch">Watch another</button>'
+    : view.local ? '<button class="primary" id="rematch">Play again</button>'
+      : isHost ? '<button class="primary" id="rematch">Back to lobby</button>' : '';
+  const out = watch ? '<button class="ghost" id="exit">Change bots</button>'
+    : view.local ? '<button class="ghost" id="exit">Change players</button>' : '<button class="ghost" id="exit">Leave room</button>';
+  return `<div class="prompt final-bar"><div class="prompt-main"><div class="prompt-title"><span class="your-move">${title}</span> <span class="muted">· ${sub}</span></div>
+      ${!view.local && !isHost ? '<div class="muted small">The host can start a new game.</div>' : ''}</div>
+    <div class="row">${next}${replay}${out}</div></div>`;
 }
 
 // Each player's dealt hand by colour, with the round each gem was revealed in

@@ -57,7 +57,7 @@ export function sheet(at: SheetContext): [string, Row[]][] {
     ...when(playing && at.hide, [['F'], 'Hide your hand, your bid and your mission progress, to show your screen; again to show them']),
     [['M'], 'Sound on or off'],
     help,
-    [['Esc'], at.over ? 'Close the results, the history' : 'Close what is open'],
+    [['Esc'], 'Close what is open'],
   ]]);
   if (playing && at.pass) {
     out.push(['Pass and play', [
@@ -76,7 +76,7 @@ export function sheet(at: SheetContext): [string, Row[]][] {
 export interface KeyPress { key: string | undefined; code?: string; shift: boolean; ctrl: boolean; meta: boolean; alt: boolean; repeat: boolean }
 
 /** The topmost dialog; other: one with no key of its own. */
-export type Modal = 'keys' | 'rules' | 'results' | 'other';
+export type Modal = 'keys' | 'rules' | 'other';
 
 /** What is on screen when a key is pressed. */
 export interface KeyContext {

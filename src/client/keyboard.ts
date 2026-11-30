@@ -31,7 +31,7 @@ function keyContext(): KeyContext {
     focus,
     bidFresh: bidIsFresh(),
     curtain: curtain ? { ready: performance.now() - curtainShownAt() >= CURTAIN_GUARD, peek: !!document.getElementById('curtainCancel') } : null,
-    modal: top ? MODALS[top.id] || (top.dataset.k === 'results' ? 'results' : 'other') : null,
+    modal: top ? MODALS[top.id] || 'other' : null,
     replay: replayOpen() && !!$app.querySelector('.replay'),
     drawer: !!$app.querySelector('.drawer.open'),
     explainer: !!$app.querySelector('#lotExplain:not(.hidden)'),
@@ -45,7 +45,7 @@ function keyContext(): KeyContext {
   };
 }
 
-const LAYER_BUTTONS: Partial<Record<string, string>> = { results: 'hideResults', drawer: 'closeDrawer', explainer: 'lotExplainClose', catchup: 'skipCatchUp' };
+const LAYER_BUTTONS: Partial<Record<string, string>> = { drawer: 'closeDrawer', explainer: 'lotExplainClose', catchup: 'skipCatchUp' };
 function closeLayer(what: Extract<Command, { cmd: 'close' }>['arg']) {
   if (what === 'keys') return setKeys(false);
   if (what === 'rules') return closeRules();

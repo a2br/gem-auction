@@ -151,7 +151,7 @@ test('nothing outside the table, or while typing in another field', () => {
 
 test('Escape closes the topmost thing, then leaves the bid box', () => {
   assert.deepStrictEqual(press('Escape', { modal: 'keys', drawer: true, explainer: true }), { cmd: 'close', arg: 'keys' });
-  assert.deepStrictEqual(press('Escape', { modal: 'results' }), { cmd: 'close', arg: 'results' });
+  assert.deepStrictEqual(press('Escape', { modal: 'other' }), { cmd: 'close', arg: 'other' });
   assert.deepStrictEqual(press('Escape', { drawer: true, explainer: true }), { cmd: 'close', arg: 'drawer' });
   assert.deepStrictEqual(press('Escape', { explainer: true, ...IN_BOX }), { cmd: 'close', arg: 'explainer' });
   assert.deepStrictEqual(press('Escape', IN_BOX), { cmd: 'blur' });
@@ -181,7 +181,7 @@ test('watching bots: Space pauses and goes on, unless a button or a dialog has i
   assert.deepStrictEqual(press(' ', { watching: true }), { cmd: 'watch-pause' });
   assert.strictEqual(press(' ', {}), null, 'only while watching');
   assert.strictEqual(press(' ', { watching: true, focus: 'button' }), null, 'Space presses the focused button');
-  assert.strictEqual(press(' ', { watching: true, modal: 'results' }), null);
+  assert.strictEqual(press(' ', { watching: true, modal: 'rules' }), null);
   assert.deepStrictEqual(press('h', { watching: true }), { cmd: 'toggle', arg: 'drawer' });
 });
 
@@ -189,7 +189,7 @@ test('with a dialog open only its own key works', () => {
   assert.deepStrictEqual(press('?', { modal: 'keys' }), { cmd: 'toggle', arg: 'keys' });
   assert.strictEqual(press('h', { modal: 'keys' }), null);
   assert.strictEqual(press('?', { modal: 'rules' }), null);
-  assert.strictEqual(press('h', { modal: 'results' }), null);
+  assert.strictEqual(press('h', { modal: 'other' }), null);
   assert.strictEqual(press('r', { ...RPS, modal: 'rules' }), null, 'no move from under a dialog');
   assert.strictEqual(press('7', { ...BID, modal: 'keys' }), null);
   assert.strictEqual(press('Enter', { ...IN_BOX, modal: 'rules' }), null);

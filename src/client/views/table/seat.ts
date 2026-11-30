@@ -16,6 +16,27 @@ export const pl = (g: View, id: string) => {
 };
 export const isOwn = (p: PlayerView): p is OwnPlayerView => p.hand !== null;
 
+export const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+/** Each player's place in a finished game (equal totals share a place). */
+export function ranks(g: View): Record<string, number> {
+  const out: Record<string, number> = {};
+  const r = g.result;
+  if (!r) return out;
+  const sorted = r.scores.slice().sort((a, b) => b.total - a.total);
+  sorted.forEach((s, i) => { out[s.id] = i > 0 && s.total === sorted[i - 1].total ? out[sorted[i - 1].id] : i + 1; });
+  return out;
+}
+/** A seat's final score and place, where its coins were during the game. */
+export function finalScore(g: View, id: string, cls = '') {
+  const r = g.result;
+  const s = r && r.scores.find((x) => x.id === id);
+  if (!r || !s) return '';
+  const place = ranks(g)[id];
+  const won = r.winners.includes(id);
+  return `<span class="final-score ${won ? 'win' : ''} ${cls}" data-k="score:${id}" title="Final score: ${s.total} coins, ${ordinal(place)}${won ? ' (winner)' : ''}">
+    <span class="place" aria-hidden="true">${won ? ICON.crown : place}</span><b class="num">${s.total}</b><span class="sr-only"> coins, ${ordinal(place)}</span></span>`;
+}
+
 // A seat's bot tag; watching bots, each one's name is already its level.
 export const seatTag = (p: { name: string; isBot: boolean }, kind: string | null | undefined) => (!(p.isBot || isBotName(p.name)) || watching() ? '' : botTag(kind));
 
@@ -62,7 +83,7 @@ export function seat(g: View, p: PlayerView, kind: string | null | undefined, fo
       <span class="avatar ${p.isBot ? 'bot' : ''}" aria-hidden="true">${esc(initial(p.name))}</span>
       <span class="seat-name"${level ? ` title="${esc(displayName(p.name))}: ${level}"` : ''}><b>${esc(displayName(p.name))}</b>${tag}${g.prevWinner === p.id ? crown(p.id) : ''}</span>
       ${follow ? `<button class="small ghost icon follow" data-follow="${esc(p.id)}" title="Follow ${esc(displayName(p.name))}: the table turns to its seat" aria-label="Follow ${esc(displayName(p.name))}">${ICON.eye}</button>` : ''}
-      ${coins(p.coins, '', `coins:${p.id}`)}
+      ${g.phase === 'over' && g.result ? finalScore(g, p.id) : coins(p.coins, '', `coins:${p.id}`)}
     </div>
     <div class="seat-status">${bidSlot(g, p)}<span class="bidlabel">${status}</span>
       <div class="seat-coll">${collection(g, p)}</div>

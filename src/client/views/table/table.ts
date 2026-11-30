@@ -26,7 +26,8 @@ import { canHide, dock, flipHand, handHidden, resetBid, setBidDraft, stepBid, ta
 import { historyDrawer } from './history.ts';
 import { railHtml, soundButton, speedGlyph, speedTitle } from './rail.ts';
 import { openReplay, showReplay } from './replay.ts';
-import { resultsModal } from './results.ts';
+import { scoreboard } from './results.ts';
+import type { FinalTab } from './results.ts';
 import { reviewOf } from './review.ts';
 import { pl, seat } from './seat.ts';
 import { resetSpeech, speakTable } from './speech.ts';
@@ -81,7 +82,8 @@ function valueBoard(g: View, me: PlayerView, canReveal: boolean) {
   </section>`;
 }
 
-let resultsHidden = false;
+let finalTab: FinalTab = 'scores'; // the scoreboard's tab at the end of the game
+let overSeen = false; // focus has moved to the dock for this game over
 let lotHelpRound: number | null = null; // round whose loan/invest explainer is open
 
 // A move you just sent is shown as made right away and stays that way even
@@ -113,8 +115,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const opps = g.players.slice(myIdx + 1).concat(g.players.slice(0, myIdx));
   // The table is redrawn on every update: keep keyboard focus on the same control.
   const focusAt = focusSpot();
-  const hadResults = !!document.querySelector('[data-k="results"]');
-  if (g.phase !== 'over') resultsHidden = false;
+  if (g.phase !== 'over') { finalTab = 'scores'; overSeen = false; }
   const privateView = (!view.local || view.private) && !view.catchup;
   const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
   const myRps = privateView && g.phase === 'rps' && !!g.rps && g.rps.tied.includes(me.id) && !g.rps.myChoice;
@@ -147,15 +148,14 @@ export function renderGame(view: AnyView & { game: View }): Spot {
         <div class="zone-head"><h2>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h2></div>
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, down ? null : me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
       </section>
-      ${stage(g, onAuction, helpable, watch ? '' : firstBar())}
+      ${g.phase === 'over' && g.result ? scoreboard(g, view, finalTab) : stage(g, onAuction, helpable, watch ? '' : firstBar())}
       ${valueBoard(g, me, canReveal && !down)}
       ${dock(g, me, view, canReveal)}
       <div class="fx-layer" aria-hidden="true" inert></div>
     </div>
     ${historyDrawer(g, drawerOpen)}
     ${rulesIfOpen()}
-    ${keysShown() ? keysModal() : ''}
-    ${g.phase === 'over' && !resultsHidden ? resultsModal(g, view) : ''}`;
+    ${keysShown() ? keysModal() : ''}`;
   const newLog = document.querySelector('.drawer .log');
   if (newLog) newLog.scrollTop = logScroll;
   const refocus = restoreFocus(focusAt);
@@ -165,9 +165,13 @@ export function renderGame(view: AnyView & { game: View }): Spot {
     // setting the value again moves it to the end, so typing carries on there
     if (refocus instanceof HTMLInputElement && refocus.id === 'bid') { const v = refocus.value; refocus.value = ''; refocus.value = v; }
   }
-  // the results, when they come up: focus goes to them, so they are read
-  const results = document.querySelector('[data-k="results"]');
-  if (results instanceof HTMLElement && !hadResults && !results.contains(document.activeElement)) results.focus({ preventScroll: true });
+  // the game over (once per game): focus goes to what comes next, in the dock
+  // (the history's last line, read out, says who won)
+  if (g.phase === 'over' && !overSeen && !document.querySelector('.modal, .curtain')) {
+    overSeen = true;
+    const a = document.activeElement;
+    if (!a || a === document.body) document.querySelector<HTMLElement>('.final-bar button')?.focus({ preventScroll: true });
+  }
   takeBidFocus();
   // your reveal or your tie: focus goes to its first choice if nothing has
   // it, so the keyboard and a screen reader start there
@@ -223,9 +227,8 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   };
   on('openDrawer', () => setDrawer(!drawerOpen));
   on('closeDrawer', () => setDrawer(false));
-  on('hideResults', () => { resultsHidden = true; page.redraw(); document.getElementById('showResults')?.focus({ preventScroll: true }); });
   $$('[data-replay]').forEach((b) => (b.onclick = () => openReplay(Number(b.dataset.replay))));
-  on('showResults', () => { resultsHidden = false; page.redraw(); });
+  $$('[data-final-tab]').forEach((b) => (b.onclick = () => { finalTab = b.dataset.finalTab === 'breakdown' ? 'breakdown' : 'scores'; page.redraw(); }));
   on('speedBtn', () => {
     cycleSpeed();
     const b = document.getElementById('speedBtn');
@@ -315,7 +318,8 @@ export function renderGame(view: AnyView & { game: View }): Spot {
 export function resetTable() {
   pendingMove = null;
   drawerOpen = false;
-  resultsHidden = false;
+  finalTab = 'scores';
+  overSeen = false;
   lotHelpRound = null;
   resetTips();
   resetBid();

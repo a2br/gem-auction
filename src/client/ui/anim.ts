@@ -843,7 +843,9 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     lastLanding.forEach((tl, gm) => moveMark(tl, c, gm));
     t += 0.6 + flights.length * 0.14 + 1.1;
     cue(t - 0.3, 'end', { won: !!N.me && !!N.result && N.result.winners.includes(N.me) });
+    // the auction has become the scoreboard; each seat's coins, its final score
     enter(t, $('results'), 0.45, 'scale(.96)');
+    N.players.forEach((p, i) => enter(t + 0.25 + i * 0.08, $(`score:${p.id}`), 0.4));
     return t + 0.5;
   }
 

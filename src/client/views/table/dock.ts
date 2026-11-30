@@ -7,8 +7,8 @@ import { backCard, coins, collection, gem, gemCard, lotPhrase, stakeSlots } from
 import { isField } from '../../ui/dom.ts';
 import { cap, displayName, esc, initial, keycap, list } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
-import { reviewOf } from './review.ts';
-import { bidSlot, crown, EMO, isOwn, pl, RPS_CHOICES } from './seat.ts';
+import { finalBar } from './results.ts';
+import { bidSlot, crown, EMO, finalScore, isOwn, pl, RPS_CHOICES } from './seat.ts';
 import { tip, tipBtn, zoneTip } from './tips.ts';
 import type { OwnPlayerView, PlayerView, View } from '../../../game/types.ts';
 import type { AnyView, GameView } from '../../state.ts';
@@ -111,14 +111,6 @@ function promptBar(g: GameView, me: PlayerView) {
   return '';
 }
 
-function overBar(g: View) {
-  const r = g.result;
-  if (!r) return '';
-  const names = r.winners.map((id) => esc(displayName(pl(g, id).name)));
-  return `<div class="prompt"><div class="prompt-main"><div class="prompt-title">Game over · ${list(names)} win${names.length > 1 ? '' : 's'}</div></div>
-    <div class="row"><button class="primary" id="showResults">Results</button>${reviewOf(g) ? `<button data-replay="0">${ICON.play}<span>Replay</span></button>` : ''}</div></div>`;
-}
-
 function hiddenHand(g: View, me: PlayerView, view: AnyView) {
   const backs = Array.from({ length: me.handCount }, (_, i) => backCard('md', `data-k="hc:${me.id}:${i}" style="--i:${i - (me.handCount - 1) / 2}"`)).join('');
   const peek = view.local && g.phase !== 'over' && !view.catchup
@@ -200,12 +192,12 @@ export function dock(g: GameView, me: PlayerView, view: AnyView, canReveal: bool
   // (no data-k on the catch-up bar: the animations would re-enter it every
   // round; watching, only the status waits for the table, not the controls)
   return `<section class="dock ${mine ? 'acting' : ''}" data-k="seat:${me.id}" data-wait="Watch the table…" aria-label="${watch ? 'The bot you follow' : 'Your area'}">
-    <div class="dock-prompt" ${view.catchup || (watch && g.phase !== 'over') ? '' : 'data-k="prompt"'}>${view.catchup ? catchUpBar(view.catchup) : g.phase === 'over' ? overBar(g) : watch ? watchBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
+    <div class="dock-prompt" ${view.catchup || (watch && g.phase !== 'over') ? '' : 'data-k="prompt"'}>${view.catchup ? catchUpBar(view.catchup) : g.phase === 'over' ? finalBar(g, me, view) : watch ? watchBar(g) : view.local && !view.private ? publicBar(g) : promptBar(g, me)}</div>
     <div class="dock-me">
       <div class="purse">
         <div class="purse-name"><span class="avatar me" aria-hidden="true">${esc(initial(me.name))}</span><b>${who}</b>${g.prevWinner === me.id ? crown(me.id) : ''}</div>
-        ${coins(me.coins, 'big', `coins:${me.id}`)}
-        ${me.locked ? `<div class="muted small">+ ${me.locked} locked<span class="sr-only"> in investments</span></div>` : ''}
+        ${g.phase === 'over' && g.result ? finalScore(g, me.id, 'big') : coins(me.coins, 'big', `coins:${me.id}`)}
+        ${me.locked && g.phase !== 'over' ? `<div class="muted small">+ ${me.locked} locked<span class="sr-only"> in investments</span></div>` : ''}
         <div class="purse-bid">${bidSlot(g, me)}</div>
       </div>
       <div class="hand-zone ${canReveal && !down ? 'pick' : ''} ${down ? 'down' : ''}">

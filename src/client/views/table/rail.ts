@@ -72,4 +72,4 @@ export function railHtml(view: AnyView, g: View) {
 
 /** The replay's rail: what it is, and the way out. */
 export const replayRail = () => `<div class="rail"><div class="plaque"><b>Replay</b></div><span class="rail-note">every card face up</span></div>
-  <div class="tools tray"><button class="small ghost icon" id="closeReplay" title="Back to the results (Esc)" aria-label="Close the replay">${ICON.close}<span class="lbl">Close</span></button></div>`;
+  <div class="tools tray"><button class="small ghost icon" id="closeReplay" title="Back to the table (Esc)" aria-label="Close the replay">${ICON.close}<span class="lbl">Close</span></button></div>`;
