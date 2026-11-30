@@ -148,13 +148,14 @@ export function missionCard(m: Mission, me: PlayerView | null) {
 }
 
 // Won gems as a chip per colour (a tile + count), then loans, investments, missions.
+// A loan's or investment's words and number share one baseline (.lrow).
 // (The replay draws players of a game state, which have the same collections.)
 export function collection(g: View, p: Pick<PlayerView, 'id' | 'gems' | 'loans' | 'invests' | 'missions'>) {
   const chips = g.gemTypes.filter((t) => p.gems[t]).map((t) => `
     <div class="gchip" data-k="cg:${p.id}:${t}" title="${p.gems[t]} ${t}"><span class="sr-only">${p.gems[t]} ${t}</span>${gemCard(t, 'tile', 'aria-hidden="true"')}${p.gems[t] > 1 ? `<span class="badge-n" aria-hidden="true">${p.gems[t]}</span>` : ''}</div>`).join('');
   const others = [
-    ...p.loans.map((l) => `<div class="pcard lchip loan" data-k="lc:${p.id}:${l.id}" title="Loan: repay ${l.amount} at the end"><span class="k">Loan</span><b>−${l.amount}</b><span class="sr-only">, repay ${l.amount} at the end</span></div>`),
-    ...p.invests.map((i) => `<div class="pcard lchip invest" data-k="lc:${p.id}:${i.id}" title="Investment: ${i.locked} coins locked, returned with +${i.amount} at the end"><span class="k">Invest</span><b>+${i.amount}</b><span class="lk">${i.locked} locked</span><span class="sr-only">, returned with ${i.amount} more at the end</span></div>`),
+    ...p.loans.map((l) => `<div class="pcard lchip loan" data-k="lc:${p.id}:${l.id}" title="Loan: repay ${l.amount} at the end"><span class="lrow"><span class="k">Loan</span><b>−${l.amount}</b></span><span class="sr-only">, repay ${l.amount} at the end</span></div>`),
+    ...p.invests.map((i) => `<div class="pcard lchip invest" data-k="lc:${p.id}:${i.id}" title="Investment: ${i.locked} coins locked, returned with +${i.amount} at the end"><span class="lrow"><span class="k">Invest</span><b>+${i.amount}</b><span class="lk">${i.locked} locked</span></span><span class="sr-only">, returned with ${i.amount} more at the end</span></div>`),
     ...p.missions.map((m) => `<div class="pcard mchip" data-k="m:${m.id}" title="Mission done (${missionText(m)}): +${m.reward} at the end"><span class="sr-only">Mission done (${missionText(m)}): </span>${ICON.star}<b>+${m.reward}</b><span class="sr-only"> at the end</span></div>`),
   ].join('');
   return chips + others;

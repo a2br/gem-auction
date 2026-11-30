@@ -533,9 +533,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .gchip:has(.badge-n) { margin-right: 8px; }
 .pcard.lchip, .pcard.mchip { --w: auto; width: auto; height: 30px; flex-direction: row; gap: 5px; padding: 0 8px; border-radius: 7px; border: 1px solid rgba(0,0,0,.55); font-size: 12px; white-space: nowrap; }
 .pcard.lchip { color: var(--parch-ink); background: linear-gradient(170deg, var(--parch), var(--parch-2)); --frame: inset 0 0 0 2px var(--frame-green), inset 0 0 0 2.8px rgba(214,170,100,.75), 0 1px 3px rgba(0,0,0,.4); }
+.pcard.lchip .lrow { display: inline-flex; align-items: baseline; gap: 5px; line-height: 1; }
 .pcard.lchip .k { font: 600 9.5px/1 var(--serif); letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
 .pcard.lchip b { font: 700 13px/1 var(--serif); font-variant-numeric: tabular-nums; }
-.pcard.lchip .lk { font-size: 11px; opacity: .75; }
+.pcard.lchip .lk { font: 11px/1 var(--serif); opacity: .75; }
 .pcard.mchip { color: #f3e3c6; background: radial-gradient(ellipse at 50% 35%, var(--burgundy), var(--burgundy-2)); --frame: inset 0 0 0 2px var(--burgundy-2), inset 0 0 0 2.8px var(--brass-line), 0 1px 3px rgba(0,0,0,.4); }
 .pcard.mchip b { font: 700 13px/1 var(--serif); }
 .pcard.mchip .ic { width: 14px; height: 14px; color: var(--gold); }

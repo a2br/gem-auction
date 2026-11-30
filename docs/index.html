@@ -542,9 +542,10 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .gchip:has(.badge-n) { margin-right: 8px; }
 .pcard.lchip, .pcard.mchip { --w: auto; width: auto; height: 30px; flex-direction: row; gap: 5px; padding: 0 8px; border-radius: 7px; border: 1px solid rgba(0,0,0,.55); font-size: 12px; white-space: nowrap; }
 .pcard.lchip { color: var(--parch-ink); background: linear-gradient(170deg, var(--parch), var(--parch-2)); --frame: inset 0 0 0 2px var(--frame-green), inset 0 0 0 2.8px rgba(214,170,100,.75), 0 1px 3px rgba(0,0,0,.4); }
+.pcard.lchip .lrow { display: inline-flex; align-items: baseline; gap: 5px; line-height: 1; }
 .pcard.lchip .k { font: 600 9.5px/1 var(--serif); letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
 .pcard.lchip b { font: 700 13px/1 var(--serif); font-variant-numeric: tabular-nums; }
-.pcard.lchip .lk { font-size: 11px; opacity: .75; }
+.pcard.lchip .lk { font: 11px/1 var(--serif); opacity: .75; }
 .pcard.mchip { color: #f3e3c6; background: radial-gradient(ellipse at 50% 35%, var(--burgundy), var(--burgundy-2)); --frame: inset 0 0 0 2px var(--burgundy-2), inset 0 0 0 2.8px var(--brass-line), 0 1px 3px rgba(0,0,0,.4); }
 .pcard.mchip b { font: 700 13px/1 var(--serif); }
 .pcard.mchip .ic { width: 14px; height: 14px; color: var(--gold); }
@@ -4450,13 +4451,14 @@ function missionCard(m         , me                   ) {
 }
 
 // Won gems as a chip per colour (a tile + count), then loans, investments, missions.
+// A loan's or investment's words and number share one baseline (.lrow).
 // (The replay draws players of a game state, which have the same collections.)
 function collection(g      , p                                                                    ) {
   const chips = g.gemTypes.filter((t) => p.gems[t]).map((t) => `
     <div class="gchip" data-k="cg:${p.id}:${t}" title="${p.gems[t]} ${t}"><span class="sr-only">${p.gems[t]} ${t}</span>${gemCard(t, 'tile', 'aria-hidden="true"')}${p.gems[t] > 1 ? `<span class="badge-n" aria-hidden="true">${p.gems[t]}</span>` : ''}</div>`).join('');
   const others = [
-    ...p.loans.map((l) => `<div class="pcard lchip loan" data-k="lc:${p.id}:${l.id}" title="Loan: repay ${l.amount} at the end"><span class="k">Loan</span><b>−${l.amount}</b><span class="sr-only">, repay ${l.amount} at the end</span></div>`),
-    ...p.invests.map((i) => `<div class="pcard lchip invest" data-k="lc:${p.id}:${i.id}" title="Investment: ${i.locked} coins locked, returned with +${i.amount} at the end"><span class="k">Invest</span><b>+${i.amount}</b><span class="lk">${i.locked} locked</span><span class="sr-only">, returned with ${i.amount} more at the end</span></div>`),
+    ...p.loans.map((l) => `<div class="pcard lchip loan" data-k="lc:${p.id}:${l.id}" title="Loan: repay ${l.amount} at the end"><span class="lrow"><span class="k">Loan</span><b>−${l.amount}</b></span><span class="sr-only">, repay ${l.amount} at the end</span></div>`),
+    ...p.invests.map((i) => `<div class="pcard lchip invest" data-k="lc:${p.id}:${i.id}" title="Investment: ${i.locked} coins locked, returned with +${i.amount} at the end"><span class="lrow"><span class="k">Invest</span><b>+${i.amount}</b><span class="lk">${i.locked} locked</span></span><span class="sr-only">, returned with ${i.amount} more at the end</span></div>`),
     ...p.missions.map((m) => `<div class="pcard mchip" data-k="m:${m.id}" title="Mission done (${missionText(m)}): +${m.reward} at the end"><span class="sr-only">Mission done (${missionText(m)}): </span>${ICON.star}<b>+${m.reward}</b><span class="sr-only"> at the end</span></div>`),
   ].join('');
   return chips + others;
