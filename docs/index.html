@@ -4011,7 +4011,6 @@ function create(T                                                               
         { transform: `translate(${dx}px, ${dy}px) scale(.5)`, opacity: 0 },
       ], { duration: ms(0.65), easing: 'ease-in-out' })).onfinish = () => c.remove();
     });
-    for (let i = 0; i < n; i++) cue(t + i * 0.08 + 0.55, 'coin', { gain: 0.8 });
   }
 
   // Caption along the bottom of the auction area, one at a time.
@@ -4135,6 +4134,16 @@ function create(T                                                               
     const la = N.lastAuction;
     const fresh = !!la && (!P.lastAuction || P.lastAuction.round !== la.round);
 
+    // Each bid placed climbs one step up the scale, the one that ends the
+    // bidding too (often yours: bots are quick), so a round's bids are one run.
+    if (P.phase === 'bidding' && (N.round === P.round || fresh)) {
+      const before = P.players.filter((p) => p.hasBid).length;
+      const placed = P.players.filter((q) => !q.hasBid && (N.round === P.round && N.phase === 'bidding'
+        ? N.players.some((p) => p.id === q.id && p.hasBid)
+        : true)).length;
+      for (let k = 0; k < placed; k++) cue(k * 0.12, 'bid', { n: before + k + 1 });
+    }
+
     // Someone placed a bid: a coin goes from their purse onto their bid spot.
     if (N.phase === 'bidding' && P.phase === 'bidding' && N.round === P.round) {
       for (const p of N.players) {
@@ -4171,7 +4180,7 @@ function create(T                                                               
       } else if (P.phase === 'rps') {
         if (la.rpsHistory && la.rpsHistory.length) throws(t, la.rpsHistory[la.rpsHistory.length - 1], N.players);
         banner(t + 0.9, `${c.name(la.winner)} wins ${lotName(la.lot)} for <b>${la.bid}</b> at rock-paper-scissors`, 2.6);
-        cue(t + 0.9, 'knock');
+        cue(t + 0.9, 'win', { n: Object.keys(la.bids).length });
         t += 2.0;
       }
       enter(t, $('last'), 0.4, 'translateY(6px)');
@@ -4194,8 +4203,7 @@ function create(T                                                               
   // the end it fades out over what the slot now shows, which is often that
   // very token.
   function revealBids(t        , bids                        , winner               , tied                 ) {
-    Object.keys(bids).forEach((_, i) => cue(t + 0.45 + i * 0.14, 'flip', { gain: 0.8 }));
-    if (winner) cue(t + 1.2, 'knock');
+    if (winner) cue(t + 1.2, 'win', { n: Object.keys(bids).length });
     Object.keys(bids).forEach((pid, i) => at(t, () => {
       const slot = $(`bid:${pid}`);
       if (!slot || !layer) return;
@@ -4233,7 +4241,6 @@ function create(T                                                               
   }
 
   function throws(t        , picks                        , players              ) {
-    if (picks && picks.length) cue(t, 'whoosh');
     (picks || []).forEach((pk, i) => {
       const p = players.find((x) => x.name === pk.name);
       if (p) bubble(t + i * 0.08, $(`bid:${p.id}`) || $(`seat:${p.id}`), EMOJI[pk.choice] || '?');
@@ -4252,7 +4259,6 @@ function create(T                                                               
     const coinsEl = $(`coins:${w}`);
     const bank = c.old('lot') || c.cur('lot');
 
-    cue(t, 'card');
     if (lot.kind === 'treasure') {
       fly(t, bank, $(`seat:${w}`), { html: T.lotCard(lot), vanish: true, hold: true, hideTarget: false, dur: 0.8 });
     } else {
@@ -4272,7 +4278,7 @@ function create(T                                                               
     const from = la.taken.map(() => { const i = offer[0] ? 0 : 1; offer[i] = null; return i; });
     la.taken.forEach((gm, k) => {
       const st = stack(`cg:${w}:${gm}`, pw.gems[gm], 4);
-      fly(t + 0.45 + k * 0.25, c.old(`offer:${from[k]}`), st.next(), { hold: true, hideTarget: false, dur: 0.8, land: () => { st.land(); T.sound('gem', { gem: gm }); } });
+      fly(t + 0.45 + k * 0.25, c.old(`offer:${from[k]}`), st.next(), { hold: true, hideTarget: false, dur: 0.8, land: st.land });
     });
     // what is left slides to the first slot, then the deck fills the gaps
     let tr = t + 0.45 + la.taken.length * 0.25 + 0.6;
@@ -4283,8 +4289,6 @@ function create(T                                                               
     for (let k = left.length; k < 2; k++) {
       if (!N.gemOffer[k]) continue;
       fly(tr + drawn * 0.22, c.old('gemdeck') || c.live('gemdeck'), $(`offer:${k}`), { back: 'gemback', dur: 0.75 });
-      cue(tr + drawn * 0.22, 'card', { gain: 0.7 });
-      cue(tr + drawn * 0.22 + 0.4, 'flip', { gain: 0.6 });
       drawn++;
     }
     const gemDeck = $('gemdeck');
@@ -4306,7 +4310,6 @@ function create(T                                                               
     banner(t, `${c.name(w)} reveals a <b class="c-${gm}">${gm}</b> gem to the value display`, 2.2);
     const st = stack(`vd:${gm}`, P.valueDisplay[gm], Infinity, valueCounter(c, gm));
     const n = P.valueDisplay[gm] + 1;
-    if (!pw.hand) cue(t + 0.65, 'flip', { gain: 0.6 });
     fly(t + 0.35, handCard(c, w, i), st.next(),
       { hold: true, back: pw.hand ? null : 'gemback', hideTarget: false, dur: 1.0, land: () => { st.land(); T.sound('bell', { gem: gm, n }); } });
     moveMark(t + 1.35, c, gm);
@@ -4338,7 +4341,6 @@ function create(T                                                               
       const owner = N.players.find((p) => p.missions.some((x) => x.id === m.id));
       if (!owner) continue;
       if (!k) { banner(t, `${c.name(owner.id)} completes a mission: <b>+${m.reward}</b> at the end`, 2.2); cue(t + 0.2, 'mission'); }
-      cue(t + 0.4 + k * 0.35, 'card', { gain: 0.6 });
       fly(t + 0.4 + k * 0.35, c.old(`m:${m.id}`), $(`m:${m.id}`), { hold: true, dur: 0.9 });
       k++;
     }
@@ -4351,8 +4353,6 @@ function create(T                                                               
     if (!N.lot) return t;
     banner(t, `Round ${N.round}: ${lotTitle(N.lot)} is up for auction`, 2.0);
     fly(t + 0.2, c.old('aucdeck') || c.live('aucdeck'), $('lot'), { back: 'aucback', dur: 0.9 });
-    cue(t + 0.2, 'card');
-    cue(t + 0.65, 'flip');
     const aucDeck = $('aucdeck');
     if (P) count(t + 0.2, aucDeck && aucDeck.querySelector             ('.count'), P.auctionDeckCount, N.auctionDeckCount, 0.3);
     for (const p of N.players) { const s = $(`bid:${p.id}`); enter(t + 1.0, s && s.firstElementChild, 0.3); }
@@ -4375,12 +4375,10 @@ function create(T                                                               
       });
     }
     const lastLanding = new Map             ();
-    const onBoard = { ...P.valueDisplay };
     flights.forEach((f, k) => {
       const st = stack(`vd:${f.gm}`, P.valueDisplay[f.gm], Infinity, valueCounter(c, f.gm));
-      const n = ++onBoard[f.gm];
       fly(t + 0.6 + k * 0.14, handCard(c, f.pid, f.oi), st.next(),
-        { hold: true, back: f.faceUp ? null : 'gemback', hideTarget: false, dur: 0.85, land: () => { st.land(); T.sound('bell', { gem: f.gm, n, gain: 0.6 }); } });
+        { hold: true, back: f.faceUp ? null : 'gemback', hideTarget: false, dur: 0.85, land: st.land });
       lastLanding.set(f.gm, t + 0.6 + k * 0.14 + 0.85);
     });
     lastLanding.forEach((tl, gm) => moveMark(tl, c, gm));
@@ -4403,14 +4401,12 @@ function create(T                                                               
       for (const p of N.players) {
         if (i >= p.handCount) continue;
         fly(t0 + k * 0.08, deck, $(`hc:${p.id}:${i}`), { back: p.hand ? 'gemback' : null, dur: 0.6 });
-        cue(t0 + k * 0.08, 'card', { gain: 0.5 });
         k++;
       }
     }
     let t = t0 + k * 0.08 + 0.5;
     for (const p of N.players) { const el = $(`coins:${p.id}`); count(t0, el && el.querySelector('b'), 0, p.coins, t - t0); }
-    for (let i = 0; i < 5; i++) cue(t0 + 0.1 + i * (t - t0 - 0.2) / 5, 'coin', { gain: 0.5 });
-    [0, 1].forEach((i) => { if (N.gemOffer[i]) { fly(t + i * 0.22, deck, $(`offer:${i}`), { back: 'gemback', dur: 0.7 }); cue(t + i * 0.22, 'card', { gain: 0.7 }); } });
+    [0, 1].forEach((i) => { if (N.gemOffer[i]) fly(t + i * 0.22, deck, $(`offer:${i}`), { back: 'gemback', dur: 0.7 }); });
     const gemDeck = $('gemdeck');
     count(t0, gemDeck && gemDeck.querySelector             ('.count'), N.gemDeckCount + k + 2, N.gemDeckCount, t - t0 + 0.4);
     t += 1.0;
@@ -4701,11 +4697,11 @@ return { esc, keycap, isBotName, displayName, initial, list, cap, whoPlays };
 __modules["src/client/ui/sound.ts"] = (function () {
 // Sound effects, made on the spot with the Web Audio API: no audio files, so
 // the single-file build stays a single file and the sounds can follow the
-// game (each colour of gem has its note, coins chink at random pitches).
+// game (bids climb the scale as they come in, each gem colour has its note).
+// Few and quiet: only what matters to the game sounds, not every card moving.
 //
 // The voices are functions of an audio context, so they play live here and
-// can be rendered offline too. Notes come from one pentatonic scale, so
-// sounds that overlap never clash.
+// can be rendered offline too.
 //
 // Browsers keep audio silent until the page is touched: the context starts on
 // the first click or key press, and until then play() does nothing. Whether
@@ -4714,20 +4710,16 @@ __modules["src/client/ui/sound.ts"] = (function () {
                                                
 
                  
-                                                                            
-                                               
-                          
-                                                            
-                                                                                     
-                                 
-                                     
+                                                                             
+                                                                       
+                                                                                           
                                        
-                                              
+                                                           
             // your move
 
                              
             
-                                                                                 
+                                                                                                                                                                     
              
                                               
                 
@@ -4735,22 +4727,12 @@ __modules["src/client/ui/sound.ts"] = (function () {
                 
  
 
-// C major pentatonic from C5 up
-const SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093];
+// Every sound is a soft note (sines, whole-number overtones) from this one
+// scale, C major pentatonic from C4 up, so whatever overlaps still sounds
+// like one piece. No noise, no drums.
+const SCALE = [261.63, 293.66, 329.63, 392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
 const GEM_STEP                      = { blue: 0, green: 1, pink: 2, purple: 3, yellow: 4 };
 const note = (i        ) => SCALE[Math.max(0, Math.min(SCALE.length - 1, i))];
-
-const noises = new WeakMap                               ();
-function noise(ctx                  ) {
-  let b = noises.get(ctx);
-  if (!b) {
-    b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.5), ctx.sampleRate);
-    const d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    noises.set(ctx, b);
-  }
-  return b;
-}
 
 /** A gain node that rises to `peak` in `attack` seconds at t, then decays exponentially over `decay`. */
 function env(ctx                  , out           , t        , peak        , attack        , decay        ) {
@@ -4770,80 +4752,41 @@ function tone(ctx                  , out           , t        , f        , peak 
   o.connect(env(ctx, out, t, peak, attack, decay));
   o.start(t);
   o.stop(t + attack + decay + 0.05);
-  return o;
 }
 
-/** Filtered noise through an envelope; the filter's frequency glides from f0 to f1. */
-function hiss(ctx                  , out           , t        , o                                                                                                            ) {
-  const src = ctx.createBufferSource();
-  src.buffer = noise(ctx);
-  const f = ctx.createBiquadFilter();
-  f.type = o.type;
-  f.Q.value = o.q;
-  f.frequency.setValueAtTime(o.f0, t);
-  f.frequency.exponentialRampToValueAtTime(o.f1, t + o.attack + o.decay);
-  src.connect(f).connect(env(ctx, out, t, o.peak, o.attack, o.decay));
-  src.start(t, Math.random() * 0.3);
-  src.stop(t + o.attack + o.decay + 0.05);
-}
-
-/** A struck bell or glass: inharmonic partials, the higher ones dying first. */
-function strike(ctx                  , out           , t        , f        , peak        , decay        , partials                                 ) {
-  for (const [r, g] of partials) tone(ctx, out, t, f * r, peak * g, 0.003, decay / Math.sqrt(r));
+/** A soft plucked note: the tone and a little of its octave, which fades first. */
+function pluck(ctx                  , out           , t        , f        , peak        , decay        ) {
+  tone(ctx, out, t, f, peak, 0.008, decay);
+  tone(ctx, out, t, f * 2, peak * 0.2, 0.008, decay * 0.5);
 }
 
 const VOICES                                                                                         = {
-  card(ctx, out, t) {
-    hiss(ctx, out, t, { type: 'bandpass', f0: 1800, f1: 4200, q: 0.8, peak: 0.22, attack: 0.04, decay: 0.12 });
+  bid(ctx, out, t, o) {
+    pluck(ctx, out, t, note((o.n ?? 1) - 1), 0.16, 0.35);
   },
-  flip(ctx, out, t) {
-    hiss(ctx, out, t, { type: 'bandpass', f0: 3200, f1: 1400, q: 1.2, peak: 0.4, attack: 0.002, decay: 0.05 });
-    tone(ctx, out, t, 180, 0.18, 0.002, 0.04);
-  },
-  coin(ctx, out, t) {
-    const f = 2000 + Math.random() * 600;
-    strike(ctx, out, t, f, 0.12, 0.22, [[1, 1], [1.5, 0.6], [2.76, 0.35], [4.1, 0.2]]);
-    hiss(ctx, out, t, { type: 'highpass', f0: 6000, f1: 6000, q: 0.7, peak: 0.08, attack: 0.001, decay: 0.02 });
-  },
-  gem(ctx, out, t, o) {
-    const f = note(5 + (o.gem ? GEM_STEP[o.gem] : 0));
-    strike(ctx, out, t, f, 0.16, 0.5, [[1, 1], [2.76, 0.3], [5.4, 0.12]]);
+  win(ctx, out, t, o) {
+    const n = o.n ?? 3;
+    pluck(ctx, out, t, note(n), 0.15, 0.5);
+    pluck(ctx, out, t + 0.12, note(n + 2), 0.15, 0.8);
   },
   bell(ctx, out, t, o) {
-    const f = note((o.gem ? GEM_STEP[o.gem] : 0) + Math.max(0, (o.n ?? 1) - 1));
-    strike(ctx, out, t, f, 0.2, 1.4, [[1, 1], [2, 0.45], [2.76, 0.3], [4.07, 0.15], [5.4, 0.08]]);
-    tone(ctx, out, t, f / 2, 0.08, 0.01, 0.9);
-  },
-  knock(ctx, out, t) {
-    for (const dt of [0, 0.11]) {
-      const o = ctx.createOscillator();
-      o.frequency.setValueAtTime(170, t + dt);
-      o.frequency.exponentialRampToValueAtTime(55, t + dt + 0.12);
-      o.connect(env(ctx, out, t + dt, dt ? 0.35 : 0.5, 0.002, 0.16));
-      o.start(t + dt);
-      o.stop(t + dt + 0.25);
-      hiss(ctx, out, t + dt, { type: 'lowpass', f0: 1800, f1: 400, q: 0.7, peak: 0.25, attack: 0.001, decay: 0.04 });
-    }
-  },
-  whoosh(ctx, out, t) {
-    hiss(ctx, out, t, { type: 'bandpass', f0: 350, f1: 2600, q: 1.6, peak: 0.5, attack: 0.12, decay: 0.16 });
+    const f = note(5 + (o.gem ? GEM_STEP[o.gem] : 0) + Math.max(0, (o.n ?? 1) - 1));
+    tone(ctx, out, t, f, 0.16, 0.01, 1.1);
+    tone(ctx, out, t, f * 2, 0.04, 0.01, 0.6);
+    tone(ctx, out, t, f / 2, 0.05, 0.02, 0.9);
   },
   mission(ctx, out, t) {
-    [0, 2, 4, 5].forEach((s, i) => strike(ctx, out, t + i * 0.075, note(s), 0.12, 0.6, [[1, 1], [2, 0.3], [3, 0.1]]));
+    [5, 7, 8, 10].forEach((s, i) => pluck(ctx, out, t + i * 0.09, note(s), 0.1, 0.5));
   },
   end(ctx, out, t, o) {
-    // a chord swelling in; when you won, an arpeggio runs up to it first
-    const chord = o.won ? [0, 2, 3, 5] : [0, 2, 3];
+    // a chord swelling in; when you won, a run up to it first
     let t0 = t;
-    if (o.won) { [0, 2, 3, 5, 7].forEach((s, i) => strike(ctx, out, t + i * 0.09, note(s), 0.1, 0.5, [[1, 1], [2, 0.3]])); t0 = t + 0.45; }
-    for (const s of chord) {
-      tone(ctx, out, t0, note(s) / 2, 0.07, 0.25, 1.8, 'triangle');
-      tone(ctx, out, t0, note(s), 0.03, 0.3, 1.6);
-    }
+    if (o.won) { [5, 6, 7, 8, 10].forEach((s, i) => pluck(ctx, out, t + i * 0.1, note(s), 0.09, 0.45)); t0 = t + 0.5; }
+    for (const s of [0, 2, 3, 5]) tone(ctx, out, t0, note(s), 0.05, 0.35, 2.0, 'triangle');
   },
   turn(ctx, out, t) {
-    strike(ctx, out, t, note(3), 0.12, 0.6, [[1, 1], [2, 0.25]]);
-    strike(ctx, out, t + 0.13, note(5), 0.12, 0.9, [[1, 1], [2, 0.25]]);
+    pluck(ctx, out, t, note(8), 0.12, 0.5);
+    pluck(ctx, out, t + 0.14, note(10), 0.12, 0.8);
   },
 };
 
@@ -4880,7 +4823,7 @@ function wake() {
       limit.attack.value = 0.003;
       limit.release.value = 0.2;
       master = ctx.createGain();
-      master.gain.value = 0.6;
+      master.gain.value = 0.5;
       master.connect(limit).connect(ctx.destination);
     }
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
@@ -4927,7 +4870,7 @@ const soundOn = () => soundIsOn;
 function toggleSound() {
   soundIsOn = !soundIsOn;
   store.setItem('gemauction.sound', soundIsOn ? 'on' : 'off');
-  if (soundIsOn) Sound.play('gem', { gem: 'yellow', gain: 0.7 }); // so you hear it is on
+  if (soundIsOn) Sound.play('bid', { n: 3 }); // so you hear it is on
 }
 const sound = (name           , o                   ) => { if (soundIsOn && !document.hidden) Sound.play(name, o); };
 
