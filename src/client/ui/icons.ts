@@ -6,6 +6,8 @@ export const ICON = {
   device: ic('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>'),
   history: ic('<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'),
   help: ic('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 4M12 17.2v.1"/>'),
+  sound: ic('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke-width="1.6"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  muted: ic('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke-width="1.6"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
   speed: ic('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
   close: ic('<path d="M6 6l12 12M18 6 6 18"/>'),
   crown: ic('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>', true),

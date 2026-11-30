@@ -90,6 +90,7 @@ function runKey(c: Command) {
     case 'blur': { const a = document.activeElement; if (a instanceof HTMLElement || a instanceof SVGElement) a.blur(); return; }
     case 'close': return closeLayer(c.arg);
     case 'watch-pause': return click(document.getElementById('watchPause'));
+    case 'sound': return click(document.getElementById('soundBtn'));
     case 'flip': return click(document.querySelector('#flipHand, #handUp'));
     case 'toggle':
       if (c.arg === 'drawer') return click(document.getElementById('openDrawer'));

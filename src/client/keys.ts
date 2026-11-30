@@ -55,6 +55,7 @@ export function sheet(at: SheetContext): [string, Row[]][] {
   out.push(['Table', [
     [['H'], 'History'],
     ...when(playing && at.hide, [['F'], 'Turn your hand face down, to show your screen; again to turn it up']),
+    [['M'], 'Sound on or off'],
     help,
     [['Esc'], at.over ? 'Close the results, the history' : 'Close what is open'],
   ]]);
@@ -126,6 +127,7 @@ export type Command =
   | { cmd: 'rps'; arg: Rps }
   | { cmd: 'reveal'; arg: number }
   | { cmd: 'watch-pause' }
+  | { cmd: 'sound' }
   | { cmd: 'flip' };
 
 // Commands that may fire again while the key is held down. Everything else
@@ -205,6 +207,7 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
   // (on a button, Space is the button's)
   if (k === ' ' && ctx.watching && !ctx.focus) return { cmd: 'watch-pause' };
   if (k === 'h') return { cmd: 'toggle', arg: 'drawer' };
+  if (k === 'm') return { cmd: 'sound' };
   if (k === 'f' && ctx.flip) return { cmd: 'flip' };
   if (k === '?') return { cmd: 'toggle', arg: 'keys' };
   return null;

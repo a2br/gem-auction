@@ -121,13 +121,16 @@ test('AZERTY: the top row bids and reveals without Shift', () => {
   assert.strictEqual(azerty('&', 'Digit1', {}), null, 'no move, no key');
 });
 
-test('table keys: H history, ? shortcuts, also from the bid box', () => {
+test('table keys: H history, M sound, ? shortcuts, also from the bid box', () => {
   const contexts: Partial<KeyContext>[] = [{}, BID, IN_BOX, RPS, reveal(2), { focus: 'button' }];
   for (const ctx of contexts) {
     assert.deepStrictEqual(press('h', ctx), { cmd: 'toggle', arg: 'drawer' });
+    assert.deepStrictEqual(press('m', ctx), { cmd: 'sound' });
     assert.deepStrictEqual(press('?', ctx, { shift: true }), { cmd: 'toggle', arg: 'keys' });
   }
   assert.strictEqual(press('h', {}, { repeat: true }), null, 'holding H does not flicker the drawer');
+  assert.strictEqual(press('m', {}, { repeat: true }), null, 'holding M does not flicker the sound');
+  assert.strictEqual(press('m', { focus: 'field' }), null, 'M in a text box is a letter');
   assert.strictEqual(press('c', {}), null, 'no C: the value chart is always on the board');
 });
 
@@ -222,7 +225,7 @@ test('the replay: only ? (its arrows are its own), and Esc', () => {
   assert.deepStrictEqual(press('?', { ...RP, modal: 'keys' }), { cmd: 'toggle', arg: 'keys' });
   assert.deepStrictEqual(press('Escape', { ...RP, modal: 'keys' }), { cmd: 'close', arg: 'keys' });
   assert.deepStrictEqual(press('Escape', RP), { cmd: 'close', arg: 'replay' });
-  for (const k of ['h', 'f', 'ArrowLeft', 'Home', ' ']) assert.strictEqual(press(k, { ...RP, flip: true }), null, k);
+  for (const k of ['h', 'f', 'm', 'ArrowLeft', 'Home', ' ']) assert.strictEqual(press(k, { ...RP, flip: true }), null, k);
   assert.strictEqual(press('?', { table: false }), null, 'elsewhere (home, lobby) there is no sheet');
 });
 
@@ -234,7 +237,7 @@ const says = (at: SheetContext, text: string) => sheet(at).some(([, rows]) => ro
 test('the shortcut sheets, together, cover every key resolve() knows', () => {
   const all: SheetContext[] = [{ on: 'table', ties: true, hide: true, pass: true }, { on: 'watch' }, { on: 'replay' }];
   const listed = all.flatMap(keysOf).join(' ');
-  for (const k of ['0–9', '↑', '↓', '+', '−', 'Enter', 'Space', '←', '→', '1–5', 'H', 'F', '?', 'Esc', 'Home', 'End']) assert.ok(listed.includes(k), k);
+  for (const k of ['0–9', '↑', '↓', '+', '−', 'Enter', 'Space', '←', '→', '1–5', 'H', 'F', 'M', '?', 'Esc', 'Home', 'End']) assert.ok(listed.includes(k), k);
   assert.ok(says(all[0], 'R, P, S'), 'R, P, S are mentioned');
   for (const at of all) assert.ok(keysOf(at).includes('?') && keysOf(at).includes('Esc'), `${at.on}: ? and Esc`);
 });

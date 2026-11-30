@@ -8,7 +8,7 @@
 import * as Config from '../../../game/config.ts';
 import * as Engine from '../../../game/engine.ts';
 import { inviteLink } from '../../nav.ts';
-import { cycleSpeed, showingGame, speed } from '../../pacing.ts';
+import { cycleSpeed, showingGame, speed, toggleSound } from '../../pacing.ts';
 import { act, armLeave, leaveArmed, leaveGame, request } from '../../play/actions.ts';
 import { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPaused, skipToEnd, startLocal, watching } from '../../play/local.ts';
 import { IN_ARTIFACT, page } from '../../state.ts';
@@ -24,7 +24,7 @@ import { rulesIfOpen, wireRules } from '../rules.ts';
 import { keysModal, keysShown, setSheet, wireKeys } from '../shortcuts.ts';
 import { canHide, dock, flipHand, handHidden, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } from './dock.ts';
 import { historyDrawer } from './history.ts';
-import { railHtml, speedGlyph, speedTitle } from './rail.ts';
+import { railHtml, soundButton, speedGlyph, speedTitle } from './rail.ts';
 import { openReplay, showReplay } from './replay.ts';
 import { resultsModal } from './results.ts';
 import { reviewOf } from './review.ts';
@@ -229,6 +229,11 @@ export function renderGame(view: AnyView & { game: View }): Spot {
     cycleSpeed();
     const b = document.getElementById('speedBtn');
     if (b) { b.innerHTML = speedGlyph(); b.title = speedTitle(watch); b.setAttribute('aria-label', `${watch ? 'Speed' : 'Animation speed'}: ${speed()}`); }
+  });
+  on('soundBtn', () => {
+    toggleSound();
+    const b = document.getElementById('soundBtn');
+    if (b) soundButton(b);
   });
   on('roomTicket', () => {
     if (view.local) return;
