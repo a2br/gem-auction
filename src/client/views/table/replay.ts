@@ -2,7 +2,7 @@
 
 import { localGame } from '../../play/local.ts';
 import { page } from '../../state.ts';
-import { boardHtml, NONE_HELD, PER_TYPE, valueAt } from '../../ui/board.ts';
+import { boardHtml, chartTag, NONE_HELD, PER_TYPE, valueAt } from '../../ui/board.ts';
 import { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } from '../../ui/cards.ts';
 import { announce, spoken } from '../../ui/announce.ts';
 import { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } from '../../ui/dom.ts';
@@ -106,6 +106,8 @@ function rpEndStory(st: Snapshot, g: View): { head: string; lines: StoryLine[] }
   return { head: `Game over: ${list(ws)} win${ws.length > 1 ? '' : 's'} with ${best}`, lines };
 }
 
+// A seat as the table draws it (seat.ts), but face up: the hand shows its
+// gems (the one revealed this round outlined), the token the sealed bid.
 function rpSeat(st: Snapshot, p: Player, fr: ReviewRound | null, g: View, end: boolean, kind: string | null | undefined) {
   const i = st.players.indexOf(p);
   const a = fr && fr.auction;
@@ -118,20 +120,25 @@ function rpSeat(st: Snapshot, p: Player, fr: ReviewRound | null, g: View, end: b
   const out = won && a.revealed ? hand.indexOf(a.revealed) : -1;
   const result = st.result;
   const score = end && result ? result.scores.find((x) => x.id === p.id)?.total : null;
+  const name = esc(displayName(p.name));
   const token = end ? `<span class="rp-total" title="Final total">${score}</span>`
-    : a ? `<div class="token up ${won ? 'won' : tiedLost ? 'tied' : ''}" title="${esc(displayName(p.name))} bid ${bid}">${bid}</div>` : '';
+    : a ? `<div class="token up ${won ? 'won' : tiedLost ? 'tied' : ''}" title="${name} bid ${bid}">${bid}</div>` : '';
   const label = end ? (result && result.winners.includes(p.id) ? 'wins' : 'total')
     : won ? (a.tieBreak ? 'won the tie' : 'won') : tiedLost ? 'lost the tie' : '';
-  return `<div class="seat-zone rp-seat ${won ? 'won' : ''}">
+  // the bot's level, also on hover over the name (wide screens show the tag only to screen readers)
+  const tag = seatTag(p, kind);
+  const level = tag.replace(/<[^>]*>/g, '');
+  const n = hand.length;
+  return `<div class="seat-zone rp-seat ${won ? 'won' : ''}" role="group" aria-label="${name}">
     <div class="seat-head">
-      <span class="avatar ${p.isBot ? 'bot' : ''}">${esc(initial(p.name))}</span>
-      <span class="seat-name"><b>${esc(displayName(p.name))}</b>${seatTag(p, kind)}${p.id === g.me && !p.isBot && !multi ? '<span class="tag you">you</span>' : ''}${!end && st.prevWinner === i ? `<span class="crown" title="Won the last auction (ties go clockwise from here)">${ICON.crown}</span>` : ''}</span>
+      <span class="avatar ${p.isBot ? 'bot' : ''}" aria-hidden="true">${esc(initial(p.name))}</span>
+      <span class="seat-name"${level ? ` title="${name}: ${level}"` : ''}><b>${name}</b>${tag}${p.id === g.me && !p.isBot && !multi ? '<span class="tag you">you</span>' : ''}${!end && st.prevWinner === i ? `<span class="crown" title="Won the last auction (ties go clockwise from here)">${ICON.crown}</span>` : ''}</span>
       ${coins(p.coins)}
     </div>
     <div class="seat-status"><span class="bidslot">${token}</span><span class="bidlabel">${label}</span>
-      <span class="seat-hand rp-hand" title="${end ? 'Revealed at the end' : 'Hand (secret during the game)'}"><span class="rp-cap">${end && hand.length ? 'at the end' : 'hand'}</span>${hand.map((h, k) => gemCard(h, `xs ${k === out ? 'rp-out' : ''} ${end ? 'rp-faded' : ''}`, k === out ? 'title="Revealed this round"' : '')).join('') || '<span class="empty-zone">empty</span>'}</span>
+      <div class="seat-coll">${collection(g, p)}</div>
+      <span class="seat-hand rp-hand ${n ? '' : 'none'}" title="${end ? 'Revealed at the end' : `Hand: ${n} gem${n === 1 ? '' : 's'}`}"><span class="rp-cap">${end && n ? 'at the end' : 'hand'}</span>${hand.map((h, k) => gemCard(h, `xs ${k === out ? 'rp-out' : ''} ${end ? 'rp-faded' : ''}`, k === out ? 'title="Revealed this round"' : '')).join('') || '<span class="empty-zone">empty</span>'}</span>
     </div>
-    <div class="seat-coll">${collection(g, p) || '<span class="empty-zone">no collection</span>'}</div>
   </div>`;
 }
 
@@ -155,7 +162,7 @@ function rpFrame(view: AnyView, g: View, rev: Review, i: number) {
     story: `<h3 class="rp-head">${story.head}</h3>
       <dl class="rp-lines">${story.lines.map(([k, v]) => `<div class="rp-line ${k === 'Hindsight' ? 'hind' : ''}"><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`,
     missions: st.missions.map((m) => { const by = claimed.get(m.id); return `<div class="rp-mission ${by !== undefined ? 'claimed' : ''}">${missionCard(m, null)}${by !== undefined ? `<span class="rp-claim">→ ${esc(nameOf(by))}</span>` : ''}</div>`; }).join('') || '<span class="empty-zone">All claimed</span>',
-    values: `<div class="zone-head"><h2>Values</h2><span class="chart-tag">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    values: `<div class="zone-head"><h2>Values</h2>${chartTag(g.chart)}</div>
       ${boardHtml(g.chart, g.gemTypes, st.valueDisplay, { ghosts, next: a && a.revealed })}
       <p class="rp-legend">${end ? 'Final values: every hand is on the board.' : `Faint gems are still in hands. They all reach the board by the end, so the number after → is each colour’s final value.${a && a.revealed ? ' The gold outline is the gem revealed this round.' : ''}`}</p>`,
   };

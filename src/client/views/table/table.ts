@@ -12,7 +12,7 @@ import { cycleSpeed, showingGame, speed, toggleSound } from '../../pacing.ts';
 import { act, armLeave, leaveArmed, leaveGame, request } from '../../play/actions.ts';
 import { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPaused, skipToEnd, startLocal, watching } from '../../play/local.ts';
 import { IN_ARTIFACT, page } from '../../state.ts';
-import { boardHtml } from '../../ui/board.ts';
+import { boardHtml, chartTag } from '../../ui/board.ts';
 import { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } from '../../ui/cards.ts';
 import { announce } from '../../ui/announce.ts';
 import { $, $$, $app, $roomInfo, enterScreen } from '../../ui/dom.ts';
@@ -76,7 +76,7 @@ function lastLine(g: View) {
 function valueBoard(g: View, me: PlayerView, canReveal: boolean) {
   const aim = canReveal && me.hand ? new Set(me.hand) : null;
   return `<section class="zone values ${canReveal ? 'target' : ''}" aria-label="Value board">
-    <div class="zone-head"><h2>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h2><span class="chart-tag" title="Value chart ${esc(g.chart.id)}: ${g.chart.values.join(', ')} coins per gem with 0 to ${g.chart.values.length - 1} revealed">Chart ${esc(g.chart.id)} · ${esc(g.chart.name)}</span></div>
+    <div class="zone-head"><h2>Values${zoneTip('values', 'Each revealed gem moves its colour one step, and one column right on the chart below; the number under the last step is its value now. All hands are revealed at the end.')}</h2>${chartTag(g.chart)}</div>
     ${boardHtml(g.chart, g.gemTypes, g.valueDisplay, { aim })}
   </section>`;
 }

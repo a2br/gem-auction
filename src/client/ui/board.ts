@@ -12,6 +12,9 @@ export const PER_TYPE = Config.PER_TYPE;
 export const valueAt = (vals: number[], n: number) => (n >= PER_TYPE ? null : vals[Math.min(n, vals.length - 1)]);
 export const NONE_HELD = 'none held';
 
+/** The value board's heading tag: which chart, its numbers on hover. */
+export const chartTag = (chart: View['chart']) => `<span class="chart-tag" title="Value chart ${esc(chart.id)}: ${chart.values.join(', ')} coins per gem with 0 to ${chart.values.length - 1} revealed">Chart ${esc(chart.id)} · ${esc(chart.name)}</span>`;
+
 // Value board: one track per colour. Revealed gems fill the steps; the number
 // under the last filled step (or 0) is what each gem of that colour is worth.
 // Under the tracks, the chart itself, always in view: one column per number
