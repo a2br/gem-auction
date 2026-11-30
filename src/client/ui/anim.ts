@@ -294,6 +294,8 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     following = follows.length ? requestAnimationFrame(keepUp) : 0;
   }
 
+  // The top of the room effects can use: the layer is under the sticky top bar.
+  const ceiling = () => { const bar = document.querySelector('.topbar'); return bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0; };
   const center = (r: Box) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
   const around = (r: Box, width: number, height: number): Box => { const c = center(r); return { left: c.x - width / 2, top: c.y - height / 2, width, height }; };
   const fit = (outer: Box, r: Box) => { const k = Math.min(outer.width / r.width, outer.height / r.height); return around(outer, r.width * k, r.height * k); };
@@ -454,7 +456,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
       b.innerHTML = html;
       layer.appendChild(b);
       const h = b.offsetHeight || 40;
-      Object.assign(b.style, { left: `${r.left + r.width / 2}px`, top: `${Math.max(8, Math.min(window.innerHeight - h - 12, r.bottom - h - 14))}px` });
+      Object.assign(b.style, { left: `${r.left + r.width / 2}px`, top: `${Math.max(ceiling() + 8, Math.min(window.innerHeight - h - 12, r.bottom - h - 14))}px` });
       curBanner = b;
       const base = 'translate(-50%,0)';
       track(b.animate([
@@ -469,23 +471,44 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     });
   }
 
-  // Speech-bubble over an element (rock-paper-scissors throws).
-  function bubble(t: number, el: HTMLElement | null, text: string, dur = 1.6) {
+  // Speech bubble pointing at an element (rock-paper-scissors throws). The
+  // effects layer is under the sticky top bar, and the opponents' seats sit
+  // right below it: a bubble goes above its element only if it clears the
+  // bar, else below it (the tail flips to point up). It stays inside the
+  // window sideways, the tail still on its element. An element scrolled out
+  // of view (a phone scrolled down to the dock) gets its bubble at the edge
+  // of the view, saying whose throw it is.
+  function bubble(t: number, el: HTMLElement | null, text: string, who: string, dur = 1.6) {
     at(t, () => {
       if (!el || !layer) return;
       const r = el.getBoundingClientRect();
       const b = div('fx-bubble');
       b.textContent = text;
-      Object.assign(b.style, { left: `${r.left + r.width / 2}px`, top: `${r.top - 4}px` });
-      layer.appendChild(b);
-      const base = 'translate(-50%,-100%)';
+      const box = div('fx-fly');
+      box.appendChild(b);
+      layer.appendChild(box);
+      const top0 = ceiling() + 6, bottom0 = window.innerHeight - 6;
+      const away = r.bottom < top0 || r.top > bottom0;
+      if (away) { const n = div('fx-who'); n.textContent = who; b.appendChild(n); }
+      const w = b.offsetWidth, h = b.offsetHeight, gap = 10; // gap: room for the tail
+      let y = r.top - gap - h, below = false;
+      if (away) { below = r.bottom < top0; y = below ? top0 : bottom0 - h; }
+      else if (y < top0) { below = true; y = Math.min(r.bottom + gap, bottom0 - h); }
+      const vw = document.documentElement.clientWidth;
+      const cx = r.left + r.width / 2;
+      const x = Math.max(6, Math.min(vw - w - 6, cx - w / 2));
+      const tail = Math.max(14, Math.min(w - 14, cx - x));
+      if (below) b.classList.add('below');
+      b.style.setProperty('--tail', `${tail}px`);
+      Object.assign(b.style, { left: `${x}px`, top: `${y}px`, transformOrigin: `${tail}px ${below ? '0' : '100%'}` });
+      if (!away) follow(box, el);
       track(b.animate([
-        { opacity: 0, transform: `${base} scale(.3)` },
-        { opacity: 1, transform: `${base} scale(1.1)`, offset: 0.15 },
-        { opacity: 1, transform: base, offset: 0.25 },
-        { opacity: 1, transform: base, offset: 0.85 },
-        { opacity: 0, transform: base },
-      ], { duration: ms(dur), fill: 'both' })).onfinish = () => b.remove();
+        { opacity: 0, transform: 'scale(.3)' },
+        { opacity: 1, transform: 'scale(1.1)', offset: 0.15 },
+        { opacity: 1, transform: 'none', offset: 0.25 },
+        { opacity: 1, transform: 'none', offset: 0.85 },
+        { opacity: 0, transform: 'none' },
+      ], { duration: ms(dur), fill: 'both' })).onfinish = () => box.remove();
     });
   }
 
@@ -669,7 +692,7 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
   function throws(t: number, picks: RpsThrow[] | undefined, players: PlayerView[]) {
     (picks || []).forEach((pk, i) => {
       const p = players.find((x) => x.name === pk.name);
-      if (p) bubble(t + i * 0.08, $(`bid:${p.id}`) || $(`seat:${p.id}`), EMOJI[pk.choice] || '?');
+      if (p) bubble(t + i * 0.08, $(`bid:${p.id}`) || $(`seat:${p.id}`), EMOJI[pk.choice] || '?', p.name.replace(/ \(bot\)$/, ''));
     });
   }
 
