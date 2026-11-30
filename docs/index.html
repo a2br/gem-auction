@@ -602,6 +602,17 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .slot-label { position: absolute; top: calc(100% + var(--label-gap)); left: 50%; transform: translateX(-50%); line-height: var(--label-h);
   font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
 .offer-slot.stake .slot-label { color: var(--gold-2); }
+/* The next card is still being turned over (anim.ts, newLot): the stage and
+   the track look as with no card up, then light up as it lands. */
+.offer, .offer-slot .pcard, .offer-slot .slot-label { transition: opacity .3s, box-shadow .3s, color .3s; }
+/* (drawn lit and measured before the class is set: going dark takes no time,
+   or the gold would fade out for all to see; see .dock.prompt-due) */
+.lot-due .offer, .lot-due .offer-slot .pcard, .lot-due .offer-slot .slot-label { transition: none; }
+.lot-due .stage-arrow { visibility: hidden; }
+.lot-due .offer { opacity: .6; }
+.lot-due .offer-slot.stake .pcard { box-shadow: var(--frame); }
+.lot-due .offer-slot.stake .slot-label { color: var(--text-3); }
+.track.lot-due .segs .seg.up { background: #202c3d; animation: none; }
 .bid-count { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .bid-count .pips { display: inline-flex; gap: 4px; }
 .bid-count .pips i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--text-3); }
@@ -4472,6 +4483,16 @@ function create(T                                                               
   function newLot(t        , c     ) {
     const { P, N } = c;
     if (!N.lot) return t;
+    // The table is drawn for the new round already: until the card is turned
+    // over, nothing may tell what it is (the gold on the gems a treasure
+    // takes, the arrow, the lit offer, the track's "up" gems; .lot-due,
+    // style.css), nor the bar's "Bidding on…" when watching bots.
+    const due = [$('market'), document.querySelector             ('#roomInfo .track')];
+    due.forEach((e) => e && e.classList.add('lot-due'));
+    const done = () => due.forEach((e) => e && e.classList.remove('lot-due'));
+    cleanups.push(done);
+    at(t + 1.1, done);
+    enter(t + 1.1, $('watch-what'), 0.3, 'translateY(4px)');
     banner(t, `Round ${N.round}: ${lotTitle(N.lot)} is up for auction`, 2.0);
     fly(t + 0.2, c.old('aucdeck') || c.live('aucdeck'), $('lot'), { back: 'aucback', dur: 0.9 });
     const aucDeck = $('aucdeck');
@@ -6102,7 +6123,8 @@ function publicBar(g      ) {
 
 // Watching bots: what is going on, and the controls in place of a player's.
 // It changes at once, while the table may still be animating the last move,
-// so it never names an auction's winner: the table shows that when it gets there.
+// so it never names an auction's winner: the table shows that when it gets there,
+// nor the next card before it is turned over (anim.ts, newLot).
 function watchBar(g      ) {
   const L = playing();
   const what = g.phase === 'reveal' ? 'The winner reveals a gem'
@@ -6110,7 +6132,7 @@ function watchBar(g      ) {
       : g.lot ? `Bidding on ${lotPhrase(g.lot)}` : '…';
   const left = g.phase === 'bidding' ? g.waitingOn.map((id) => esc(displayName(pl(g, id).name))) : [];
   return `<div class="prompt watch-bar"><div class="prompt-main">
-      <div class="prompt-title"><span><span class="muted">Round ${g.round} ·</span> ${what}</span></div>
+      <div class="prompt-title"><span><span class="muted">Round ${g.round} ·</span> <span data-k="watch-what">${what}</span></span></div>
       <div class="prompt-sub">${L.paused ? 'Paused' : left.length ? `${list(left)} still to bid` : ''}</div></div>
     <div class="watch-ctl">
       <button class="small ${L.paused ? 'primary' : ''}" id="watchPause" aria-keyshortcuts="Space">${L.paused ? `${ICON.play}<span>Go on</span>` : `${ICON.pause}<span>Pause</span>`}${keycap('Space')}</button>

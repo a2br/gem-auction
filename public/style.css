@@ -593,6 +593,17 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .slot-label { position: absolute; top: calc(100% + var(--label-gap)); left: 50%; transform: translateX(-50%); line-height: var(--label-h);
   font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
 .offer-slot.stake .slot-label { color: var(--gold-2); }
+/* The next card is still being turned over (anim.ts, newLot): the stage and
+   the track look as with no card up, then light up as it lands. */
+.offer, .offer-slot .pcard, .offer-slot .slot-label { transition: opacity .3s, box-shadow .3s, color .3s; }
+/* (drawn lit and measured before the class is set: going dark takes no time,
+   or the gold would fade out for all to see; see .dock.prompt-due) */
+.lot-due .offer, .lot-due .offer-slot .pcard, .lot-due .offer-slot .slot-label { transition: none; }
+.lot-due .stage-arrow { visibility: hidden; }
+.lot-due .offer { opacity: .6; }
+.lot-due .offer-slot.stake .pcard { box-shadow: var(--frame); }
+.lot-due .offer-slot.stake .slot-label { color: var(--text-3); }
+.track.lot-due .segs .seg.up { background: #202c3d; animation: none; }
 .bid-count { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
 .bid-count .pips { display: inline-flex; gap: 4px; }
 .bid-count .pips i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--text-3); }

@@ -156,7 +156,8 @@ function publicBar(g: View) {
 
 // Watching bots: what is going on, and the controls in place of a player's.
 // It changes at once, while the table may still be animating the last move,
-// so it never names an auction's winner: the table shows that when it gets there.
+// so it never names an auction's winner: the table shows that when it gets there,
+// nor the next card before it is turned over (anim.ts, newLot).
 function watchBar(g: View) {
   const L = playing();
   const what = g.phase === 'reveal' ? 'The winner reveals a gem'
@@ -164,7 +165,7 @@ function watchBar(g: View) {
       : g.lot ? `Bidding on ${lotPhrase(g.lot)}` : '…';
   const left = g.phase === 'bidding' ? g.waitingOn.map((id) => esc(displayName(pl(g, id).name))) : [];
   return `<div class="prompt watch-bar"><div class="prompt-main">
-      <div class="prompt-title"><span><span class="muted">Round ${g.round} ·</span> ${what}</span></div>
+      <div class="prompt-title"><span><span class="muted">Round ${g.round} ·</span> <span data-k="watch-what">${what}</span></span></div>
       <div class="prompt-sub">${L.paused ? 'Paused' : left.length ? `${list(left)} still to bid` : ''}</div></div>
     <div class="watch-ctl">
       <button class="small ${L.paused ? 'primary' : ''}" id="watchPause" aria-keyshortcuts="Space">${L.paused ? `${ICON.play}<span>Go on</span>` : `${ICON.pause}<span>Pause</span>`}${keycap('Space')}</button>

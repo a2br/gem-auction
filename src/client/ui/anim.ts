@@ -800,6 +800,16 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
   function newLot(t: number, c: Ctx) {
     const { P, N } = c;
     if (!N.lot) return t;
+    // The table is drawn for the new round already: until the card is turned
+    // over, nothing may tell what it is (the gold on the gems a treasure
+    // takes, the arrow, the lit offer, the track's "up" gems; .lot-due,
+    // style.css), nor the bar's "Bidding on…" when watching bots.
+    const due = [$('market'), document.querySelector<HTMLElement>('#roomInfo .track')];
+    due.forEach((e) => e && e.classList.add('lot-due'));
+    const done = () => due.forEach((e) => e && e.classList.remove('lot-due'));
+    cleanups.push(done);
+    at(t + 1.1, done);
+    enter(t + 1.1, $('watch-what'), 0.3, 'translateY(4px)');
     banner(t, `Round ${N.round}: ${lotTitle(N.lot)} is up for auction`, 2.0);
     fly(t + 0.2, c.old('aucdeck') || c.live('aucdeck'), $('lot'), { back: 'aucback', dur: 0.9 });
     const aucDeck = $('aucdeck');
