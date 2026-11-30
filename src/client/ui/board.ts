@@ -84,7 +84,6 @@ export function boardHtml(chart: View['chart'], gemTypes: readonly Gem[], displa
   const plot = `<div class="vrow vplot" role="img" aria-label="${esc(said)}">
       <div class="vp-axis"><span>coins<br>per gem</span><span>revealed</span></div>
       <div class="vp-cols">${cols}</div>
-      <div></div>
     </div>${note ? `<p class="vp-note">${esc(note)}</p>` : ''}`;
   return `<div class="vrows">${rows}</div>${plot}`;
 }
