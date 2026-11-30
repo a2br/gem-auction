@@ -1,11 +1,11 @@
 // The top bar during a game: a rail of table pieces rather than a site header.
 // The logo (home, the game keeps going) stays at its left, then the room's
-// ticket (its code: a click copies the invite link). In the middle, the game's
-// clock: a dial ringed by one segment per gem in the game, the gems left in
-// its middle, the round beside it. Won gems fill the ring clockwise in their colours, the gems up for
-// auction now come next, faint, and the rest are dark: the game ends when the
-// ring is full. At the right, a tray of tools: history, rules, animation speed
-// and leaving. The replay puts its own plaque on the rail.
+// ticket (its code: a click copies the invite link). Across the middle, the
+// game's track: the round, then a bar of one segment per gem in the game, then
+// the gems left. Won gems fill the bar from the left in their colours, the gems
+// up for auction now come next, faint, and the rest are dark: the game ends
+// when the bar is full. At the right, a tray of tools: history, rules,
+// animation speed and leaving. The replay puts its own plaque on the rail.
 
 import { speed } from '../../pacing.ts';
 import { leaveArmed } from '../../play/actions.ts';
@@ -24,31 +24,21 @@ const CHEVRON = '<path d="M2 2.5 6.5 8 2 13.5"/>';
 export const speedGlyph = () => `<svg class="spd" data-s="${speed()}" viewBox="0 0 22 16" aria-hidden="true">${[0, 6, 12].map((x) => `<g transform="translate(${x} 0)">${CHEVRON}</g>`).join('')}<path class="strike" d="M1 14 21 2"/></svg>`;
 export const speedTitle = (watch: boolean) => `${watch ? 'Speed of the bots and the animations' : 'Animations'}: ${SPEED_WORD[speed()]} (click to change)`;
 
-// One arc of the ring, clockwise from the top, between two angles in degrees.
-const R = 19, C = 22;
-function arc(from: number, to: number) {
-  const at = (deg: number) => { const a = ((deg - 90) * Math.PI) / 180; return `${(C + R * Math.cos(a)).toFixed(2)} ${(C + R * Math.sin(a)).toFixed(2)}`; };
-  return `M${at(from)}A${R} ${R} 0 ${to - from > 180 ? 1 : 0} 1 ${at(to)}`;
-}
-
-// The game's clock: the round, ringed by every gem of the game.
-function dial(g: View) {
+// The game's track: the round, a bar of every gem in the game, the gems left.
+function track(g: View) {
   const won: Gem[] = g.gemTypes.flatMap((t) => new Array<Gem>(g.players.reduce((a, p) => a + p.gems[t], 0)).fill(t));
   const total = Math.max(1, won.length + g.gemsLeft);
   const over = g.phase === 'over';
-  // the gems the treasure on auction would take, next round the ring
+  // the gems the treasure on auction would take, next along the bar
   const up = !over && g.lot && g.lastAuction?.round !== g.round ? stakeSlots(g, g.lot).map((i) => g.gemOffer[i]).filter((x) => x !== null) : [];
-  const seg = 360 / total, gap = Math.min(5, seg * 0.28);
-  const segs = Array.from({ length: total }, (_, i) => {
-    const cls = i < won.length ? `won g-${won[i]}` : i < won.length + up.length ? `up g-${up[i - won.length]}` : 'left';
-    return `<path class="seg ${cls}" d="${arc(i * seg + gap / 2, (i + 1) * seg - gap / 2)}"/>`;
-  }).join('');
+  const segs = Array.from({ length: total }, (_, i) =>
+    `<i class="seg ${i < won.length ? `won g-${won[i]}` : i < won.length + up.length ? `up g-${up[i - won.length]}` : 'left'}"></i>`).join('');
   const label = over ? `Game over after ${g.round} rounds: all ${total} gems auctioned`
     : `Round ${g.round}: ${g.gemsLeft} of ${total} gems left to auction${up.length ? ` (${up.length} up now)` : ''}`;
-  return `<div class="clock ${over ? 'over' : ''}" role="img" aria-label="${label}" title="${label}">
-    <span class="dial"><svg viewBox="0 0 44 44" aria-hidden="true">${segs}</svg>
-      <span class="dial-in">${over ? ICON.crown : `<b class="num">${g.gemsLeft}</b>`}</span></span>
-    <span class="clock-cap">${over ? `<b>Final</b><span>after ${g.round} rounds</span>` : `<b>Round <span class="num">${g.round}</span></b><span>of ${total} gems left</span>`}</span>
+  return `<div class="track ${over ? 'over' : ''}" role="img" aria-label="${label}" title="${label}">
+    <span class="track-round">${over ? `${ICON.crown}<b>Final</b>` : `<b><span class="w">Round </span><span class="num">${g.round}</span></b>`}</span>
+    <span class="segs" aria-hidden="true">${segs}</span>
+    <span class="track-left">${over ? `<b class="num">${g.round}</b> rounds` : `<b class="num">${g.gemsLeft}</b><span class="w"> gems</span> left`}</span>
   </div>`;
 }
 
@@ -62,7 +52,7 @@ export function railHtml(view: AnyView, g: View) {
   const leave = view.local
     ? `<button class="small ghost icon" id="quitLocal" title="Quit this game" aria-label="Quit">${ICON.exit}<span class="lbl">Quit</span></button>`
     : `<button class="small ghost icon ${leaveArmed() ? 'armed' : ''}" id="leaveGame" title="${host ? 'Close the room for everyone' : 'Leave the game: a bot takes your seat'}" aria-label="${leaveArmed() ? 'Click again to leave' : 'Leave'}">${ICON.exit}<span class="lbl">${leaveArmed() ? 'Click again to leave' : 'Leave'}</span></button>`;
-  return `${where}<div class="rail">${dial(g)}</div>
+  return `${where}<div class="rail">${track(g)}</div>
     <div class="tools tray">
       <button class="small ghost icon" id="openDrawer" title="History (H)" aria-label="History" aria-keyshortcuts="H">${ICON.history}</button>
       <button class="small ghost icon" id="rulesBtn" title="How to play" aria-label="How to play">${ICON.help}</button>
