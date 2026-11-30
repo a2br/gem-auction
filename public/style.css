@@ -290,7 +290,7 @@ main { min-height: calc(100vh - var(--topbar-h)); min-height: calc(100svh - var(
 .coin { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; background: radial-gradient(circle at 35% 30%, #fff1b8, #f2b84b 45%, #b9801d); box-shadow: 0 0 0 1px #8a5d10, 0 1.5px 0 #8a5d10; }
 .coins.big { gap: 10px; }
 .coins.big .coin { width: 30px; height: 30px; box-shadow: 0 0 0 1px #8a5d10, 0 3px 0 #b9801d, 0 4px 0 #8a5d10, 0 7px 0 #b9801d, 0 8px 0 #8a5d10; margin-bottom: 6px; }
-.coins.big b { font: 700 32px/1 var(--serif); }
+.coins.big b { font: 750 28px/1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .token { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 800 13px/1 var(--font); font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .token.down { background: #17734a; color: #fff; font-size: 15px; box-shadow: 0 0 0 2px var(--good), 0 2px 6px rgba(0,0,0,.4); }
 .token.wait { gap: 3px; border: 1.5px dashed #5d6f89; }
@@ -636,7 +636,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .vslot.next { border-color: rgba(255,255,255,.3); }
 .vslot.next::after { color: var(--text-3); }
 .vval { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
-.vval b { font: 700 24px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.vval b { font: 750 21px/1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 
 /* your dock */
 .dock {
@@ -677,7 +677,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .prompt-main { display: grid; gap: 4px; }
 .prompt-title { font-size: 19px; font-weight: 650; line-height: 1.35; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .prompt-title .muted { font-weight: 500; }
-.prompt-title .num { font: 700 22px/1 var(--serif); }
+.prompt-title .num { font: 750 19px/1 var(--font); font-variant-numeric: tabular-nums; }
 .prompt-sub { font-size: 13.5px; color: var(--text-2); }
 .prompt.done .eyebrow { color: var(--good); }
 .prompt.active { background: linear-gradient(180deg, rgba(242,184,75,.16), rgba(242,184,75,.06)); border-color: rgba(242,184,75,.55); }
@@ -686,7 +686,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 @keyframes nudge { 0%, 70%, 100% { transform: none; } 80% { transform: scale(1.08); } 90% { transform: scale(.98); } }
 .bidrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .bidbox { display: flex; align-items: center; background: var(--ink-1); border: 1px solid var(--line-2); border-radius: 12px; padding: 3px; }
-.bidbox input { width: 76px; min-height: 44px; border: 0; background: transparent; text-align: center; font: 700 24px/1 var(--serif); font-variant-numeric: tabular-nums; padding: 0; -moz-appearance: textfield; appearance: textfield; }
+.bidbox input { width: 76px; min-height: 44px; border: 0; background: transparent; text-align: center; font: 700 22px/1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; padding: 0; -moz-appearance: textfield; appearance: textfield; }
 .bidbox input::-webkit-outer-spin-button, .bidbox input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .bidbox input:focus { box-shadow: none; }
 .bidbox:focus-within { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
@@ -792,7 +792,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .final-values { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .fv { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border-radius: 12px; background: var(--ink-1); border: 1px solid var(--line); }
 .fv .gem { width: 28px; height: 28px; }
-.fv b { font: 700 22px/1.1 var(--serif); }
+.fv b { font: 750 20px/1.1 var(--font); font-variant-numeric: tabular-nums; }
 .ranking { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ranking li { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(60px, 160px) 58px; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--ink-1); border: 1px solid var(--line); }
 .ranking li.win { border-color: var(--gold); background: linear-gradient(90deg, rgba(242,184,75,.14), var(--ink-1) 70%); }
@@ -806,7 +806,7 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .bar { height: 8px; border-radius: 99px; background: var(--ink-4); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: inherit; background: var(--text-3); }
 .ranking li.win .bar i { background: var(--gold); }
-.total { font: 700 26px/1 var(--serif); text-align: right; }
+.total { font: 750 23px/1 var(--font); font-variant-numeric: tabular-nums; text-align: right; }
 
 /* history (history.ts): a ledger of the auctions, newest first */
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 28; width: min(400px, 94vw); display: flex; flex-direction: column; background: var(--ink-2); border-left: 1px solid var(--line-2); box-shadow: -20px 0 40px rgba(0,0,0,.4); transform: translateX(105%); transition: transform .22s var(--ease-out); }
@@ -1284,7 +1284,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .rp-hand .pcard + .pcard { margin-left: 3px; }
 .pcard.rp-out { box-shadow: 0 0 0 2px var(--gold), 0 0 10px rgba(242,184,75,.6); transform: translateY(-3px); }
 .pcard.rp-faded { opacity: .6; }
-.rp-total { font: 700 20px/1 var(--serif); color: var(--gold-2); font-variant-numeric: tabular-nums; }
+.rp-total { font: 750 18px/1 var(--font); color: var(--gold-2); font-variant-numeric: tabular-nums; }
 .rp-stage { align-self: stretch; }
 .rp-story { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.06); display: grid; gap: 10px; align-content: start; }
 .rp-head { font-size: 17px; font-weight: 650; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -1512,3 +1512,122 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   .table input { -webkit-user-select: text; user-select: text; }
 }
 
+
+/* =================== desktop table ===================
+   Wide screens (above the two-column tablet table): every zone keeps its
+   panel and its cards their size. Opponents take one line each; the value
+   chart heads the tracks, one column per number revealed; the dock is four
+   boxes of one kind: you, your collection, your hand, and at the right edge
+   what to do now. Phones and tablets keep the layouts above. */
+@media (min-width: 1101px) {
+  /* opponents: one line (name, what they own, hand, bid, coins). The seat's
+     two rows give way: their pieces line up in the seat itself. */
+  .opps .seat-zone { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 50px; }
+  .opps .seat-zone > .seat-head, .opps .seat-zone > .seat-status { display: contents; }
+  .opps .seat-head .avatar { order: 1; }
+  .opps .seat-name { order: 2; flex: 0 1 auto; min-width: 0; }
+  .opps .seat-coll { order: 3; flex: 1; min-width: 0; min-height: 0; gap: 6px 5px; flex-wrap: nowrap; overflow: hidden; padding: 2px 0; }
+  .opps .seat-coll > * { flex-shrink: 0; }
+  .opps .seat-hand { order: 4; margin-left: 0; padding: 3px 7px 3px 5px; border-radius: 8px; background: rgba(0,0,0,.22); }
+  .opps .bidlabel { order: 5; font-size: 12.5px; white-space: nowrap; }
+  .opps .bidslot { order: 6; }
+  .opps .bidslot:empty { display: none; }
+  .opps .token { width: 26px; height: 26px; }
+  .opps .seat-head button.follow { order: 7; }
+  .opps .seat-head .coins { order: 8; min-width: 44px; justify-content: flex-end; }
+  /* the bot's level: on hover over the name, and read out */
+  .opps .seat-name .tag { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .opps .seat-zone .pcard.lchip .lk { display: none; } /* "7 locked": in the chip's title */
+  .n2 .opps { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: stretch; }
+
+  /* the middle row's spare height stays in its panels, their contents centred */
+  .missions-zone, .values { display: flex; flex-direction: column; }
+  .mission-grid { margin: auto 0; }
+  .stage-row { padding-top: 4px; }
+  .stage .last { margin-top: 6px; }
+
+  /* value board: the chart on top, its columns over the steps of every
+     track; tracks run the width of the panel; no colour names (the gems
+     say it), no numbers under the steps (the chart has them) */
+  /* (the chart comes after the tracks in the page: it is drawn above them,
+     and the two stand together in the middle of the panel) */
+  .table .values > .zone-head { order: -2; }
+  .table .values > .vplot { order: -1; margin-top: auto; }
+  .table .vrows { display: flex; flex-direction: column; gap: 3px; margin-bottom: auto; }
+  .table .vrow { grid-template-columns: 26px minmax(0, 1fr) 40px; gap: 10px; padding: 2px 0; }
+  .table .vgem { justify-content: center; }
+  .table .vname { display: none; }
+  .table .vtrack { justify-content: stretch; gap: 3px; }
+  .table .vtrack > .vzero { flex: 1; width: auto; }
+  .table .vcells { flex: 5; display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+  .table .vslot, .table .pcard.vslot { width: auto; --w: auto; height: clamp(30px, 3.9vh, 40px); }
+  .table .vrow:not(.vplot) .vslot::after, .table .vrow:not(.vplot) .vzero::after { display: none; }
+  .table .vzero.cur { background: radial-gradient(circle, var(--text-3) 0 3px, transparent 4px); }
+  .table .vrow.vplot { --bar-max: 24px; margin: auto -8px 4px; padding: 4px 8px 0; align-items: end; }
+  .table .vp-axis { font-size: 0; }
+  .table .vp-marks { display: none; } /* the tracks below show where each colour stands */
+  .table .vp-cols { gap: 3px; justify-content: stretch; }
+  .table .vp-col { flex: 1; width: auto; height: calc(var(--bar-max) + 20px); }
+  .table .vp-col .vp-v { font-size: 12px; }
+  .table .vp-col .vp-n { display: none; }
+
+  /* the dock: you | collection | hand, then what to do now at the right */
+  .dock { grid-template-columns: minmax(0, 1fr) minmax(380px, 420px); gap: 10px; padding: 10px; }
+  .dock > .dock-prompt, .dock.prompt-due::before { grid-row: 1; grid-column: 2; }
+  .dock-me { grid-row: 1; grid-column: 1; grid-template-columns: 184px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .dock-me > div { background: rgba(0,0,0,.18); }
+  .dock-me > .purse { order: 1; }
+  .dock-me > .coll-zone { order: 2; display: flex; flex-direction: column; }
+  .dock-me > .hand-zone { order: 3; }
+  .dock-me .zone-head { margin-bottom: 0; }
+  .dock-me .zone-head h2 { font-size: 11px; }
+  .dock .fan { padding-top: 10px; min-height: 92px; }
+  .dock .fan.pick { padding-top: 18px; } /* the key numbers on raised cards stay clear of the heading */
+  .coll-zone .seat-coll { flex: 1; align-content: center; }
+  .coll-zone .seat-coll:empty::before { font-style: normal; font-size: 12.5px; }
+  /* you: name; coins and your bid on one line; what is locked */
+  .purse { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; justify-items: start; gap: 8px 0; min-width: 0; }
+  .purse-name { grid-column: 1 / -1; font-size: 14px; }
+  .purse .coins.big { gap: 9px; }
+  .purse .coins.big .coin { width: 26px; height: 26px; margin-bottom: 5px; }
+  .purse .coins.big b { font-size: 26px; }
+  .purse-bid { grid-column: 2; grid-row: 2; }
+  .purse > .muted.small { grid-column: 1 / -1; margin-top: -4px; font-size: 12.5px; }
+
+  /* what to do now: a header line, then the controls */
+  .dock .prompt { grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 10px 14px 12px; }
+  .dock .prompt-title { font-size: 15px; gap: 4px 6px; }
+  .dock .prompt-title .num { font-size: 17px; }
+  .dock .your-move { margin-right: 4px; padding: 0; background: none; color: var(--gold-2); font-size: 11px; letter-spacing: .1em; animation: none; }
+  .prompt.bid .prompt-title { flex-wrap: nowrap; min-height: 24px; }
+  .bid-what { min-width: 0; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .prompt-title .bid-cap { margin-left: auto; font-size: 12.5px; font-weight: 500; }
+  .bid-cap b { color: var(--text-2); font-weight: 650; }
+  .prompt.bid .bidrow { flex-wrap: nowrap; align-items: stretch; gap: 10px; }
+  .prompt.bid .bidbox { padding: 2px; border-radius: 10px; }
+  .prompt.bid .stepbtn { width: 40px; height: 40px; font-size: 20px; border-radius: 8px; }
+  .prompt.bid .bidbox input { width: 58px; min-height: 40px; height: 40px; }
+  .prompt.bid #bidBtn { flex: 1; min-height: 0; padding: 0 14px 0 18px; border-radius: 10px; font-size: 15px; }
+  /* your reveal: "You won for 15" over "Reveal a gem", the arrow pointing at your hand on its left */
+  .prompt.reveal { grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
+  .prompt.reveal .point-down { order: -1; transform: scaleX(-1); }
+  .prompt.reveal .prompt-title { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .prompt.reveal .tip-btn { grid-column: 2; grid-row: 1; }
+  .reveal-ask { grid-column: 1 / -1; display: grid; font-size: 17px; }
+  .reveal-ask .muted { font-size: 13px; font-weight: 500; color: var(--text-2); }
+}
+/* narrow seats (under about 420px: five players, or four on a smaller
+   screen): two even rows, what they own under the name line */
+@media (min-width: 1101px) and (max-width: 1749px) {
+  .n4 .opps .seat-zone { flex-wrap: wrap; row-gap: 6px; }
+  .n4 .opps .seat-name { flex: 1; }
+  .n4 .opps .seat-coll { order: 10; flex: 1 0 100%; min-height: 30px; padding: 0; }
+  .n4 .opps .seat-coll:empty::before { content: 'Nothing yet'; font-size: 12.5px; color: var(--text-3); }
+}
+@media (min-width: 1101px) and (max-width: 1315px) {
+  .n3 .opps .seat-zone { flex-wrap: wrap; row-gap: 6px; }
+  .n3 .opps .seat-name { flex: 1; }
+  .n3 .opps .seat-coll { order: 10; flex: 1 0 100%; min-height: 30px; padding: 0; }
+  .n3 .opps .seat-coll:empty::before { content: 'Nothing yet'; font-size: 12.5px; color: var(--text-3); }
+}
+.bid-amt { font: 750 16px/1 var(--font); font-variant-numeric: tabular-nums; min-width: 1ch; }
