@@ -770,6 +770,9 @@ button.fan.face-down:active:not(:disabled) { transform: none; }
 .zone-q:hover:not(:disabled), .zone-tip.open .zone-q { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
 .zone-note-pop { display: none; left: -12px; bottom: calc(100% + 10px); width: min(270px, calc(100vw - 16px)); transform: translateX(var(--shift, 0px)); }
 .zone-note-pop::after { left: calc(16px - var(--shift, 0px)); }
+/* no room above under the top bar (tips.ts, fit): the note opens below its "?", the arrow pointing up */
+.zone-tip.below .zone-note-pop { bottom: auto; top: calc(100% + 10px); }
+.zone-tip.below .zone-note-pop::after { bottom: auto; top: -6px; border-width: 1px 0 0 1px; }
 .zone-tip:hover .zone-note-pop, .zone-tip.open .zone-note-pop, .zone-q:focus-visible + .zone-note-pop { display: block; }
 .h3-in { display: inline-flex; align-items: center; gap: 6px; }
 /* "First game?" sits in the auction's header, covering no seat; its
@@ -918,7 +921,12 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .fx-banner { position: absolute; padding: 9px 20px; border-radius: 99px; font-size: 15px; font-weight: 500; white-space: nowrap; color: #fff;
   background: rgba(14,21,32,.96); border: 1px solid var(--gold); box-shadow: 0 10px 30px rgba(0,0,0,.55); }
 .fx-banner .gem { margin: 0 2px; }
-.fx-bubble { position: absolute; padding: 2px 10px; border-radius: 14px; font-size: 28px; line-height: 1.3; background: #fff; color: #111; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+.fx-bubble { position: absolute; padding: 2px 10px; border-radius: 14px; font-size: 28px; line-height: 1.3; text-align: center; white-space: nowrap; background: #fff; color: #111; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+/* its tail points at the seat: down from under the bubble, or up from its top when it had to go below (anim.ts, bubble) */
+.fx-bubble::after { content: ''; position: absolute; left: var(--tail, 50%); top: 100%; margin-left: -7px; border: 7px solid transparent; border-top-color: #fff; border-bottom-width: 0; }
+.fx-bubble.below::after { top: auto; bottom: 100%; border-top-width: 0; border-top-color: transparent; border-bottom-width: 7px; border-bottom-color: #fff; }
+/* whose throw, when the seat is out of view */
+.fx-who { margin-top: -2px; padding-bottom: 3px; font: 700 11px/1.1 var(--font); color: #2a3442; }
 
 /* ---------- medium screens ---------- */
 @media (max-width: 1280px) {
@@ -3915,6 +3923,8 @@ function create(T                                                               
     following = follows.length ? requestAnimationFrame(keepUp) : 0;
   }
 
+  // The top of the room effects can use: the layer is under the sticky top bar.
+  const ceiling = () => { const bar = document.querySelector('.topbar'); return bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0; };
   const center = (r     ) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
   const around = (r     , width        , height        )      => { const c = center(r); return { left: c.x - width / 2, top: c.y - height / 2, width, height }; };
   const fit = (outer     , r     ) => { const k = Math.min(outer.width / r.width, outer.height / r.height); return around(outer, r.width * k, r.height * k); };
@@ -4076,7 +4086,7 @@ function create(T                                                               
       b.innerHTML = html;
       layer.appendChild(b);
       const h = b.offsetHeight || 40;
-      Object.assign(b.style, { left: `${r.left + r.width / 2}px`, top: `${Math.max(8, Math.min(window.innerHeight - h - 12, r.bottom - h - 14))}px` });
+      Object.assign(b.style, { left: `${r.left + r.width / 2}px`, top: `${Math.max(ceiling() + 8, Math.min(window.innerHeight - h - 12, r.bottom - h - 14))}px` });
       curBanner = b;
       const base = 'translate(-50%,0)';
       track(b.animate([
@@ -4091,23 +4101,44 @@ function create(T                                                               
     });
   }
 
-  // Speech-bubble over an element (rock-paper-scissors throws).
-  function bubble(t        , el                    , text        , dur = 1.6) {
+  // Speech bubble pointing at an element (rock-paper-scissors throws). The
+  // effects layer is under the sticky top bar, and the opponents' seats sit
+  // right below it: a bubble goes above its element only if it clears the
+  // bar, else below it (the tail flips to point up). It stays inside the
+  // window sideways, the tail still on its element. An element scrolled out
+  // of view (a phone scrolled down to the dock) gets its bubble at the edge
+  // of the view, saying whose throw it is.
+  function bubble(t        , el                    , text        , who        , dur = 1.6) {
     at(t, () => {
       if (!el || !layer) return;
       const r = el.getBoundingClientRect();
       const b = div('fx-bubble');
       b.textContent = text;
-      Object.assign(b.style, { left: `${r.left + r.width / 2}px`, top: `${r.top - 4}px` });
-      layer.appendChild(b);
-      const base = 'translate(-50%,-100%)';
+      const box = div('fx-fly');
+      box.appendChild(b);
+      layer.appendChild(box);
+      const top0 = ceiling() + 6, bottom0 = window.innerHeight - 6;
+      const away = r.bottom < top0 || r.top > bottom0;
+      if (away) { const n = div('fx-who'); n.textContent = who; b.appendChild(n); }
+      const w = b.offsetWidth, h = b.offsetHeight, gap = 10; // gap: room for the tail
+      let y = r.top - gap - h, below = false;
+      if (away) { below = r.bottom < top0; y = below ? top0 : bottom0 - h; }
+      else if (y < top0) { below = true; y = Math.min(r.bottom + gap, bottom0 - h); }
+      const vw = document.documentElement.clientWidth;
+      const cx = r.left + r.width / 2;
+      const x = Math.max(6, Math.min(vw - w - 6, cx - w / 2));
+      const tail = Math.max(14, Math.min(w - 14, cx - x));
+      if (below) b.classList.add('below');
+      b.style.setProperty('--tail', `${tail}px`);
+      Object.assign(b.style, { left: `${x}px`, top: `${y}px`, transformOrigin: `${tail}px ${below ? '0' : '100%'}` });
+      if (!away) follow(box, el);
       track(b.animate([
-        { opacity: 0, transform: `${base} scale(.3)` },
-        { opacity: 1, transform: `${base} scale(1.1)`, offset: 0.15 },
-        { opacity: 1, transform: base, offset: 0.25 },
-        { opacity: 1, transform: base, offset: 0.85 },
-        { opacity: 0, transform: base },
-      ], { duration: ms(dur), fill: 'both' })).onfinish = () => b.remove();
+        { opacity: 0, transform: 'scale(.3)' },
+        { opacity: 1, transform: 'scale(1.1)', offset: 0.15 },
+        { opacity: 1, transform: 'none', offset: 0.25 },
+        { opacity: 1, transform: 'none', offset: 0.85 },
+        { opacity: 0, transform: 'none' },
+      ], { duration: ms(dur), fill: 'both' })).onfinish = () => box.remove();
     });
   }
 
@@ -4283,7 +4314,7 @@ function create(T                                                               
     if (picks && picks.length) cue(t, 'whoosh');
     (picks || []).forEach((pk, i) => {
       const p = players.find((x) => x.name === pk.name);
-      if (p) bubble(t + i * 0.08, $(`bid:${p.id}`) || $(`seat:${p.id}`), EMOJI[pk.choice] || '?');
+      if (p) bubble(t + i * 0.08, $(`bid:${p.id}`) || $(`seat:${p.id}`), EMOJI[pk.choice] || '?', p.name.replace(/ \(bot\)$/, ''));
     });
   }
 
@@ -5857,14 +5888,18 @@ let openZone                = null;
 const zoneTip = (key        , text        ) => `<span class="tip zone-tip ${openZone === key ? 'open' : ''}" data-zone-tip="${key}">`
   + `<button class="zone-q" aria-label="What is this?" aria-expanded="${openZone === key}">?</button>`
   + `<span class="zone-note-pop" role="tooltip">${text}</span></span>`;
-// A note that would run off the screen is nudged back in (its arrow still
-// points at its "?").
+// A note that would run off the screen is nudged back in sideways (its arrow
+// still points at its "?"), and opens below its "?" when there is no room for
+// it above, under the sticky top bar (a heading scrolled near the top).
 const fit = (z             ) => {
   const pop = z.querySelector             ('.zone-note-pop');
   if (!pop) return;
   pop.style.setProperty('--shift', '0px');
+  z.classList.remove('below');
   pop.style.display = 'block';
-  const r = pop.getBoundingClientRect();
+  let r = pop.getBoundingClientRect();
+  const bar = document.querySelector('.topbar');
+  if (r.top < (bar ? bar.getBoundingClientRect().bottom : 0) + 8) { z.classList.add('below'); r = pop.getBoundingClientRect(); }
   pop.style.display = '';
   const over = r.right - (document.documentElement.clientWidth - 8);
   const dx = over > 0 ? -over : r.left < 8 ? 8 - r.left : 0;

@@ -18,14 +18,18 @@ let openZone: string | null = null;
 export const zoneTip = (key: string, text: string) => `<span class="tip zone-tip ${openZone === key ? 'open' : ''}" data-zone-tip="${key}">`
   + `<button class="zone-q" aria-label="What is this?" aria-expanded="${openZone === key}">?</button>`
   + `<span class="zone-note-pop" role="tooltip">${text}</span></span>`;
-// A note that would run off the screen is nudged back in (its arrow still
-// points at its "?").
+// A note that would run off the screen is nudged back in sideways (its arrow
+// still points at its "?"), and opens below its "?" when there is no room for
+// it above, under the sticky top bar (a heading scrolled near the top).
 const fit = (z: HTMLElement) => {
   const pop = z.querySelector<HTMLElement>('.zone-note-pop');
   if (!pop) return;
   pop.style.setProperty('--shift', '0px');
+  z.classList.remove('below');
   pop.style.display = 'block';
-  const r = pop.getBoundingClientRect();
+  let r = pop.getBoundingClientRect();
+  const bar = document.querySelector('.topbar');
+  if (r.top < (bar ? bar.getBoundingClientRect().bottom : 0) + 8) { z.classList.add('below'); r = pop.getBoundingClientRect(); }
   pop.style.display = '';
   const over = r.right - (document.documentElement.clientWidth - 8);
   const dx = over > 0 ? -over : r.left < 8 ? 8 - r.left : 0;
