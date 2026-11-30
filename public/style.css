@@ -1549,6 +1549,16 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   .missions-zone, .values { display: flex; flex-direction: column; }
   .mission-grid { margin: auto 0; }
   .stage-row { padding-top: 4px; }
+  /* The auction row (two decks, the lot, the arrow, two offer cards) is 4.2
+     lot widths plus 50px and its four gaps. Where the window leaves its
+     column less than that (100vw less the side columns, the table's and the
+     panel's padding and gaps, a scrollbar, the deck count's overhang), the
+     cards follow the window's width instead of the window's height, so they
+     never run over the missions and the values. */
+  .table, .replay { --sides: 620px; } /* the missions and values columns */
+  .stage { --lot: min(clamp(80px, 10.5vh, 108px), (100vw - var(--sides, 620px) - 236px) / 4.2); }
+  .stage .pcard.lg, .stage .pcard.lot-empty { --w: var(--lot); }
+  .stage .deck, .stage .deck .pcard { --w: min(clamp(48px, 6.4vh, 62px), var(--lot) * .6); }
   .stage .last { margin-top: 6px; }
 
   /* value board: the chart on top, its columns over the steps of every
@@ -1629,7 +1639,23 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   .n4 .opps .seat-coll { order: 10; flex: 1 0 100%; min-height: 30px; padding: 0; }
   .n4 .opps .seat-coll:empty::before { content: 'Nothing yet'; font-size: 12.5px; color: var(--text-3); }
 }
+/* Narrower desktop windows: the dock gives your hand the room a full hand
+   needs (five cards with three players, laid flat to pick one when you
+   reveal), taking it from your box, the prompt and the collection; laid
+   flat, the cards narrow where five would still not fit (the hand box is
+   60vw less 365px, a scrollbar counted, and keeps 12px spare). */
+@media (min-width: 1101px) and (max-width: 1399px) {
+  .dock { grid-template-columns: minmax(0, 1fr) 360px; }
+  .dock-me { grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.5fr); }
+  .dock .fan.pick { gap: 8px; }
+  .dock .fan.pick .pcard.md { --w: min(58px, 12vw - 82px); }
+}
+@media (min-width: 1101px) and (max-width: 1399px) and (max-height: 720px) {
+  .dock .fan.pick .pcard.md { --w: min(48px, 12vw - 82px); } /* as the other dock cards this short */
+}
 @media (min-width: 1101px) and (max-width: 1315px) {
+  /* narrower side columns, so the auction keeps room for its cards */
+  .table, .replay { grid-template-columns: 200px minmax(0, 1fr) 330px; --sides: 530px; }
   .n3 .opps .seat-zone { flex-wrap: wrap; row-gap: 6px; }
   .n3 .opps .seat-name { flex: 1; }
   .n3 .opps .seat-coll { order: 10; flex: 1 0 100%; min-height: 30px; padding: 0; }
