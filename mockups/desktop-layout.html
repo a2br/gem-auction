@@ -1576,7 +1576,6 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 .after .purse-name { grid-column: 1 / -1; font-size: 14px; }
 .after .purse .coins.big { gap: 9px; }
 .after .purse .coins.big .coin { width: 26px; height: 26px; margin-bottom: 5px; }
-.after .purse .coins.big b { font-size: 28px; }
 .after .purse-bid { grid-column: 2; grid-row: 2; }
 .after .purse .locked { grid-column: 1 / -1; margin-top: -4px; font-size: 12.5px; }
 
@@ -1587,7 +1586,7 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 
 /* the action panel: header line, controls, one button that says what it does */
 .after .dock-prompt .prompt { padding: 12px 14px; }
-.after .act { flex: 1; display: grid; gap: 10px; align-content: center; padding: 10px 14px 12px; border-radius: 12px;
+.after .act { flex: 1; display: grid; gap: 9px; align-content: center; padding: 10px 14px 12px; border-radius: 12px;
   background: linear-gradient(180deg, rgba(242,184,75,.15), rgba(242,184,75,.05)); border: 1px solid rgba(242,184,75,.5); }
 .after .act-head { display: flex; align-items: center; gap: 10px; min-height: 22px; }
 .after .act-k { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-2); white-space: nowrap; }
@@ -1595,22 +1594,20 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 .after .act-what .gname { font-weight: 650; }
 .after .act-max { margin-left: auto; font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
 .after .act-max b { color: var(--text-2); }
-.after .act-amount { display: flex; align-items: center; gap: 14px; }
-.after .act .bidbox { padding: 2px; border-radius: 10px; }
-.after .act .bidbox input { width: 54px; min-height: 36px; font-size: 22px; }
-.after .act .stepbtn { width: 34px; height: 34px; font-size: 19px; border-radius: 8px; }
-.after .act-range { flex: 1; display: flex; align-items: center; padding: 0 4px; }
-.after .act-scale { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.after .act-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 0; padding: 0; border: 0; border-radius: 99px; min-height: 0;
-  background: linear-gradient(90deg, var(--gold) 0 var(--p, 0%), rgba(255,255,255,.16) var(--p, 0%)); cursor: pointer; }
-.after .act-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--gold-2); border: 3px solid var(--gold-ink); box-shadow: 0 0 0 1px var(--gold); }
-.after .act-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--gold-2); border: 3px solid var(--gold-ink); }
-.after .act-foot { display: flex; align-items: center; gap: 6px; }
-.after .act-presets { display: flex; gap: 6px; }
-.after .act-presets button { min-height: 34px; min-width: 46px; padding: 0 10px; font-size: 13px; font-weight: 700; border-radius: 8px; background: var(--ink-3); border-color: var(--line-2); color: var(--text-2); }
-.after .act-presets button.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold-2); }
-.after .act-go { margin-left: auto; min-height: 40px !important; padding: 0 16px 0 20px !important; border-radius: 10px !important; font-size: 15px; gap: 8px; }
-.after .act-go b { font: 700 19px/1 var(--serif); min-width: 1ch; }
+.after .act-row { display: flex; align-items: center; gap: 14px; }
+.after .act-out { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding-top: 2px; }
+.after .act-out-k { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
+.after .act-out-v { font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.after .act-out-v b { color: var(--text); font-weight: 700; }
+.after .act-out-v i { font-style: normal; margin: 0 6px; color: var(--text-3); }
+.after .act-go { flex: 1; justify-content: center; min-height: 42px !important; padding: 0 14px 0 18px !important; border-radius: 10px !important; font-size: 15px; gap: 7px; }
+.after .act-go b { font: 750 16px/1 var(--font); font-variant-numeric: tabular-nums; min-width: 1ch; }
+
+/* numbers that are interface, not card art: the sans, with even-width digits */
+.after .act .bidbox input, .after .bidbox input { font: 700 21px/1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.after .purse .coins.big b { font: 750 26px/1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.after .vval b { font: 750 21px/1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.after .prompt-title .num { font: 750 19px/1 var(--font); font-variant-numeric: tabular-nums; }
 /* reveal: the panel points at your hand, next to it */
 .after .act-ask { display: flex; align-items: center; gap: 14px; }
 .after .act-arrow { width: 34px; height: 34px; flex-shrink: 0; color: var(--gold-2); animation: nudge-back 1.1s ease-in-out infinite; }
@@ -1746,19 +1743,20 @@ function actionPanel(prompt) {
     $$('.your-move, .tip-btn', t).forEach((e) => e.remove());
     const what = t.innerHTML.trim();
     const tip = $('.step-tip', prompt)?.outerHTML || '';
+    const coins = Number($('.purse .coins b', prompt.closest('.dock'))?.textContent || 0);
+    const text = t.textContent;
+    const lot = /loan (\d+)/.test(text) ? { kind: 'loan', n: Number(RegExp.$1) }
+      : /invest \+(\d+)/.test(text) ? { kind: 'invest', n: Number(RegExp.$1) } : { kind: 'treasure', n: 0 };
     prompt.innerHTML = `<div class="act">
       <div class="act-head"><span class="act-k">Your bid</span><span class="act-what">${what}</span><span class="act-max">max <b class="num">${max}</b></span><button class="tip-btn" title="Explain" aria-label="Explain this step">?</button></div>
       ${tip}
-      <div class="act-amount">
+      <div class="act-row">
         <div class="bidbox"><button class="stepbtn" data-step="-1" aria-label="One less">−</button><input id="bid" type="number" inputmode="numeric" min="0" max="${max}" value="0" aria-label="Your bid, 0 to ${max}"><button class="stepbtn" data-step="1" aria-label="One more">+</button></div>
-        <div class="act-range"><input type="range" class="act-slider" min="0" max="${max}" value="0" aria-label="Your bid"></div>
-      </div>
-      <div class="act-foot">
-        <div class="act-presets" role="group" aria-label="Quick amounts"><button data-set="0">0</button><button data-set="half">½</button><button data-set="max">Max</button></div>
         <button class="primary act-go" id="bidBtn">Bid <b class="num">0</b><kbd class="keycap hint" aria-hidden="true">↵</kbd></button>
       </div>
+      <div class="act-out" aria-live="polite"><span class="act-out-k">If you win</span><span class="act-out-v"></span></div>
     </div>`;
-    wireBid(prompt, max);
+    wireBid(prompt, max, coins, lot);
     return;
   }
   const reveal = $('.prompt.reveal', prompt);
@@ -1771,17 +1769,20 @@ function actionPanel(prompt) {
   }
 }
 
-function wireBid(root, max) {
-  const box = $('#bid', root), range = $('.act-slider', root), go = $('#bidBtn b', root);
+// What winning would leave you with: the cost of the bid, in your coins.
+function outcome(coins, lot, v) {
+  if (lot.kind === 'loan') return `${coins} → <b>${coins + lot.n - v}</b> coins<i>·</i>repay ${lot.n} at the end`;
+  if (lot.kind === 'invest') return `${coins} → <b>${coins - v}</b> coins<i>·</i>${v + lot.n} back at the end`;
+  return `${coins} → <b>${coins - v}</b> coins`;
+}
+function wireBid(root, max, coins, lot) {
+  const box = $('#bid', root), go = $('#bidBtn b', root), out = $('.act-out-v', root);
   const set = (v) => {
     v = Math.max(0, Math.min(max, Math.round(Number(v) || 0)));
-    box.value = range.value = v; go.textContent = v;
-    range.style.setProperty('--p', max ? `${(v / max) * 100}%` : '0%');
-    $$('[data-set]', root).forEach((b) => b.classList.toggle('on', String(v) === String(b.dataset.set === 'half' ? Math.round(max / 2) : b.dataset.set === 'max' ? max : 0)));
+    box.value = v; go.textContent = v;
+    out.innerHTML = outcome(coins, lot, v);
   };
   $$('[data-step]', root).forEach((b) => (b.onclick = () => set(Number(box.value) + Number(b.dataset.step))));
-  $$('[data-set]', root).forEach((b) => (b.onclick = () => set(b.dataset.set === 'half' ? max / 2 : b.dataset.set === 'max' ? max : 0)));
-  range.oninput = () => set(range.value);
   box.oninput = () => set(box.value);
   set(0);
 }
