@@ -1514,12 +1514,13 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 </style>
 <style>/* ============ AFTER (v2): the same panels, tightened ============ */
 
-/* ---- grid: missions and the auction share a row, the history fills the
-   height under them, the value board runs down the right ---- */
+/* ---- grid: every row as tall as what it holds; the table stands as one
+   block in the middle of the window, the spare height around it (outside
+   the panels, as around a poker table) rather than inside them ---- */
 .after .table {
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  grid-template-areas: "opps opps opps" "missions stage values" "log log log" "dock dock dock";
-  height: calc(100vh - var(--topbar-h)); min-height: 640px;
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  max-width: 1600px; margin: 0 auto;
 }
 
 /* ---- opponents: one line ---- */
@@ -1538,14 +1539,6 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 .after .stage-row { padding-top: 4px; }
 .after .stage .last { margin-top: 6px; }
 
-/* ---- history panel ---- */
-.after .log-zone { grid-area: log; display: flex; flex-direction: column; min-height: 0; padding-bottom: 6px; }
-.after .log-zone .zone-head { margin-bottom: 4px; }
-.after .log-zone .zone-head .muted { font-size: 12px; }
-.after .log-zone .zone-head button { min-height: 26px; font-size: 12.5px; color: var(--text-3); }
-.after .log-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; }
-.after .log-zone .hx { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); column-gap: 22px; }
-.after .log-zone .hx-round { padding: 5px 2px; }
 
 /* ---- value board: tracks across the panel, rows spread down it ---- */
 .after .values { display: flex; flex-direction: column; }
@@ -1556,7 +1549,7 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 .after .vtrack { justify-content: stretch; gap: 3px; }
 .after .vtrack > .vzero { flex: 1; width: auto; }
 .after .vcells { flex: 5; display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
-.after .vslot, .after .pcard.vslot { width: auto; --w: auto; height: 34px; }
+.after .vslot, .after .pcard.vslot { width: auto; --w: auto; height: clamp(30px, 3.9vh, 40px); }
 .after .vslot::after, .after .vzero::after { display: none; }
 .after .vzero.cur { background: radial-gradient(circle, var(--text-3) 0 3px, transparent 4px); }
 .after .vrow.vplot { --bar-max: 24px; margin: 0 -8px 4px; padding: 4px 8px 0; align-items: end; }
@@ -1598,6 +1591,13 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 /* ---- lobby ---- */
 .after .lobby-foot { gap: 14px; }
 .after .lobby-foot .foot-hint { margin-left: auto; color: var(--gold-2); font-size: 14px; }
+
+/* ---- variant: the panels take the spare height, their contents centred ---- */
+.after.fill-inside .table { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; height: calc(100vh - var(--topbar-h)); min-height: 600px; }
+.after.fill-inside .missions-zone { display: flex; flex-direction: column; }
+.after.fill-inside .mission-grid { margin: auto 0; }
+.after.fill-inside .values { display: flex; flex-direction: column; }
+.after.fill-inside .vrows { flex: 1; justify-content: center; }
 </style>
 <style>
   .proto-bar { position: fixed; z-index: 999; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 6px; align-items: center;
@@ -1635,6 +1635,8 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
   <button data-snap="bid1">Table · your bid (round 1)</button><button data-snap="reveal">Table · you won, reveal</button><button data-snap="bidlate">Table · your bid (round 10)</button><button data-snap="home">Home</button><button data-snap="lobby">Lobby</button>
   <span class="sep"></span>
   <button data-mode="before" class="keep">Before</button><button data-mode="after" class="keep">After</button>
+  <span class="sep"></span>
+  <span style="color:#8795aa;padding:0 4px">Spare height:</span><button data-fill="around">around the table</button><button data-fill="inside">inside the panels</button>
   <button id="pmin" class="keep ghost" title="Hide the switcher">–</button>
 </nav>
 <script>
@@ -1679,26 +1681,7 @@ function afterTable() {
     $('.values .vrows', table).prepend(plot);
   }
 
-  // 4. History, in the table: the drawer's ledger as a panel under the
-  //    auction, newest first. The drawer stays for the full record.
-  const log = $('.drawer .hx');
-  const count = $('.drawer-head p');
-  if (log) {
-    const panel = el(`<section class="zone log-zone" aria-label="History">
-      <div class="zone-head"><h2>History <span class="muted">${count ? count.textContent : ''}</span></h2><button class="small ghost">All rounds</button></div>
-      <div class="log-scroll"></div></section>`);
-    const hx = log.cloneNode(true);
-    // the oldest line: how the game was set up (rules table: coins, hand gems)
-    const n = $$('.seat-zone', table).length + 1;
-    const setup = { 3: [35, 5], 4: [25, 4], 5: [20, 3] }[n] || [25, 4];
-    const chart = $('.values .chart-tag', table)?.textContent || '';
-    hx.append(el(`<li class="hx-round start"><span class="hx-r">0</span><div class="hx-body"><p class="hx-main"><span class="hx-what"><b>Start</b> · ${n} players · ${setup[0]} coins, ${setup[1]} gems each · ${chart.split(' · ')[0]}</span></p></div></li>`));
-    $('.log-scroll', panel).append(hx);
-    if (count && /^0 /.test(count.textContent)) $('.zone-head .muted', panel).textContent = '';
-    $('.stage', table).after(panel);
-  }
-
-  // 5. Dock: you (name, coins, bid) first, then what to do now, hand,
+  // 4. Dock: you (name, coins, bid) first, then what to do now, hand,
   //    collection. Each keeps its own box.
   const dock = $('.dock', table);
   if (dock) {
@@ -1748,13 +1731,15 @@ function afterLobby() {
 window.applyAfter = () => { afterTable(); afterHome(); afterLobby(); };
 
 const q = new URLSearchParams(location.search);
-let snap = q.get('s') || 'bid1', mode = q.get('m') || 'after';
+let snap = q.get('s') || 'bidlate', mode = q.get('m') || 'after', fill = q.get('f') || 'around';
 if (q.has('shot')) document.documentElement.classList.add('shot');
 function show() {
   const s = SNAPS[snap];
   document.querySelector('.topbar').innerHTML = s.topbar;
   document.getElementById('app').innerHTML = s.app;
   document.documentElement.classList.toggle('after', mode === 'after');
+  document.documentElement.classList.toggle('fill-inside', fill === 'inside');
+  document.querySelectorAll('[data-fill]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.fill === fill));
   if (mode === 'after') applyAfter();
   document.querySelectorAll('[data-snap]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.snap === snap));
   document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === mode));
@@ -1764,6 +1749,7 @@ document.getElementById('pbar').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.snap) snap = b.dataset.snap;
   if (b.dataset.mode) mode = b.dataset.mode;
+  if (b.dataset.fill) fill = b.dataset.fill;
   if (b.id === 'pmin') { document.getElementById('pbar').classList.toggle('min'); return; }
   show();
 });
