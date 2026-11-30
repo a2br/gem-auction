@@ -619,7 +619,9 @@ button.device-link:hover:not(:disabled) { background: rgba(255,255,255,.03); bor
 .vgem { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .vgem > .gem { width: 24px; height: 24px; }
 .vname { display: grid; font-size: 13px; font-weight: 600; text-transform: capitalize; line-height: 1.15; }
-.vtrack { display: flex; align-items: center; gap: 3px; }
+/* tracks and the chart's columns stand at the right, in line with each other
+   next to the values; the space between them and the names stays empty */
+.vtrack { display: flex; align-items: center; justify-content: flex-end; gap: 3px; }
 .vcells { display: flex; gap: 3px; }
 .vslot, .vzero { position: relative; width: 26px; height: 32px; border-radius: 6px; flex-shrink: 0; }
 .vslot { border: 1.5px dashed rgba(255,255,255,.14); }
@@ -1193,7 +1195,7 @@ button.hx-r:hover:not(:disabled) { border-color: var(--gold); color: var(--gold-
 .vrow.vplot { --bar-max: 40px; align-items: end; padding: 8px 10px 2px; margin: 4px -10px 0; border-radius: 10px; color: #cdb68e;
   background: linear-gradient(180deg, rgba(235,205,149,.075), rgba(235,205,149,.035)); box-shadow: inset 0 0 0 1px rgba(226,186,118,.2); }
 .vp-axis { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; font: 600 10px/1.15 var(--serif); letter-spacing: .04em; text-transform: uppercase; color: #9c8665; padding: 2px 0 3px; }
-.vp-cols { display: flex; gap: 3px; align-items: flex-end; }
+.vp-cols { display: flex; gap: 3px; align-items: flex-end; justify-content: flex-end; }
 .vp-col { width: 26px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: calc(var(--bar-max) + 62px); }
 .vp-marks { display: flex; flex-wrap: wrap-reverse; justify-content: center; align-content: flex-start; gap: 1px 2px; width: 100%; margin-bottom: 1px; }
 .vp-mark { display: inline-flex; }
