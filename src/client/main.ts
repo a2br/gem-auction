@@ -26,6 +26,7 @@ import { refreshGames, renderGames, renderHome } from './views/home.ts';
 import { lobbyInfo, renderLobby, resetLobby } from './views/lobby.ts';
 import { keysShown, setKeys } from './views/shortcuts.ts';
 import { forgetReplay, repinReplaySoon } from './views/table/replay.ts';
+import { fitSeats } from './views/table/seat.ts';
 import { forgetPendingMove, renderGame, resetTable } from './views/table/table.ts';
 import { renderConnecting, renderHostedElsewhere } from './views/waiting.ts';
 
@@ -158,6 +159,9 @@ window.addEventListener('storage', (e) => {
 listenToKeys();
 keepFocusInDialogs();
 window.addEventListener('resize', repinReplaySoon);
+// opponents' collections fit their seats again (seat.ts), also once the fonts are in
+window.addEventListener('resize', () => fitSeats());
+document.fonts.ready.then(() => fitSeats()).catch(() => {});
 
 document.addEventListener('visibilitychange', () => pump());
 

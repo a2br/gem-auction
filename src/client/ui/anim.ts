@@ -711,12 +711,14 @@ export function create(T: { esc: (s: unknown) => string; lotCard: (lot: Lot) => 
     if (lot.kind === 'treasure') {
       fly(t, bank, $(`seat:${w}`), { html: T.lotCard(lot), vanish: true, hold: true, hideTarget: false, dur: 0.8 });
     } else {
-      fly(t, bank, $(`lc:${w}:${lot.id}`), { html: T.lotCard(lot), hold: true, dur: 0.85 });
+      // a player's loans are one chip, their investments another: a second
+      // one lands on the chip already there, which stays in view meanwhile
+      fly(t, bank, $(`lc:${w}:${lot.kind}`), { html: T.lotCard(lot), hold: true, dur: 0.85, hideTarget: !c.old(`lc:${w}:${lot.kind}`) });
     }
     const delta = nw.coins - pw.coins;
     if (delta && coinsEl) {
       const n = Math.min(6, Math.max(2, Math.round(Math.abs(delta) / 3)));
-      const sink = lot.kind === 'invest' ? $(`lc:${w}:${lot.id}`) : bank;
+      const sink = lot.kind === 'invest' ? $(`lc:${w}:invest`) : bank;
       if (delta < 0) coinRain(t + 0.3, coinsEl, sink, n); else coinRain(t + 0.3, bank, coinsEl, n);
       count(t + 0.4, coinsEl.querySelector('b'), pw.coins, nw.coins, 0.7);
     }

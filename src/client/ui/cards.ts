@@ -147,15 +147,26 @@ export function missionCard(m: Mission, me: PlayerView | null) {
     <div class="req" aria-hidden="true">${missionGems(m)}</div>${note ? `<div class="req-note" aria-hidden="true">${note}</div>` : ''}<div class="reward" aria-hidden="true"><b>${m.reward}</b><span>coins</span></div>${have ? `<div class="prog" title="You have ${have} of the ${size} gems" aria-hidden="true">${have}/${size}</div>` : ''}</div>`;
 }
 
-// Won gems as a chip per colour (a tile + count), then loans, investments, missions.
-// A loan's or investment's words and number share one baseline (.lrow).
+// Won gems as a chip per colour (a tile + count), then the loans as one chip
+// (what they cost in all) and the investments as one (their bonuses and the
+// coins locked on them, added up), each with a count like the gems', then the
+// missions. Loans and investments stay apart: one is a debt, the other coins
+// put aside. A loan's or investment's words and number share one baseline (.lrow).
 // (The replay draws players of a game state, which have the same collections.)
+const countBadge = (n: number) => (n > 1 ? `<span class="badge-n" aria-hidden="true">${n}</span>` : '');
 export function collection(g: View, p: Pick<PlayerView, 'id' | 'gems' | 'loans' | 'invests' | 'missions'>) {
   const chips = g.gemTypes.filter((t) => p.gems[t]).map((t) => `
-    <div class="gchip" data-k="cg:${p.id}:${t}" title="${p.gems[t]} ${t}"><span class="sr-only">${p.gems[t]} ${t}</span>${gemCard(t, 'tile', 'aria-hidden="true"')}${p.gems[t] > 1 ? `<span class="badge-n" aria-hidden="true">${p.gems[t]}</span>` : ''}</div>`).join('');
+    <div class="gchip" data-k="cg:${p.id}:${t}" title="${p.gems[t]} ${t}"><span class="sr-only">${p.gems[t]} ${t}</span>${gemCard(t, 'tile', 'aria-hidden="true"')}${countBadge(p.gems[t])}</div>`).join('');
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  const nL = p.loans.length, nI = p.invests.length;
+  const owed = sum(p.loans.map((l) => l.amount));
+  const bonus = sum(p.invests.map((i) => i.amount)), locked = sum(p.invests.map((i) => i.locked));
+  const loanSaid = nL > 1 ? `${nL} loans (${p.loans.map((l) => l.amount).join(' + ')}): repay ${owed} at the end` : `Loan: repay ${owed} at the end`;
+  const investSaid = nI > 1 ? `${nI} investments (${p.invests.map((i) => `+${i.amount}`).join(', ')}): ${locked} coins locked, returned with +${bonus} at the end`
+    : `Investment: ${locked} coins locked, returned with +${bonus} at the end`;
   const others = [
-    ...p.loans.map((l) => `<div class="pcard lchip loan" data-k="lc:${p.id}:${l.id}" title="Loan: repay ${l.amount} at the end"><span class="lrow"><span class="k">Loan</span><b>−${l.amount}</b></span><span class="sr-only">, repay ${l.amount} at the end</span></div>`),
-    ...p.invests.map((i) => `<div class="pcard lchip invest" data-k="lc:${p.id}:${i.id}" title="Investment: ${i.locked} coins locked, returned with +${i.amount} at the end"><span class="lrow"><span class="k">Invest</span><b>+${i.amount}</b><span class="lk">${i.locked} locked</span></span><span class="sr-only">, returned with ${i.amount} more at the end</span></div>`),
+    nL ? `<div class="pcard lchip loan" data-k="lc:${p.id}:loan" title="${loanSaid}"><span class="lrow"><span class="k">Loan</span><b>−${owed}</b></span>${countBadge(nL)}<span class="sr-only">${nL > 1 ? `, ${nL} loans of ${p.loans.map((l) => l.amount).join(' and ')}` : ''}, repay ${owed} at the end</span></div>` : '',
+    nI ? `<div class="pcard lchip invest" data-k="lc:${p.id}:invest" title="${investSaid}"><span class="lrow"><span class="k">Invest</span><b>+${bonus}</b><span class="lk">${locked} locked</span></span>${countBadge(nI)}<span class="sr-only">${nI > 1 ? `, ${nI} investments` : ''}, returned with ${bonus} more at the end</span></div>` : '',
     ...p.missions.map((m) => `<div class="pcard mchip" data-k="m:${m.id}" title="Mission done (${missionText(m)}): +${m.reward} at the end"><span class="sr-only">Mission done (${missionText(m)}): </span>${ICON.star}<b>+${m.reward}</b><span class="sr-only"> at the end</span></div>`),
   ].join('');
   return chips + others;
