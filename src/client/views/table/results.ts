@@ -14,9 +14,21 @@ import type { JudgedRound } from './review.ts';
 // player's total and where it came from. The rest of the table stays as it
 // ended (the value board shows the final values, the seats their final
 // scores: seat.ts), and the dock holds what to do next (finalBar). A second
-// tab swaps the scores for the insights.
+// tab swaps the scores for the insights, and a third steps through the
+// replay of the game on the same table (replay.ts).
 export type FinalTab = 'scores' | 'breakdown';
-export function scoreboard(g: View, view: AnyView, tab: FinalTab) {
+let tab: FinalTab = 'scores';
+/** The scoreboard's tab (when the replay is not on show). */
+export const finalTab = () => tab;
+export const setFinalTab = (t: FinalTab) => { tab = t; };
+
+/** The tabs of the end of the game, in the auction's header. */
+export function finalTabs(showing: FinalTab | 'replay') {
+  const tabBtn = (k: FinalTab | 'replay', label: string, title: string) => `<button class="small ${showing === k ? 'on' : ''}" id="finalTab-${k}" data-final-tab="${k}" aria-pressed="${showing === k}" title="${title}">${label}</button>`;
+  return `<div class="final-tabs" role="group" aria-label="Show">${tabBtn('scores', 'Scores', 'Final scores')}${tabBtn('breakdown', 'Breakdown', 'Starting hands, best and worst buys, where the points came from')}${tabBtn('replay', 'Replay', 'Step through the game round by round, every card face up')}</div>`;
+}
+
+export function scoreboard(g: View, view: AnyView) {
   const r = g.result;
   if (!r) return '';
   const rev = reviewOf(g);
@@ -28,7 +40,6 @@ export function scoreboard(g: View, view: AnyView, tab: FinalTab) {
   const winners = sorted.filter((s) => win.has(s.id)).map((s) => esc(displayName(s.name)));
   const part = (label: string, v: number, sign = false) => (v ? `<span><span class="muted">${label}</span> ${sign && v > 0 ? '+' : ''}${v}</span>` : '');
   const gemsOf = (id: string) => { const p = pl(g, id); return g.gemTypes.filter((t) => p.gems[t]).map((t) => `<span class="rg">${gem(t)}${p.gems[t]}×${r.values[t]}</span>`).join(''); };
-  const tabBtn = (k: FinalTab, label: string, title: string) => `<button class="small ${showing === k ? 'on' : ''}" id="finalTab-${k}" data-final-tab="${k}" aria-pressed="${showing === k}" title="${title}">${label}</button>`;
   const scores = `<div class="final-board">
       <h3 class="final-title">${winners.length > 1 ? `Shared victory: ${list(winners)}` : `${winners[0]} wins`} <span class="muted">with ${sorted[0].total} coins</span></h3>
       <ol class="ranking">${sorted.map((s) => `<li class="${win.has(s.id) ? 'win' : ''}">
@@ -42,7 +53,7 @@ export function scoreboard(g: View, view: AnyView, tab: FinalTab) {
     </div>`;
   return `<section class="zone stage final" data-k="market" aria-label="Results">
     <div class="zone-head"><h2>Game over <span class="muted">· ${g.round} rounds</span></h2>
-      ${rev ? `<div class="final-tabs" role="group" aria-label="Show">${tabBtn('scores', 'Scores', 'Final scores')}${tabBtn('breakdown', 'Breakdown', 'Starting hands, best and worst buys, where the points came from')}</div>` : ''}</div>
+      ${rev ? finalTabs(showing) : ''}</div>
     <div class="final-body" data-k="results">${showing === 'breakdown' && rev ? insightsHtml(g, rev, sorted.map((x) => x.id)) : scores}</div>
   </section>`;
 }
@@ -63,7 +74,7 @@ export function finalBar(g: View, me: PlayerView, view: AnyView) {
     : multi || !mine ? `${list(names)} win${shared ? '' : 's'}`
       : place === 1 ? (shared ? 'You share the win' : 'You win') : `You finish ${ordinal(place)}`;
   const sub = (watch || (!multi && mine)) && mine ? `${mine.total} coins` : `with ${r.scores.find((s) => s.id === r.winners[0])?.total} coins`;
-  const replay = reviewOf(g) ? `<button id="showReplay" data-replay="0" title="Step through the game round by round, every card face up">${ICON.play}<span>Replay</span></button>` : '';
+  const replay = reviewOf(g) ? `<button id="showReplay" data-final-tab="replay" title="Step through the game round by round, every card face up">${ICON.play}<span>Replay</span></button>` : '';
   const isHost = view.hostId === view.me;
   const next = watch ? '<button class="primary" id="rematch">Watch another</button>'
     : view.local ? '<button class="primary" id="rematch">Play again</button>'

@@ -1,13 +1,19 @@
-// The replay of a finished game, round by round, every card face up.
+// The replay of a finished game, round by round, every card face up: the
+// third tab of the end of the game, on the same table.
 
 import { localGame } from '../../play/local.ts';
 import { page } from '../../state.ts';
 import { boardHtml, chartTag, NONE_HELD, PER_TYPE, valueAt } from '../../ui/board.ts';
-import { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionGems, missionInline, stakeSlots } from '../../ui/cards.ts';
+import { coins, collection, deck, gem, gemCard, lotCard, missionCard, missionInline, stakeSlots } from '../../ui/cards.ts';
 import { announce, spoken } from '../../ui/announce.ts';
 import { $$, $app, $roomInfo, enterScreen, PHONE_LAYOUT } from '../../ui/dom.ts';
+import { rulesIfOpen, wireRules } from '../rules.ts';
 import { keysModal, keysShown, setSheet, wireKeys } from '../shortcuts.ts';
-import { replayRail } from './rail.ts';
+import { historyDrawer, keepLogScroll, wireDrawer } from './history.ts';
+import { morph, nameEl, vtName } from './morph.ts';
+import type { Role } from './morph.ts';
+import { railHtml, wireRail, wonGems } from './rail.ts';
+import { finalTab, finalTabs, setFinalTab } from './results.ts';
 import { displayName, esc, initial, list } from '../../ui/html.ts';
 import { ICON } from '../../ui/icons.ts';
 import { byColour, judged, netCls, playerIn, reviewCache, reviewOf, signed, worthText } from './review.ts';
@@ -19,17 +25,120 @@ import type { AnyView } from '../../state.ts';
 // was turned over (every hand face up), everyone's sealed bid, and what
 // happened; the last step is the end of the game. Faint gems on the value
 // board are those still in hands: they all reach the board by the end.
+//
+// It is a tab of the end of the game, beside the scores and the breakdown:
+// the top bar stays (its track at the round on show), the seats stand where
+// the players sat, the auction, missions and value board where they were,
+// and the dock at the bottom holds the rounds. Opening and closing it, the
+// table changes shape; a step moves what the round moved (morph.ts).
 let replay: { key: string | null; idx: number } | null = null; // while open; idx = round index, rounds.length = the end
+let lastAt: { key: string | null; idx: number } | null = null; // where the replay was closed: the tab opens there again
+let shownIdx = -1; // the step on screen (a step asked for is drawn a moment later, by the transition)
 let rpSaid: string | null = null; // the step last read out (each is read once, as it comes up)
 
-export function openReplay(idx: number) {
-  if (!reviewCache.rev) return;
-  replay = { key: reviewCache.key, idx };
-  page.redraw();
+/** Opens the replay at this round index (by default where it was last left), or steps there if it is open. */
+export function openReplay(idx?: number) {
+  const rev = reviewCache.rev;
+  if (!rev) return;
+  if (replay) { if (idx !== undefined) setFrame(idx); return; }
+  const at = idx ?? (lastAt && lastAt.key === reviewCache.key ? lastAt.idx : 0);
+  replay = { key: reviewCache.key, idx: Math.max(0, Math.min(rev.rounds.length, at)) };
+  morph('enter', () => page.redraw(), zoneNames);
 }
-export function closeReplay() { replay = rpSaid = null; page.redraw(); }
-export function setFrame(i: number) { if (replay) { replay.idx = i; page.redraw(); } }
-export const stepReplay = (d: number) => replay && reviewCache.rev && setFrame(Math.max(0, Math.min(reviewCache.rev.rounds.length, replay.idx + d)));
+/** Back to the scoreboard (the tab it was on, unless one is given). */
+export function closeReplay(tab = finalTab()) {
+  if (!replay) return;
+  const wasIn = $app.contains(document.activeElement);
+  lastAt = { ...replay };
+  setFinalTab(tab);
+  morph('leave', () => {
+    replay = rpSaid = null;
+    shownIdx = -1;
+    page.redraw();
+    // focus was in the replay: it goes to the tab now on show
+    if (wasIn && (!document.activeElement || document.activeElement === document.body)) document.getElementById(`finalTab-${tab}`)?.focus({ preventScroll: true });
+  }, zoneNames);
+}
+/** Shows the round at this index (rounds.length: the end). */
+export function setFrame(i: number) {
+  const rev = reviewCache.rev;
+  if (!replay || !rev) return;
+  const to = Math.max(0, Math.min(rev.rounds.length, i));
+  if (to === replay.idx) return;
+  const from = shownIdx < 0 ? replay.idx : shownIdx;
+  replay.idx = to; // a quick second step goes on from here
+  morph(to > from ? 'fwd' : 'back', () => page.redraw(), (role) => stepNames(rev, from, to, role));
+}
+export const stepReplay = (d: number) => { if (replay) setFrame(replay.idx + d); };
+
+/** The end of the game's tabs: Replay opens it, the others close it. */
+export function wireFinalTabs() {
+  $$('[data-final-tab]').forEach((b) => (b.onclick = () => {
+    const t = b.dataset.finalTab;
+    if (t === 'replay') return openReplay();
+    const tab = t === 'breakdown' ? 'breakdown' : 'scores';
+    if (replay) return closeReplay(tab);
+    setFinalTab(tab);
+    page.redraw();
+  }));
+}
+
+// What the transitions move (morph.ts). Opening or closing the replay, the
+// parts of the table: the missions, the auction (the scoreboard, then the
+// round), the value board, each seat (yours comes in: your dock becomes the
+// rounds), the dock.
+function zoneNames() {
+  const root = $app.querySelector(':is(.table, .replay)');
+  if (!root) return;
+  nameEl(root.querySelector(':scope > .missions-zone'), 'vt-z-missions');
+  nameEl(root.querySelector(':scope > .stage'), 'vt-z-stage');
+  nameEl(root.querySelector(':scope > .values'), 'vt-z-values');
+  nameEl(root.querySelector(':scope > :is(.dock, .rp-dock)'), 'vt-z-dock');
+  root.querySelectorAll<HTMLElement>(':is(.opps, .rp-seats) [data-k^="seat:"]').forEach((el) => nameEl(el, vtName(el.dataset.k ?? '')));
+}
+// A step: every piece keeps its key (the same card, chip or mission), and the
+// story under the auction slides along. A step to the next round or back
+// also moves what that round moved: the gems won from the offer to the
+// winner's collection, a loan or investment card to it, the gem revealed from
+// the hand to its step on the value board (missions taken keep their key:
+// the card becomes the chip). The treasure card leaves; new cards come in.
+function stepNames(rev: Review, from: number, to: number, role: Role) {
+  const root = $app.querySelector('.replay');
+  if (!root) return;
+  const at = role === 'old' ? from : to;
+  root.querySelectorAll<HTMLElement>('[data-k]').forEach((el) => nameEl(el, vtName(el.dataset.k ?? '')));
+  nameEl(root.querySelector('.rp-story'), 'vt-rp-story');
+  nameEl(root.querySelector('.rp-head'), 'vt-rp-head');
+  if (Math.abs(to - from) !== 1) return;
+  const early = Math.min(from, to);
+  const fr = rev.rounds[early];
+  const a = fr && fr.auction;
+  if (!a) return;
+  const st = fr.start;
+  const isEarly = at === early;
+  const k = (key: string) => root.querySelector(`[data-k="${key}"]`);
+  const w = a.winner;
+  if (a.lot.kind === 'treasure') {
+    const slots = stakeSlots(st, st.lot);
+    const seen = new Set<string>();
+    a.taken.forEach((x, j) => {
+      const chip = `cg:${w}:${x}`;
+      if (slots[j] === undefined) return;
+      // two gems of one colour: the chip takes the first, the second goes
+      if (seen.has(chip)) { if (isEarly) nameEl(k(`offer:${slots[j]}`), `vt-gone-${j}`); return; }
+      seen.add(chip);
+      nameEl(isEarly ? k(`offer:${slots[j]}`) : k(chip), vtName(chip));
+    });
+    if (isEarly) nameEl(k('lot'), 'vt-lot-gone');
+  } else {
+    const chip = `lc:${w}:${a.lot.kind}`;
+    nameEl(isEarly ? k('lot') : k(chip), vtName(chip));
+  }
+  if (a.revealed) {
+    const step = root.querySelector(`[data-k="vd:${a.revealed}"]`)?.children[st.valueDisplay[a.revealed]];
+    nameEl(isEarly ? root.querySelector(`[data-k="seat:${w}"] .rp-out`) : step, 'vt-reveal');
+  }
+}
 
 // Each rock-paper-scissors throw and what it did (display only; the engine decided the winner).
 function rpsThrows(history: RpsThrow[][], nm: (name: string) => string) {
@@ -129,7 +238,7 @@ function rpSeat(st: Snapshot, p: Player, fr: ReviewRound | null, g: View, end: b
   const tag = seatTag(p, kind);
   const level = tag.replace(/<[^>]*>/g, '');
   const n = hand.length;
-  return `<div class="seat-zone rp-seat ${won ? 'won' : ''}" role="group" aria-label="${name}">
+  return `<div class="seat-zone rp-seat ${won ? 'won' : ''}" data-k="seat:${p.id}" role="group" aria-label="${name}">
     <div class="seat-head">
       <span class="avatar ${p.isBot ? 'bot' : ''}" aria-hidden="true">${esc(initial(p.name))}</span>
       <span class="seat-name"${level ? ` title="${name}: ${level}"` : ''}><b>${name}</b>${tag}${p.id === g.me && !p.isBot && !multi ? '<span class="tag you">you</span>' : ''}${!end && st.prevWinner === i ? `<span class="crown" title="Won the last auction (ties go clockwise from here)">${ICON.crown}</span>` : ''}</span>
@@ -237,19 +346,19 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
     return `<button class="rp-chip k-${x ? x.lot.kind : 'none'} ${i === idx ? 'on' : ''}" id="rpf-${i}" data-frame="${i}" title="${esc(label)}" aria-label="${esc(label)}" ${i === idx ? 'aria-current="step"' : ''}>
       <span class="rp-cr">${r.round}</span><span class="rp-cw" aria-hidden="true">${what}</span><span class="rp-ci" aria-hidden="true">${x ? esc(nameOf(x.winner).slice(0, 3)) : ''}</span></button>`;
   };
-  const timeline = `<nav class="rp-time" aria-label="Rounds"><div class="rp-strip">${rev.rounds.map(chip).join('')}
+  const rounds = `<nav class="rp-time" aria-label="Rounds"><div class="rp-strip">${rev.rounds.map(chip).join('')}
     <button class="rp-chip k-end ${end ? 'on' : ''}" id="rpf-${R}" data-frame="${R}" aria-label="End of the game" ${end ? 'aria-current="step"' : ''}><span class="rp-cr">End</span><span class="rp-cw" aria-hidden="true">${ICON.crown}</span><span class="rp-ci"></span></button></div></nav>`;
 
   const lot = fr ? st.lot : null;
   const stake = stakeSlots(st, lot);
   const stage = `<section class="zone stage rp-stage" aria-label="Auction">
-    <div class="zone-head"><h2>${fr ? `Round ${fr.round} <span class="muted">of ${R}</span>` : 'End of the game'}</h2></div>
+    <div class="zone-head"><h2>${fr ? `Round ${fr.round} <span class="muted">of ${R}</span>` : 'End of the game'}</h2>${finalTabs('replay')}</div>
     <div class="stage-row">
       ${deck(st.auctionDeck.length, 'aucback', 'Auction deck', 'aucdeck')}
-      <div class="lot-slot"><div class="lot-wrap">${lotCard(lot, 'lg')}</div></div>
+      <div class="lot-slot"><div class="lot-wrap">${lotCard(lot, 'lg', 'data-k="lot"')}</div></div>
       <div class="stage-arrow ${lot && lot.kind === 'treasure' ? '' : 'off'}" aria-hidden="true">${ICON.arrow}</div>
       <div class="offer ${lot && lot.kind === 'treasure' ? '' : 'idle'}" role="group" aria-label="Gem offer">
-        ${[0, 1].map((i) => `<div class="offer-slot ${stake.includes(i) ? 'stake' : ''}">${gemCard(st.gemOffer[i], 'lg')}<span class="slot-label">${i === 0 ? '1st' : '2nd'}</span></div>`).join('')}
+        ${[0, 1].map((i) => `<div class="offer-slot ${stake.includes(i) ? 'stake' : ''}">${gemCard(st.gemOffer[i], 'lg', `data-k="offer:${i}"`)}<span class="slot-label">${i === 0 ? '1st' : '2nd'}</span></div>`).join('')}
       </div>
       ${deck(st.gemDeck.length, 'gemback', 'Gem deck', 'gemdeck')}
     </div>
@@ -262,32 +371,45 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
   </section>`;
   const values = `<section class="zone values" aria-label="Value board">${parts.values}</section>`;
 
-  const nav = `<div class="rp-nav">
+  // the dock: the rounds, between the steps back and on
+  const dock = `<section class="rp-dock" aria-label="Replay">
     <button id="rpPrev" ${idx === 0 ? 'disabled' : ''} aria-label="Previous round">${ICON.left}<span class="lbl">Previous</span></button>
-    <div class="rp-pos"><b>${fr ? `Round ${fr.round}` : 'End'}</b> <span class="muted">${fr ? `of ${R}` : `after ${R} rounds`}</span><span class="rp-keys">← → to step</span></div>
+    <div class="rp-pos"><b>${fr ? `Round ${fr.round}` : 'End'}</b> <span class="muted">${fr ? `of ${R}` : `after ${R} rounds`}</span></div>
+    ${rounds}
     <button class="primary" id="rpNext" ${end ? 'disabled' : ''} aria-label="Next round"><span class="lbl">Next</span>${ICON.arrow}</button>
-  </div>`;
+  </section>`;
 
   setSheet({ on: 'replay' });
-  $roomInfo.innerHTML = replayRail();
-  enterScreen('replay');
+  // the top bar of the table, its track at this round
+  const left = st.gemDeck.length + st.gemOffer.filter(Boolean).length;
+  const up = fr ? stakeSlots(st, lot).map((i) => st.gemOffer[i]).filter((x) => x !== null) : [];
+  $roomInfo.innerHTML = railHtml(view, g, { won: wonGems(g.gemTypes, st.players), up, left, round: fr ? fr.round : R, over: end });
+  const restoreLog = keepLogScroll();
+  enterScreen('replay'); // opens at the top (on a phone, the auction)
   $app.innerHTML = `<div class="replay n${order.length}" style="--n:${order.length}">
-    <h1 class="sr-only">Replay</h1>
-    ${timeline}
+    <h1 class="sr-only">Replay, ${fr ? `round ${fr.round} of ${R}` : 'end of the game'}</h1>
     <section class="rp-seats" aria-label="Players, clockwise">${parts.seats}</section>
     ${missions}
     ${stage}
     ${values}
-    ${nav}
+    ${dock}
   </div>
+  ${historyDrawer(g)}
+  ${rulesIfOpen()}
   ${keysShown() ? keysModal() : ''}`;
+  shownIdx = idx;
+  restoreLog();
   wireKeys();
+  wireRules();
+  wireDrawer();
+  wireRail(view);
+  wireFinalTabs();
+  $$('[data-replay]').forEach((b) => (b.onclick = () => setFrame(Number(b.dataset.replay))));
 
   rpRepin = () => pinReplay(view, g, rev, rp.key);
   rpRepin();
 
   const on = (id: string, fn: () => void) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
-  on('closeReplay', closeReplay);
   on('rpPrev', () => stepReplay(-1));
   on('rpNext', () => stepReplay(1));
   $$('[data-frame]').forEach((b) => (b.onclick = () => setFrame(Number(b.dataset.frame))));
@@ -305,7 +427,7 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
 
 export const replayOpen = () => !!replay;
 /** Closes the replay without drawing (the screen is being reset). */
-export const forgetReplay = () => { replay = rpSaid = null; };
+export const forgetReplay = () => { replay = rpSaid = lastAt = null; shownIdx = -1; };
 /** Draws the replay if it is open for this game (true); a replay of another game is closed. */
 export function showReplay(view: AnyView, g: View) {
   if (!replay) return false;

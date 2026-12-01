@@ -7,35 +7,30 @@
 
 import * as Config from '../../../game/config.ts';
 import * as Engine from '../../../game/engine.ts';
-import { inviteLink } from '../../nav.ts';
-import { cycleSpeed, showingGame, speed, toggleSound } from '../../pacing.ts';
-import { act, armLeave, leaveArmed, leaveGame, request } from '../../play/actions.ts';
+import { showingGame } from '../../pacing.ts';
+import { act, leaveGame, request } from '../../play/actions.ts';
 import { endCatchUp, follow, localStep, playing, quitLocal, renderLocal, setPaused, skipToEnd, startLocal, watching } from '../../play/local.ts';
-import { IN_ARTIFACT, page } from '../../state.ts';
+import { page } from '../../state.ts';
 import { boardHtml, chartTag } from '../../ui/board.ts';
 import { deck, gem, gemCard, lotCard, lotHelp, missionCard, stakeSlots } from '../../ui/cards.ts';
 import { announce } from '../../ui/announce.ts';
 import { $, $$, $app, $roomInfo, enterScreen } from '../../ui/dom.ts';
 import { focusSpot, restoreFocus } from '../../ui/focus.ts';
 import { displayName, esc } from '../../ui/html.ts';
-import { toast } from '../../ui/toast.ts';
 import { ICON } from '../../ui/icons.ts';
 import { rulesIfOpen, wireRules } from '../rules.ts';
 import { keysModal, keysShown, setSheet, wireKeys } from '../shortcuts.ts';
 import { canHide, dock, flipHand, handHidden, resetBid, setBidDraft, stepBid, takeBidFocus, touchBid } from './dock.ts';
-import { historyDrawer } from './history.ts';
-import { railHtml, soundButton, speedGlyph, speedTitle } from './rail.ts';
-import { openReplay, showReplay } from './replay.ts';
-import { scoreboard } from './results.ts';
-import type { FinalTab } from './results.ts';
+import { historyDrawer, keepLogScroll, resetDrawer, setDrawer, wireDrawer } from './history.ts';
+import { railHtml, wireRail } from './rail.ts';
+import { openReplay, showReplay, wireFinalTabs } from './replay.ts';
+import { scoreboard, setFinalTab } from './results.ts';
 import { reviewOf } from './review.ts';
 import { fitSeats, pl, seat } from './seat.ts';
 import { resetSpeech, speakTable } from './speech.ts';
 import { firstBar, resetTips, setTips, tipsShown, wireZoneTips, zoneTip } from './tips.ts';
 import type { Gem, Lot, PlayerView, Rps, View } from '../../../game/types.ts';
 import type { AnyView, GameView, Spot } from '../../state.ts';
-
-let drawerOpen = false;
 
 // first: the first-game offer of tips, in the auction's header (tips.ts firstBar)
 function stage(g: View, onAuction: Lot | null, helpable: boolean, first: string) {
@@ -82,7 +77,6 @@ function valueBoard(g: View, me: PlayerView, canReveal: boolean) {
   </section>`;
 }
 
-let finalTab: FinalTab = 'scores'; // the scoreboard's tab at the end of the game
 let overSeen = false; // focus has moved to the dock for this game over
 let lotHelpRound: number | null = null; // round whose loan/invest explainer is open
 
@@ -115,7 +109,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const opps = g.players.slice(myIdx + 1).concat(g.players.slice(0, myIdx));
   // The table is redrawn on every update: keep keyboard focus on the same control.
   const focusAt = focusSpot();
-  if (g.phase !== 'over') { finalTab = 'scores'; overSeen = false; }
+  if (g.phase !== 'over') { setFinalTab('scores'); overSeen = false; }
   const privateView = (!view.local || view.private) && !view.catchup;
   const canReveal = privateView && g.phase === 'reveal' && g.pendingReveal === me.id && !!me.hand && !g.revealing;
   const myRps = privateView && g.phase === 'rps' && !!g.rps && g.rps.tied.includes(me.id) && !g.rps.myChoice;
@@ -136,8 +130,7 @@ export function renderGame(view: AnyView & { game: View }): Spot {
   const onAuction = g.lot && !(g.lastAuction && g.lastAuction.round === g.round) ? g.lot : null;
   const helpable = !!onAuction && onAuction.kind !== 'treasure';
   // the history keeps its scroll through redraws
-  const logEl = document.querySelector('.drawer .log');
-  const logScroll = logEl ? logEl.scrollTop : 0;
+  const restoreLog = keepLogScroll();
   $roomInfo.innerHTML = railHtml(view, g);
   const screenKey = `table:${view.code ?? (watch ? 'watching' : 'local')}`;
   enterScreen(screenKey);
@@ -149,17 +142,16 @@ export function renderGame(view: AnyView & { game: View }): Spot {
         <div class="zone-head"><h2>Missions${zoneTip('missions', 'The first player to collect the gems shown takes the card; it scores at the end.')}</h2></div>
         <div class="mission-grid">${g.missions.map((m) => missionCard(m, down ? null : me)).join('') || '<span class="empty-zone">All claimed</span>'}</div>
       </section>
-      ${g.phase === 'over' && g.result ? scoreboard(g, view, finalTab) : stage(g, onAuction, helpable, watch ? '' : firstBar())}
+      ${g.phase === 'over' && g.result ? scoreboard(g, view) : stage(g, onAuction, helpable, watch ? '' : firstBar())}
       ${valueBoard(g, me, canReveal && !down)}
       ${dock(g, me, view, canReveal)}
       <div class="fx-layer" aria-hidden="true" inert></div>
     </div>
-    ${historyDrawer(g, drawerOpen)}
+    ${historyDrawer(g)}
     ${rulesIfOpen()}
     ${keysShown() ? keysModal() : ''}`;
   fitSeats(screenKey, g.round);
-  const newLog = document.querySelector('.drawer .log');
-  if (newLog) newLog.scrollTop = logScroll;
+  restoreLog();
   const refocus = restoreFocus(focusAt);
   if (refocus) {
     refocus.focus({ preventScroll: true });
@@ -216,36 +208,11 @@ export function renderGame(view: AnyView & { game: View }): Spot {
     sent(); pendingMove = { key: moveKey(raw), type: 'reveal', value: gem }; act({ type: 'reveal', gem });
   }));
   const on = (id: string, fn: (e: MouseEvent) => void) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
-  const setDrawer = (open: boolean) => {
-    drawerOpen = open;
-    const d = document.querySelector('.drawer');
-    if (!(d instanceof HTMLElement)) return;
-    // focus goes into the history, and back to its button when it closes
-    const wasIn = d.contains(document.activeElement);
-    d.classList.toggle('open', open);
-    d.inert = !open;
-    if (open) document.getElementById('closeDrawer')?.focus({ preventScroll: true });
-    else if (wasIn) document.getElementById('openDrawer')?.focus({ preventScroll: true });
-  };
-  on('openDrawer', () => setDrawer(!drawerOpen));
-  on('closeDrawer', () => setDrawer(false));
-  $$('[data-replay]').forEach((b) => (b.onclick = () => openReplay(Number(b.dataset.replay))));
-  $$('[data-final-tab]').forEach((b) => (b.onclick = () => { finalTab = b.dataset.finalTab === 'breakdown' ? 'breakdown' : 'scores'; page.redraw(); }));
-  on('speedBtn', () => {
-    cycleSpeed();
-    const b = document.getElementById('speedBtn');
-    if (b) { b.innerHTML = speedGlyph(); b.title = speedTitle(watch); b.setAttribute('aria-label', `${watch ? 'Speed' : 'Animation speed'}: ${speed()}`); }
-  });
-  on('soundBtn', () => {
-    toggleSound();
-    const b = document.getElementById('soundBtn');
-    if (b) soundButton(b);
-  });
-  on('roomTicket', () => {
-    if (view.local) return;
-    const link = IN_ARTIFACT ? view.code : inviteLink(view.code);
-    navigator.clipboard.writeText(link).then(() => toast(IN_ARTIFACT ? `Room code ${view.code} copied` : 'Invite link copied', 'ok')).catch(() => toast(link, 'ok'));
-  });
+  wireDrawer();
+  // a round in the history opens the replay there
+  $$('[data-replay]').forEach((b) => (b.onclick = () => { setDrawer(false); openReplay(Number(b.dataset.replay)); }));
+  wireFinalTabs();
+  wireRail(view);
   // turning your hand over (its button and the face-down cards swap): focus
   // follows, to the first card to reveal if you must, else to the other button
   const turnHand = () => {
@@ -284,34 +251,9 @@ export function renderGame(view: AnyView & { game: View }): Spot {
     $$('[data-follow]').forEach((b) => (b.onclick = () => follow(b.dataset.follow)));
     on('hideHand', () => { const L = playing(); L.peeking = false; L.viewer = null; localStep(); });
     $$('[data-peek]').forEach((b) => (b.onclick = () => { playing().curtain = { id: b.dataset.peek ?? '', peek: true }; renderLocal(); }));
-    // a second click quits; the button says so meanwhile (it is only an icon otherwise)
-    on('quitLocal', () => {
-      const b = $('quitLocal'), l = b.querySelector('.lbl');
-      if (b.classList.contains('armed')) return quitLocal();
-      b.classList.add('armed');
-      if (l) l.textContent = 'Click again to quit';
-      b.setAttribute('aria-label', 'Click again to quit');
-      announce('Click again to quit');
-      setTimeout(() => { if (b.isConnected) { b.classList.remove('armed'); if (l) l.textContent = 'Quit'; b.setAttribute('aria-label', 'Quit'); } }, 3000);
-    });
   } else {
-    // the label of the Leave button
-    const leaveLabel = (text: string) => {
-      const b = document.getElementById('leaveGame');
-      const l = b && b.querySelector('.lbl');
-      if (l) l.textContent = text;
-      if (b) b.setAttribute('aria-label', text);
-    };
     on('rematch', () => request({ t: 'rematch' }));
     on('exit', leaveGame);
-    on('leaveGame', () => {
-      if (leaveArmed()) return leaveGame();
-      armLeave();
-      $('leaveGame').classList.add('armed');
-      leaveLabel('Click again to leave');
-      announce('Click again to leave');
-      setTimeout(() => { const x = document.getElementById('leaveGame'); if (x && !leaveArmed()) { x.classList.remove('armed'); leaveLabel('Leave'); } }, 3100);
-    });
   }
   return spot;
 }
@@ -319,8 +261,8 @@ export function renderGame(view: AnyView & { game: View }): Spot {
 /** Forgets what was open on the table of the game that is no longer shown. */
 export function resetTable() {
   pendingMove = null;
-  drawerOpen = false;
-  finalTab = 'scores';
+  resetDrawer();
+  setFinalTab('scores');
   overSeen = false;
   lotHelpRound = null;
   resetTips();
