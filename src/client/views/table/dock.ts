@@ -122,7 +122,7 @@ function hiddenHand(g: View, me: PlayerView, view: AnyView) {
 function downHand(me: PlayerView, canReveal: boolean) {
   if (!me.handCount) return `<div class="fan" data-k="hand:${me.id}"><span class="empty-zone">Empty</span></div>`;
   const backs = Array.from({ length: me.handCount }, (_, i) => backCard('md', `data-k="hc:${me.id}:${i}" style="--i:${i - (me.handCount - 1) / 2}"`)).join('');
-  return `<button class="fan face-down ${handTurned ? 'turning' : ''} ${canReveal ? 'nudge' : ''}" id="handUp" data-tilt data-k="hand:${me.id}" aria-label="Your hand is hidden: show it${canReveal ? ', to reveal a gem' : ''}" aria-keyshortcuts="F">${backs}<span class="show-tag">${ICON.eye}<span>Show</span>${keycap('F')}</span></button>`;
+  return `<button class="fan face-down ${handTurned ? 'turning' : ''} ${canReveal ? 'nudge' : ''}" id="handUp" data-k="hand:${me.id}" aria-label="Your hand is hidden: show it${canReveal ? ', to reveal a gem' : ''}" aria-keyshortcuts="F">${backs}<span class="show-tag">${ICON.eye}<span>Show</span>${keycap('F')}</span></button>`;
 }
 
 // Your hand. When you must reveal, each card is a button that says what it
@@ -136,7 +136,7 @@ function handFan(g: View, me: OwnPlayerView, canReveal: boolean) {
     const now = g.currentValues[h];
     const next = valueAt(vals, g.valueDisplay[h] + 1);
     const what = next === null ? `all ${PER_TYPE} ${h} would be revealed, so nobody can hold ${h}` : `${h} goes from ${now} to ${next} each`;
-    return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" data-tilt aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect" aria-hidden="true"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
+    return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect" aria-hidden="true"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
   }).join('');
   return `<div class="fan ${canReveal ? 'pick' : ''} ${handTurned ? 'turning' : ''}" data-k="hand:${me.id}">${cards}</div>`;
 }
