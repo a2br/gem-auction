@@ -21,6 +21,7 @@ import { $app, $roomInfo, sameTabClick } from './ui/dom.ts';
 import { keepFocusInDialogs } from './ui/focus.ts';
 import { followChartPick } from './ui/pickers.ts';
 import { setStatus } from './ui/status.ts';
+import { retilt, listenToTilt } from './ui/tilt.ts';
 import { toast, whenToastError } from './ui/toast.ts';
 import { refreshGames, renderGames, renderHome } from './views/home.ts';
 import { lobbyInfo, renderLobby, resetLobby } from './views/lobby.ts';
@@ -166,11 +167,13 @@ document.fonts.ready.then(() => fitSeats()).catch(() => {});
 document.addEventListener('visibilitychange', () => pump());
 
 // Every update draws the screen anew, so the card under the pointer is a new
-// element, and its hover lift (style.css, "hover") would rise from the table
-// again on every move. Just after a redraw, hovers take effect at once.
+// element: it leans at once (tilt.ts), and just after a redraw its lean and
+// lift take effect without easing, rather than rise again on every move.
+listenToTilt();
 let settled: number | undefined;
 new MutationObserver(() => {
   document.documentElement.classList.add('redrawn');
+  retilt();
   clearTimeout(settled);
   settled = setTimeout(() => document.documentElement.classList.remove('redrawn'), 200);
 }).observe($app, { childList: true });

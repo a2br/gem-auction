@@ -1802,76 +1802,25 @@ button.primary .keycap.hint { background: rgba(42,29,5,.1); border-color: rgba(4
 }
 .bid-amt { font: 750 16px/1 var(--font); font-variant-numeric: tabular-nums; min-width: 1ch; }
 
-/* =================== hover ===================
-   With a mouse, the pieces answer the pointer: cards lift off the table and
-   their gems catch the light, a deck fans, a seat, a row or a line of the
-   value board brightens. With reduced motion only colours and light change.
-   Lifts use translate and scale, not transform, so they add to a card's own
-   turn (the fan, a revealed gem) and to the table's animations (anim.ts),
-   which copy a card's transform. */
-@media (hover: hover) and (pointer: fine) {
-  /* cards: lift, a deeper shadow (a filter, so a card's gold ring stays), the gem a touch bigger */
-  :is(.pcard.gemcard:not(.xs):not(.slot-empty), .pcard.lot:not(.hx-lot), .pcard.mission, .pcard.lchip, .pcard.mchip),
-  .gchip, .deck .pcard, .token:is(.up, .down), .pcard.vslot.filled, .rp-hand .pcard {
-    transition: translate .18s var(--ease-out), scale .18s var(--ease-out), filter .18s, box-shadow .18s;
-  }
-  .pcard.gemcard .gem, .pcard.vslot .gem, .vgem > .gem, .vp-mark .gem { transition: scale .18s var(--ease-out), filter .18s; }
-  /* just redrawn (main.ts): what is under the pointer is a new element, already lifted */
-  .redrawn :is(.pcard, .pcard .gem, .gchip, .token, .vgem > .gem, .vp-mark .gem, .rp-chip) { transition: none !important; }
-  /* (with the transitions these cards already have) */
-  .offer-slot .pcard { transition: translate .18s var(--ease-out), filter .18s, opacity .3s, box-shadow .3s, color .3s; }
-  .fan .pcard { transition: translate .18s var(--ease-out), transform .18s var(--ease-out), filter .18s, box-shadow .18s; }
-
-  :is(.pcard.gemcard:is(.lg, .md, .sm, .hero), .pcard.lot:not(.hx-lot), .pcard.mission):hover {
-    filter: brightness(1.07) drop-shadow(0 10px 12px rgba(0,0,0,.45));
-  }
-  .pcard.gemcard:not(.slot-empty):hover .gem, .pcard.vslot.filled:hover .gem { filter: brightness(1.15) drop-shadow(0 0 calc(var(--w) * .12) color-mix(in srgb, var(--gc) 80%, transparent)); }
-  /* collection pieces */
-  .gchip:hover .pcard.tile, .pcard.lchip:hover, .pcard.mchip:hover, .rp-hand .pcard:hover { filter: brightness(1.15) drop-shadow(0 4px 5px rgba(0,0,0,.45)); }
-  /* seats and the panels of results */
-  .seat-zone:not(.acting):not(.won):hover { border-color: var(--line-2); box-shadow: 0 8px 22px rgba(0,0,0,.28); }
-  .ranking li { transition: background .15s, border-color .15s; }
-  .ranking li:not(.win):hover { background: var(--ink-2); border-color: var(--line-2); }
-  .ranking li.win:hover { border-color: var(--gold-2); }
-  .ins-points tbody tr { transition: background .15s; }
-  .ins-points tbody tr:hover { background: rgba(255,255,255,.035); }
-  .hx-round { border-radius: 8px; transition: background .15s; }
-  .hx-round:hover { background: rgba(255,255,255,.03); }
-  .seat-row:not(.empty) { transition: border-color .15s, background .15s; }
-  .seat-row:not(.empty):hover { border-color: var(--line-2); background: var(--ink-2); }
-  /* the value board: the line under the pointer lights up, with its colour's mark on the chart */
-  .vrow:not(.vplot) { isolation: isolate; }
-  .vrow:not(.vplot)::before { content: ''; position: absolute; z-index: -1; inset: -2px -8px 2px; border-radius: 10px; background: rgba(255,255,255,.04); opacity: 0; transition: opacity .15s; pointer-events: none; }
-  .vrow:not(.vplot):hover::before { opacity: 1; }
-  .vrow:not(.vplot):hover .vname { color: var(--text); }
-  .vrow:not(.vplot):hover .vval b { color: var(--gold-2); }
-  .vp-bar, .vp-v { transition: background .15s, color .15s; }
-  .vp-col:hover .vp-bar { background: rgba(235,205,149,.24); }
-  .vp-col.occ:hover .vp-bar { background: linear-gradient(180deg, var(--parch), var(--parch-2)); }
-  .vp-col:hover .vp-v, .vp-col:hover .vp-n { color: var(--parch); }
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :is(.pcard.gemcard:is(.lg, .md, .sm, .hero), .pcard.lot:not(.hx-lot), .pcard.mission):hover { translate: 0 -5px; }
-  .pcard.gemcard:not(.slot-empty):not(.xs):hover .gem, .pcard.vslot.filled:hover .gem { scale: 1.1; }
-  .pcard.gemcard.tile:hover .gem { scale: 1; }
-  .gchip:hover, .pcard.lchip:hover, .pcard.mchip:hover, .rp-hand .pcard:hover, .pcard.vslot.filled:hover { translate: 0 -2px; }
-  .token:is(.up, .down):hover { scale: 1.12; }
-  /* your hand (not while you pick a gem: that has its own lift) and the hands in the breakdown */
-  .fan:not(.pick) .pcard:hover { z-index: 1; translate: 0 -8px; }
-  .ins-gem:hover .pcard { translate: 0 -3px; }
-  .ins-gem .pcard { transition: translate .18s var(--ease-out); }
-  /* a deck fans out under the pointer */
-  .deck:hover .pcard:nth-child(2) { translate: 2px -2px; }
-  .deck:hover .pcard:nth-child(3) { translate: 4px -5px; }
-  /* the value board: the colour's gem, at the start of its line and on the chart */
-  .vrow:not(.vplot):hover .vgem > .gem { scale: 1.15; }
-  .values:has(.vrow:hover .vgem .gem.blue) .vp-mark .gem.blue, .values:has(.vrow:hover .vgem .gem.green) .vp-mark .gem.green,
-  .values:has(.vrow:hover .vgem .gem.pink) .vp-mark .gem.pink, .values:has(.vrow:hover .vgem .gem.purple) .vp-mark .gem.purple,
-  .values:has(.vrow:hover .vgem .gem.yellow) .vp-mark .gem.yellow { scale: 1.5; }
-  /* the replay's rounds */
-  .rp-chip { transition: background .15s, border-color .15s, translate .15s var(--ease-out); }
-  .rp-chip:not(.on):hover { translate: 0 -2px; }
-}
+/* =================== tilt (ui/tilt.ts) ===================
+   A card you can click (a gem to reveal, your face-down hand, a value chart
+   to pick) leans toward the pointer as if pressed where it is, with a glint
+   of light there. Nothing you cannot click answers the pointer. With a
+   mouse only, and not with reduced motion (tilt.ts never sets it then). The
+   lean is the rotate property, so it adds to a card's own transform. */
+:has(> [data-tilt]) { perspective: 700px; }
+[data-tilt] { transition: rotate .45s var(--ease-out); }
+[data-tilt].tilting { transition-duration: .1s; }
+/* (with the transitions these already have) */
+.fan .pcard[data-tilt] { transition: rotate .45s var(--ease-out), transform .18s var(--ease-out), box-shadow .18s; }
+.fan .pcard[data-tilt].tilting { transition: rotate .1s var(--ease-out), transform .18s var(--ease-out), box-shadow .18s; }
+.chart-opt[data-tilt] { transition: rotate .45s var(--ease-out), box-shadow .15s, opacity .15s, filter .15s; }
+.chart-opt[data-tilt].tilting { transition: rotate .1s var(--ease-out), box-shadow .15s, opacity .15s, filter .15s; }
+.pcard.pickable::before, .chart-opt[data-tilt]::before { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,.28), rgba(255,255,255,0) 55%); opacity: 0; transition: opacity .3s; }
+.pcard.pickable.tilting::before, .chart-opt[data-tilt].tilting::before { opacity: 1; }
+/* just redrawn (main.ts): the card under the pointer is a new one, already leaning and lifted */
+.redrawn [data-tilt] { transition: none !important; }
 
 /* =================== replay transitions (morph.ts) ===================
    The browser's view transitions, between the scoreboard and the replay and
@@ -5954,7 +5903,7 @@ const MAX_CHART = Math.max(...Object.values(Config.VALUE_CHARTS).flatMap((c) => 
 const bars = (vals          ) => `<span class="bars" aria-hidden="true">${vals.map((v) => `<i style="height:${Math.max(6, (v / MAX_CHART) * 100)}%"></i>`).join('')}</span>`;
 function chartPicker(charts                        , selected        , name        , editable         ) {
   return `<div class="chart-picker" role="radiogroup" aria-label="Value chart">${Object.entries(charts).map(([id, c]) => `
-    <label class="chart-opt ${selected === id ? 'on' : ''} ${editable ? '' : 'readonly'}" title="${esc(c.name)}: ${c.values.join(', ')} coins per gem with 0 to ${c.values.length - 1} revealed">
+    <label class="chart-opt ${selected === id ? 'on' : ''} ${editable ? '' : 'readonly'}" ${editable ? 'data-tilt' : ''} title="${esc(c.name)}: ${c.values.join(', ')} coins per gem with 0 to ${c.values.length - 1} revealed">
       ${editable ? `<input type="radio" name="${name}" value="${id}" ${selected === id ? 'checked' : ''}>` : ''}
       <span class="chart-name"><b>${id}</b> ${esc(c.name)}</span>
       ${bars(c.values)}
@@ -6487,7 +6436,7 @@ function hiddenHand(g      , me            , view         ) {
 function downHand(me            , canReveal         ) {
   if (!me.handCount) return `<div class="fan" data-k="hand:${me.id}"><span class="empty-zone">Empty</span></div>`;
   const backs = Array.from({ length: me.handCount }, (_, i) => backCard('md', `data-k="hc:${me.id}:${i}" style="--i:${i - (me.handCount - 1) / 2}"`)).join('');
-  return `<button class="fan face-down ${handTurned ? 'turning' : ''} ${canReveal ? 'nudge' : ''}" id="handUp" data-k="hand:${me.id}" aria-label="Your hand is hidden: show it${canReveal ? ', to reveal a gem' : ''}" aria-keyshortcuts="F">${backs}<span class="show-tag">${ICON.eye}<span>Show</span>${keycap('F')}</span></button>`;
+  return `<button class="fan face-down ${handTurned ? 'turning' : ''} ${canReveal ? 'nudge' : ''}" id="handUp" data-tilt data-k="hand:${me.id}" aria-label="Your hand is hidden: show it${canReveal ? ', to reveal a gem' : ''}" aria-keyshortcuts="F">${backs}<span class="show-tag">${ICON.eye}<span>Show</span>${keycap('F')}</span></button>`;
 }
 
 // Your hand. When you must reveal, each card is a button that says what it
@@ -6501,7 +6450,7 @@ function handFan(g      , me               , canReveal         ) {
     const now = g.currentValues[h];
     const next = valueAt(vals, g.valueDisplay[h] + 1);
     const what = next === null ? `all ${PER_TYPE} ${h} would be revealed, so nobody can hold ${h}` : `${h} goes from ${now} to ${next} each`;
-    return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect" aria-hidden="true"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
+    return `<button class="pcard gemcard md g-${h} pickable" data-k="hc:${me.id}:${i}" ${style} data-reveal="${h}" data-tilt aria-keyshortcuts="${i + 1}" aria-label="Reveal ${h}: ${what}">${gem(h)}<span class="effect" aria-hidden="true"><span class="num">${now}→${next === null ? '–' : next}</span></span>${keycap(String(i + 1))}</button>`;
   }).join('');
   return `<div class="fan ${canReveal ? 'pick' : ''} ${handTurned ? 'turning' : ''}" data-k="hand:${me.id}">${cards}</div>`;
 }
@@ -8576,6 +8525,67 @@ function keepFocusInDialogs() {
 
 return { focusSpot, restoreFocus, topDialog, keepFocusInDialogs };
 })();
+__modules["src/client/ui/tilt.ts"] = (function () {
+// Cards you can click ([data-tilt]: a gem to reveal, your face-down hand, a
+// value chart to pick) lean toward the mouse, as if pressed where it points,
+// and catch the light there (style.css, "tilt"). Only with a mouse, and not
+// with reduced motion. The screen is redrawn on every update, so the card
+// under the pointer is then a new element: retilt() leans it at once.
+
+const MOUSE = '(hover: hover) and (pointer: fine)';
+const STILL = '(prefers-reduced-motion: reduce)';
+let card                     = null; // the card leaning now
+let at                                  = null; // where the pointer last was
+
+const able = () => matchMedia(MOUSE).matches && !matchMedia(STILL).matches;
+
+function lean(el             , x        , y        ) {
+  // its centre on screen, and its size before it leans or lifts (so the lean doesn't feed on itself)
+  const r = el.getBoundingClientRect();
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (!w || !h) return;
+  const dx = Math.max(-1, Math.min(1, ((x - (r.left + r.width / 2)) / w) * 2));
+  const dy = Math.max(-1, Math.min(1, ((y - (r.top + r.height / 2)) / h) * 2));
+  // a card leans up to 14°; a wider one (your hand) less, so its edges don't swing far
+  const most = Math.max(5, Math.min(14, 1200 / w));
+  const angle = Math.min(1, Math.hypot(dx, dy)) * most;
+  // about the axis across the pointer's direction: the side it points at goes down
+  el.style.rotate = `${(-dy).toFixed(3)} ${dx.toFixed(3)} 0 ${angle.toFixed(2)}deg`;
+  el.style.setProperty('--gx', `${((dx + 1) * 50).toFixed(1)}%`);
+  el.style.setProperty('--gy', `${((dy + 1) * 50).toFixed(1)}%`);
+  el.classList.add('tilting');
+}
+function rest(el             ) {
+  el.style.rotate = '';
+  el.classList.remove('tilting');
+}
+function follow(target                    ) {
+  if (!at) return;
+  const el = target instanceof Element ? target.closest             ('[data-tilt]') : null;
+  const on = el && able() && !el.matches(':disabled, .sent *') ? el : null;
+  if (card && card !== on) rest(card);
+  card = on;
+  if (on) lean(on, at.x, at.y);
+}
+
+function listenToTilt() {
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    at = { x: e.clientX, y: e.clientY };
+    follow(e.target);
+  }, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { at = null; if (card) rest(card); card = null; });
+}
+
+/** After a redraw: the card now under the pointer leans as the old one did. */
+function retilt() {
+  if (!at) return;
+  card = null;
+  follow(document.elementFromPoint(at.x, at.y));
+}
+
+return { listenToTilt, retilt };
+})();
 __modules["src/client/views/device-setup.ts"] = (function () {
 // Pass-and-play setup, on its own screen: who is at the device, bots, chart.
 
@@ -9620,6 +9630,7 @@ const { $app, $roomInfo, sameTabClick } = __modules["src/client/ui/dom.ts"];
 const { keepFocusInDialogs } = __modules["src/client/ui/focus.ts"];
 const { followChartPick } = __modules["src/client/ui/pickers.ts"];
 const { setStatus } = __modules["src/client/ui/status.ts"];
+const { retilt, listenToTilt } = __modules["src/client/ui/tilt.ts"];
 const { toast, whenToastError } = __modules["src/client/ui/toast.ts"];
 const { refreshGames, renderGames, renderHome } = __modules["src/client/views/home.ts"];
 const { lobbyInfo, renderLobby, resetLobby } = __modules["src/client/views/lobby.ts"];
@@ -9765,11 +9776,13 @@ document.fonts.ready.then(() => fitSeats()).catch(() => {});
 document.addEventListener('visibilitychange', () => pump());
 
 // Every update draws the screen anew, so the card under the pointer is a new
-// element, and its hover lift (style.css, "hover") would rise from the table
-// again on every move. Just after a redraw, hovers take effect at once.
+// element: it leans at once (tilt.ts), and just after a redraw its lean and
+// lift take effect without easing, rather than rise again on every move.
+listenToTilt();
 let settled                    ;
 new MutationObserver(() => {
   document.documentElement.classList.add('redrawn');
+  retilt();
   clearTimeout(settled);
   settled = setTimeout(() => document.documentElement.classList.remove('redrawn'), 200);
 }).observe($app, { childList: true });

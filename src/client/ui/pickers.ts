@@ -9,7 +9,7 @@ const MAX_CHART = Math.max(...Object.values(Config.VALUE_CHARTS).flatMap((c) => 
 const bars = (vals: number[]) => `<span class="bars" aria-hidden="true">${vals.map((v) => `<i style="height:${Math.max(6, (v / MAX_CHART) * 100)}%"></i>`).join('')}</span>`;
 export function chartPicker(charts: Record<ChartId, Chart>, selected: string, name: string, editable: boolean) {
   return `<div class="chart-picker" role="radiogroup" aria-label="Value chart">${Object.entries(charts).map(([id, c]) => `
-    <label class="chart-opt ${selected === id ? 'on' : ''} ${editable ? '' : 'readonly'}" title="${esc(c.name)}: ${c.values.join(', ')} coins per gem with 0 to ${c.values.length - 1} revealed">
+    <label class="chart-opt ${selected === id ? 'on' : ''} ${editable ? '' : 'readonly'}" ${editable ? 'data-tilt' : ''} title="${esc(c.name)}: ${c.values.join(', ')} coins per gem with 0 to ${c.values.length - 1} revealed">
       ${editable ? `<input type="radio" name="${name}" value="${id}" ${selected === id ? 'checked' : ''}>` : ''}
       <span class="chart-name"><b>${id}</b> ${esc(c.name)}</span>
       ${bars(c.values)}
