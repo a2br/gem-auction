@@ -35,8 +35,10 @@ export function sheet(at: SheetContext): [string, Row[]][] {
     return [['Replay', [
       [['←', '→'], 'Previous or next round'],
       [['Home', 'End'], 'The start, the end of the game'],
-      [['Esc'], 'Back to the table'],
+      [['H'], 'History'],
+      [['M'], 'Sound on or off'],
       help,
+      [['Esc'], 'Close what is open, then back to the scores'],
     ]]];
   }
   const out: [string, Row[]][] = [];
@@ -166,8 +168,8 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
   // Escape closes the topmost thing (also on the home page, for the rules).
   if (k === 'Escape') {
     if (ctx.modal) return { cmd: 'close', arg: ctx.modal };
-    if (ctx.replay) return { cmd: 'close', arg: 'replay' };
     if (ctx.drawer) return { cmd: 'close', arg: 'drawer' };
+    if (ctx.replay) return { cmd: 'close', arg: 'replay' };
     if (ctx.explainer) return { cmd: 'close', arg: 'explainer' };
     if (ctx.catchup) return { cmd: 'close', arg: 'catchup' };
     if (focus === 'bid') return { cmd: 'blur' };
@@ -180,8 +182,8 @@ function command(ev: KeyPress, ctx: KeyContext): Command | null {
     if (k === '?' && ctx.modal === 'keys') return { cmd: 'toggle', arg: 'keys' };
     return null;
   }
-  // the replay steps with its own keys (keyboard.ts); here, only the sheet
-  if (!ctx.table) return k === '?' ? { cmd: 'toggle', arg: 'keys' } : null;
+  // the replay steps with its own keys (keyboard.ts); here, the sheet and its top bar's
+  if (!ctx.table) return k === '?' ? { cmd: 'toggle', arg: 'keys' } : k === 'h' ? { cmd: 'toggle', arg: 'drawer' } : k === 'm' ? { cmd: 'sound' } : null;
 
   const m = ctx.move;
   const move = m ? m.kind : null;

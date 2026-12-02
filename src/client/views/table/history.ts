@@ -150,12 +150,41 @@ export function historyList(g: View) {
   return `<ol class="hx">${body || '<li class="hx-empty muted">Nothing yet: the first auction is under way.</li>'}</ol>`;
 }
 
-/** The drawer around it. */
-export function historyDrawer(g: View, open: boolean) {
+let drawerOpen = false;
+/** Forgets that the history was open (another game is shown). */
+export function resetDrawer() { drawerOpen = false; }
+
+/** The drawer around it (on the table and in the replay). */
+export function historyDrawer(g: View) {
   const done = g.pastRounds ? g.pastRounds.length : 0;
+  const open = drawerOpen;
   return `<aside class="drawer ${open ? 'open' : ''}" aria-label="History" ${open ? '' : 'inert'}>
     <div class="drawer-head"><div><h2>History</h2>${g.pastRounds ? `<p class="muted small">${done} auction${done === 1 ? '' : 's'}${g.phase === 'over' && reviewOf(g) ? ' · click a round to replay it' : ' so far'}</p>` : ''}</div>
       <button class="icon ghost" id="closeDrawer" aria-label="Close history" title="Close (Esc)">${ICON.close}</button></div>
     <div class="log">${historyList(g)}</div>
   </aside>`;
+}
+
+/** Where the history is scrolled; call the result once the screen is drawn again to keep it there. */
+export function keepLogScroll() {
+  const el = document.querySelector('.drawer .log');
+  const top = el ? el.scrollTop : 0;
+  return () => { const now = document.querySelector('.drawer .log'); if (now) now.scrollTop = top; };
+}
+
+/** Opens or closes the history: focus goes into it, and back to its button when it closes. */
+export function setDrawer(open: boolean) {
+  drawerOpen = open;
+  const d = document.querySelector('.drawer');
+  if (!(d instanceof HTMLElement)) return;
+  const wasIn = d.contains(document.activeElement);
+  d.classList.toggle('open', open);
+  d.inert = !open;
+  if (open) document.getElementById('closeDrawer')?.focus({ preventScroll: true });
+  else if (wasIn) document.getElementById('openDrawer')?.focus({ preventScroll: true });
+}
+export function wireDrawer() {
+  const open = document.getElementById('openDrawer'), close = document.getElementById('closeDrawer');
+  if (open) open.onclick = () => setDrawer(!drawerOpen);
+  if (close) close.onclick = () => setDrawer(false);
 }
