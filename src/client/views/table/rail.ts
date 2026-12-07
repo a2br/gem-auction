@@ -60,10 +60,13 @@ function track(t: Track) {
     `<i class="seg ${i < won.length ? `won g-${won[i]}` : i < won.length + up.length ? `up g-${up[i - won.length]}` : 'left'}"></i>`).join('');
   const label = over ? `Game over after ${t.round} rounds: all ${total} gems auctioned`
     : `Round ${t.round}: ${t.left} of ${total} gems left to auction${up.length ? ` (${up.length} up now)` : ''}`;
+  // both versions of each end, the one not shown kept out of sight over it, so
+  // the bar does not move when the game ends (or the replay steps to its end)
+  const alt = (playing: string, ended: string) => `<span ${over ? 'class="unseen"' : ''}>${playing}</span><span ${over ? '' : 'class="unseen"'}>${ended}</span>`;
   return `<div class="track ${over ? 'over' : ''}" role="img" aria-label="${label}" title="${label}">
-    <span class="track-round">${over ? `${ICON.crown}<b>Final</b>` : `<b><span class="w">Round </span><span class="num">${t.round}</span></b>`}</span>
+    <span class="track-round">${alt(`<b><span class="w">Round </span><span class="num">${t.round}</span></b>`, `${ICON.crown}<b>Final</b>`)}</span>
     <span class="segs" aria-hidden="true">${segs}</span>
-    <span class="track-left">${over ? `<b class="num">${t.round}</b> rounds` : `<b class="num">${t.left}</b><span class="w"> gems</span> left`}</span>
+    <span class="track-left">${alt(`<b class="num">${t.left}</b><span class="w"> gems</span> left`, `<b class="num">${t.round}</b> rounds`)}</span>
   </div>`;
 }
 
