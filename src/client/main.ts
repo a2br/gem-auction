@@ -166,17 +166,10 @@ document.fonts.ready.then(() => fitSeats()).catch(() => {});
 
 document.addEventListener('visibilitychange', () => pump());
 
-// Every update draws the screen anew, so the card under the pointer is a new
-// element: it leans at once (tilt.ts), and just after a redraw its lean and
-// lift take effect without easing, rather than rise again on every move.
+// Cards lean toward the mouse (tilt.ts). Every update draws the screen anew,
+// so the card under the pointer is a new element: it takes over the lean.
 listenToTilt();
-let settled: number | undefined;
-new MutationObserver(() => {
-  document.documentElement.classList.add('redrawn');
-  retilt();
-  clearTimeout(settled);
-  settled = setTimeout(() => document.documentElement.classList.remove('redrawn'), 200);
-}).observe($app, { childList: true });
+new MutationObserver(retilt).observe($app, { childList: true });
 
 // Start: the gem shapes go in the page, older pages' single seat joins the
 // map, then the address decides what to show (the bare address is the home
