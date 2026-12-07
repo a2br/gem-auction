@@ -331,6 +331,9 @@ export function repinReplaySoon() {
   rpResizeTimer = setTimeout(() => { if (replay && rpRepin) rpRepin(); }, 150);
 }
 
+/** n with figure spaces in front, as many digits as max: with tabular figures, the same width for every n up to max. */
+const padTo = (n: number, max: number) => String(n).padStart(String(max).length, '\u2007');
+
 function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeof replay>) {
   const R = rev.rounds.length;
   const idx = Math.max(0, Math.min(R, rp.idx));
@@ -352,7 +355,7 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
   const lot = fr ? st.lot : null;
   const stake = stakeSlots(st, lot);
   const stage = `<section class="zone stage rp-stage" aria-label="Auction">
-    <div class="zone-head"><h2>${fr ? `Round ${fr.round} <span class="muted">of ${R}</span>` : 'End of the game'}</h2>${finalTabs('replay')}</div>
+    <div class="zone-head"><h2>${fr ? `Round <span class="num">${padTo(fr.round, R)}</span> <span class="muted">of ${R}</span>` : 'End of the game'}</h2>${finalTabs('replay')}</div>
     <div class="stage-row">
       ${deck(st.auctionDeck.length, 'aucback', 'Auction deck', 'aucdeck')}
       <div class="lot-slot"><div class="lot-wrap">${lotCard(lot, 'lg', 'data-k="lot"')}</div></div>
@@ -371,10 +374,15 @@ function renderReplay(view: AnyView, g: View, rev: Review, rp: NonNullable<typeo
   </section>`;
   const values = `<section class="zone values" aria-label="Value board">${parts.values}</section>`;
 
-  // the dock: the rounds, between the steps back and on
+  // the dock: the rounds, between the steps back and on. Where you are is
+  // drawn over its widest versions (the last round, the end), kept out of
+  // sight, so its width never changes and the strip beside it stays put.
+  const pos = (round: number | null, ghost = false) => `<span ${ghost ? 'class="unseen" aria-hidden="true"' : ''}>${round !== null
+    ? `<b>Round <span class="num">${padTo(round, R)}</span></b> <span class="muted">of ${R}</span>`
+    : `<b>End</b> <span class="muted">after ${R} rounds</span>`}</span>`;
   const dock = `<section class="rp-dock" aria-label="Replay">
     <button id="rpPrev" ${idx === 0 ? 'disabled' : ''} aria-label="Previous round">${ICON.left}<span class="lbl">Previous</span></button>
-    <div class="rp-pos"><b>${fr ? `Round ${fr.round}` : 'End'}</b> <span class="muted">${fr ? `of ${R}` : `after ${R} rounds`}</span></div>
+    <div class="rp-pos">${pos(fr ? fr.round : null)}${pos(R, true)}${pos(null, true)}</div>
     ${rounds}
     <button class="primary" id="rpNext" ${end ? 'disabled' : ''} aria-label="Next round"><span class="lbl">Next</span>${ICON.arrow}</button>
   </section>`;
