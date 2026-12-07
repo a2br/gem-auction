@@ -13,7 +13,7 @@ export function chartPicker(charts: Record<ChartId, Chart>, selected: string, na
       ${editable ? `<input type="radio" name="${name}" value="${id}" ${selected === id ? 'checked' : ''}>` : ''}
       <span class="chart-name"><b>${id}</b> ${esc(c.name)}</span>
       ${bars(c.values)}
-      <span class="chart-nums">${c.values.join(' ')}</span>
+      <span class="chart-nums" aria-hidden="true">${c.values.map((v) => `<i>${v}</i>`).join('')}</span><span class="sr-only">${c.values.join(', ')}</span>
     </label>`).join('')}</div>`;
 }
 // Chart pickers: the highlight follows the chart you pick (main.ts listens).
